@@ -1,62 +1,62 @@
 <#
 =============================================================================
- quick_bench.ps1 - Medicion rapida con llama-bench, comparable con la HP 805 G9
+ quick_bench.ps1 - Quick benchmark with llama-bench, comparable with the HP 805 G9
 
- Repite exactamente la medicion que se hizo en la HP Elite SFF 805 G9
- (llama-bench -fa on -p 512 -n 128 -d 0,4096,16384) pero en la GPU de esta PC,
- y guarda los resultados en data\machines\<equipo>.json (un archivo por equipo,
- con su ficha y sus mediciones). Despues regenera data\index.json con
- tools\build_index.py, que es lo que lee la pagina index.html.
+ Repeats exactly the measurement made on the HP Elite SFF 805 G9
+ (llama-bench -fa on -p 512 -n 128 -d 0,4096,16384) on this PC's GPU, and saves
+ the results in data\machines\<machine>.json (one file per machine, with its
+ card and its measurements). Then it rebuilds data\index.json with
+ tools\build_index.py, which is what the index.html page reads.
 
- No levanta servidor: mide el motor directo con llama-bench, igual que en la HP.
- tools\measure.py hace la misma medicion en Windows, Linux y macOS.
+ It does not start a server: it measures the engine directly with llama-bench.
+ tools\measure.py does the same measurement on Windows, Linux and macOS.
 
- Por defecto mide los modelos de la HP (los mismos repos y cuantizaciones).
- Los toma de models.txt, asi que respeta la RAM minima y los flags de cada uno
- (--n-cpu-moe, -ctk/-ctv, y args_2gpu en los modos de 2 GPUs). Si un modelo no
- esta descargado, primero lo baja mostrando la barra de progreso.
+ By default it measures the HP models (same repos and quantizations). It reads
+ them from models.txt, so it honors each model's minimum RAM and flags
+ (--n-cpu-moe, -ctk/-ctv, and args_2gpu in 2-GPU modes). If a model is not
+ downloaded yet, it downloads it first showing the progress bar.
 
- Modos de GPU (-GpuModes), los mismos que en tools\measure.py:
-   1gpu         una sola GPU (referencia)
-   2gpu-layer   2 GPUs, reparto por capas (-sm layer -ts 1/1)
-   2gpu-tensor  2 GPUs, paralelismo de tensores (-sm tensor, experimental).
-                Es el que mas depende del enlace entre GPUs: aqui se nota NVLink.
-   2gpu-row     2 GPUs, reparto por filas (obsoleto, opcional)
- Cada modo se guarda como un equipo aparte (ej. 9950X3D-96GB-RTX3090-2gpu-layer-NVLink)
- para que la pagina los compare entre si y con la HP. NVLink se detecta solo;
- para medir "sin NVLink" hay que desactivarlo antes (ver GUIDE.es.md, seccion 3).
+ GPU modes (-GpuModes), the same as in tools\measure.py:
+   1gpu         a single GPU (reference)
+   2gpu-layer   2 GPUs, split by layers (-sm layer -ts 1/1)
+   2gpu-tensor  2 GPUs, tensor parallelism (-sm tensor, experimental).
+                It depends the most on the link between GPUs: NVLink shows here.
+   2gpu-row     2 GPUs, split by rows (deprecated, optional)
+ Each mode is saved as a separate machine (e.g. 9950X3D-96GB-RTX3090-2gpu-layer-NVLink)
+ so the page can compare them with each other and with the HP. NVLink is detected
+ automatically; to measure "without NVLink" disable it first (see GUIDE.md, section 3).
 
- Ejemplos:
-   .\quick_bench.ps1                              # modelos de la HP; con 2 GPUs, todos los modos
+ Examples:
+   .\quick_bench.ps1                                # HP models; with 2 GPUs, every mode
    .\quick_bench.ps1 -Only "gpt-oss-20b,lfm2.5-8b-q4"
-   .\quick_bench.ps1 -Only all                  # toda la lista de models.txt
-   .\quick_bench.ps1 -FlashAttn "on,off"          # mide tambien sin flash attention
+   .\quick_bench.ps1 -Only all                      # the whole models.txt list
+   .\quick_bench.ps1 -FlashAttn "on,off"            # also measures without flash attention
    .\quick_bench.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
    .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
 
- Requisitos: llama-bench.exe (llama.cpp build CUDA) y nvidia-smi.
- Compatible con Windows PowerShell 5.1 y PowerShell 7.
+ Requirements: llama-bench.exe (llama.cpp CUDA build) and nvidia-smi.
+ Works with Windows PowerShell 5.1 and PowerShell 7.
 =============================================================================
 #>
 [CmdletBinding()]
 param(
-    [string]$Machine     = "",                  # vacio = CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090
-    [string]$Models      = "",                  # vacio = models.txt junto al script
-    [string]$Only        = "",                  # vacio = modelos de la HP; "all" = toda la lista
-    [string]$Device      = "",                  # solo modo 1gpu; vacio = CUDA<primera GPU>. Ver: llama-bench --list-devices
-    [string]$Gpus        = "",                  # indices de nvidia-smi, ej. "0,1" (vacio = las 2 primeras)
-    [string]$GpuModes    = "",                  # vacio = "1gpu" o, con 2 GPUs, "1gpu 2gpu-layer 2gpu-tensor"
+    [string]$Machine     = "",                  # empty = CPU-RAM-GPU, e.g. 7800X3D-32GB-RTX3090
+    [string]$Models      = "",                  # empty = models.txt next to the script
+    [string]$Only        = "",                  # empty = HP models; "all" = the whole list
+    [string]$Device      = "",                  # 1gpu mode only; empty = CUDA<first GPU>. See: llama-bench --list-devices
+    [string]$Gpus        = "",                  # nvidia-smi indexes, e.g. "0,1" (empty = the first 2)
+    [string]$GpuModes    = "",                  # empty = "1gpu" or, with 2 GPUs, "1gpu 2gpu-layer 2gpu-tensor"
     [ValidateSet("auto", "yes", "no")]
     [string]$NvLink      = "auto",
-    [switch]$NoP2P,                             # no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs
+    [switch]$NoP2P,                             # do not set GGML_CUDA_P2P=1 in 2-GPU modes
     [string]$Depth       = "0,4096,16384",
     [int]   $PP          = 512,
     [int]   $TG          = 128,
     [int]   $Reps        = 5,
-    [string]$FlashAttn   = "on",                # "on", "off" u "on,off"
+    [string]$FlashAttn   = "on",                # "on", "off" or "on,off"
     [string]$Bench       = $(if ($env:LLAMA_BENCH) { $env:LLAMA_BENCH } else { "" }),
-    [string]$Data        = "",                  # vacio = carpeta data junto al script
-    [switch]$NoSave                             # no modifica nada en data\
+    [string]$Data        = "",                  # empty = data folder next to the script
+    [switch]$NoSave                             # changes nothing in data\
 )
 
 # En PowerShell 5.1, con [CmdletBinding()] y "powershell -File" (como lo llama
@@ -68,7 +68,7 @@ $ErrorActionPreference = "Continue"
 $Utf8 = New-Object Text.UTF8Encoding $false
 
 function Log  ($m) { Write-Host ("[{0}] {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Cyan }
-function Warn ($m) { Write-Host ("[{0}] AVISO: {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Yellow }
+function Warn ($m) { Write-Host ("[{0}] WARNING: {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Yellow }
 function Err  ($m) { Write-Host ("[{0}] ERROR: {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Red }
 
 # Modelos medidos en la HP (nombres de models.txt)
@@ -153,7 +153,7 @@ function LeerDocs {
     if (Test-Path $DirEquipos) {
         foreach ($f in Get-ChildItem $DirEquipos -Filter *.json) {
             try { $docs[$f.BaseName] = [IO.File]::ReadAllText($f.FullName, $Utf8) | ConvertFrom-Json }
-            catch { Warn "No se pudo leer $($f.Name): $_" }
+            catch { Warn "Could not read $($f.Name): $_" }
         }
     }
     return $docs
@@ -174,11 +174,11 @@ function ActualizarIndice ([bool]$mostrar) {
         if ($g) { $py = $g.Source; break }
     }
     if (-not $py) {
-        if ($mostrar) { Warn "No se encontro Python: data\index.json no se actualizo. Correr: python tools\build_index.py" }
+        if ($mostrar) { Warn "Python not found: data\index.json was not updated. Run: python tools\build_index.py" }
         return
     }
     $out = & $py $gen --data $Data 2>&1
-    if ($LASTEXITCODE -ne 0) { Warn "build_index.py fallo:"; $out | ForEach-Object { Write-Host "    $_" } }
+    if ($LASTEXITCODE -ne 0) { Warn "build_index.py failed:"; $out | ForEach-Object { Write-Host "    $_" } }
     elseif ($mostrar) { $out | ForEach-Object { Log "$_" } }
 }
 
@@ -228,7 +228,7 @@ function ArgsBench ([string]$extra) {
             '^(-ctv|--cache-type-v)$'         { $out += "-ctv", $t[$i + 1]; $i += 2; continue }
             '^(-ot|--override-tensor)$'       { $out += "-ot", $t[$i + 1]; $i += 2; continue }
             '^(--no-mmproj|--jinja)$'         { $i += 1; continue }
-            default { Warn "Flag '$a' no aplica a llama-bench; se ignora."; $i += 1 }
+            default { Warn "Flag '$a' does not apply to llama-bench; ignored."; $i += 1 }
         }
     }
     return ,$out
@@ -296,14 +296,14 @@ function MostrarNuevo ($ruta, [ref]$pos) {
 # ----------------------------- Verificaciones --------------------------------
 $benchExe = BuscarBench
 if (-not $benchExe) {
-    Err "No se encontro llama-bench.exe."
-    Write-Host "  Descargar llama.cpp (build win-cuda) de https://github.com/ggml-org/llama.cpp/releases"
-    Write-Host "  y agregar la carpeta al PATH, o indicar la ruta con -Bench C:\llama.cpp\llama-bench.exe"
+    Err "llama-bench.exe not found."
+    Write-Host "  Download llama.cpp (win-cuda build) from https://github.com/ggml-org/llama.cpp/releases"
+    Write-Host "  and add the folder to the PATH, or pass the path with -Bench C:\llama.cpp\llama-bench.exe"
     exit 1
 }
-if (-not (Test-Path $Models)) { Err "No existe $Models"; exit 1 }
+if (-not (Test-Path $Models)) { Err "$Models does not exist"; exit 1 }
 $fas = @($FlashAttn -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
-foreach ($f in $fas) { if ($f -notin @("on", "off")) { Err "-FlashAttn acepta on, off u on,off (recibido: $FlashAttn)"; exit 1 } }
+foreach ($f in $fas) { if ($f -notin @("on", "off")) { Err "-FlashAttn accepts on, off or on,off (got: $FlashAttn)"; exit 1 } }
 $depths = @($Depth -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
 
 # ----------------------------- Info del sistema ------------------------------
@@ -342,7 +342,7 @@ $gpuNombre = $infoGpu[$G0].nombre; $gpuVram = $infoGpu[$G0].vram; $gpuDriver = $
 if (-not $GpuModes) { $GpuModes = if ($nGpus -ge 2) { "1gpu 2gpu-layer 2gpu-tensor" } else { "1gpu" } }
 $modos = @($GpuModes -split '\s+' | Where-Object { $_ })
 foreach ($mo in $modos) {
-    if ($mo -notin @("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")) { Err "Modo de GPU desconocido: $mo"; exit 1 }
+    if ($mo -notin @("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")) { Err "Unknown GPU mode: $mo"; exit 1 }
 }
 if (-not $Device) { $Device = "CUDA$G0" }
 $topo = "-"; $p2pEstado = "-"; $nvlinkEstado = "no aplica"
@@ -357,10 +357,10 @@ if ($nGpus -ge 2) {
         $nvlinkEstado = if ($NvLink -eq "yes") { "si" } else { "no" }
     }
     if ($Device -notmatch '^CUDA\d+$' -and ($modos | Where-Object { $_ -like "2gpu*" })) {
-        Err "Los modos de 2 GPUs usan dispositivos CUDA; -Device $Device solo sirve para 1gpu."; exit 1
+        Err "2-GPU modes use CUDA devices; -Device $Device only applies to 1gpu."; exit 1
     }
 } else {
-    if ($modos | Where-Object { $_ -like "2gpu*" }) { Warn "Solo hay 1 GPU: se omiten los modos de 2 GPUs." }
+    if ($modos | Where-Object { $_ -like "2gpu*" }) { Warn "There is only 1 GPU: 2-GPU modes are skipped." }
     $modos = @("1gpu")
 }
 # Que CUDA0, CUDA1... coincidan con los indices de nvidia-smi
@@ -395,14 +395,14 @@ $sello = Get-Date -Format yyyyMMdd_HHmmss
 $Salida = Join-Path $PSScriptRoot ("results\quick\{0}_{1}" -f $sello, $Machine)
 New-Item -ItemType Directory -Force $Salida | Out-Null
 
-Log "Equipo:      $Machine"
-Log ("Sistema:     {0}, {1} GB RAM @ {2} MT/s" -f $cpuInfo.Name.Trim(), $ramGB, $ramVel)
-Log ("GPUs:        {0}x {1} ({2} GB, driver {3}) - indices {4}" -f $nGpus, $gpuNombre, $gpuVram, $gpuDriver, ($listaGpus -join ','))
-if ($nGpus -ge 2) { Log "Enlace:      NVLink=$nvlinkEstado - topologia=$topo - P2P lectura=$p2pEstado" }
-Log "Modos:       $($modos -join ' ')"
+Log "Machine:     $Machine"
+Log ("System:      {0}, {1} GB RAM @ {2} MT/s" -f $cpuInfo.Name.Trim(), $ramGB, $ramVel)
+Log ("GPUs:        {0}x {1} ({2} GB, driver {3}) - indexes {4}" -f $nGpus, $gpuNombre, $gpuVram, $gpuDriver, ($listaGpus -join ','))
+if ($nGpus -ge 2) { Log "Link:        NVLink=$nvlinkEstado - topology=$topo - P2P read=$p2pEstado" }
+Log "Modes:       $($modos -join ' ')"
 Log "llama-bench: $benchExe"
-Log "Parametros:  -fa $($fas -join ',') -p $PP -n $TG -d $($depths -join ',') -r $Reps"
-Log "Salida:      $Salida"
+Log "Parameters:  -fa $($fas -join ',') -p $PP -n $TG -d $($depths -join ',') -r $Reps"
+Log "Output:      $Salida"
 
 # ----------------------------- Lista de modelos ------------------------------
 $lista = @()
@@ -420,9 +420,9 @@ foreach ($linea in [IO.File]::ReadAllLines($Models, $Utf8)) {
 $pedidos = if ($Only -eq "all") { @($lista.nombre) }
            elseif ($Only) { @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
            else { $GrupoHP }
-foreach ($p in $pedidos) { if ($lista.nombre -notcontains $p) { Warn "'$p' no esta en $Models; se ignora." } }
+foreach ($p in $pedidos) { if ($lista.nombre -notcontains $p) { Warn "'$p' is not in $Models; ignored." } }
 $lista = @($lista | Where-Object { $pedidos -contains $_.nombre })
-if (-not $lista.Count) { Err "No hay modelos para medir."; exit 1 }
+if (-not $lista.Count) { Err "No models to measure."; exit 1 }
 
 # ----------------------------- Ficha de cada equipo --------------------------
 # Se arma de nuevo en cada guardado (asi incluye el build de llama.cpp medido).
@@ -507,15 +507,15 @@ foreach ($m in $lista) {
     Write-Host ""
     Log "===================== $($m.nombre) ====================="
     $modosModelo = @($modos | Where-Object { $_ -ne "1gpu" -or $m.gpusMin -le 1 })
-    if (-not $modosModelo.Count) { Warn "Requiere $($m.gpusMin) GPUs y solo se pidio el modo 1gpu. Se salta."; $saltados++; continue }
-    if ($m.gpusMin -gt 1 -and $modos -contains "1gpu") { Warn "No entra en 1 GPU: se omite el modo 1gpu." }
-    if ($ramGB -lt $m.ramMin * 0.9) { Warn "Requiere $($m.ramMin) GB de RAM y hay $ramGB GB. Se salta."; $saltados++; continue }
+    if (-not $modosModelo.Count) { Warn "Needs $($m.gpusMin) GPUs and only the 1gpu mode was requested. Skipped."; $saltados++; continue }
+    if ($m.gpusMin -gt 1 -and $modos -contains "1gpu") { Warn "Does not fit in 1 GPU: the 1gpu mode is skipped." }
+    if ($ramGB -lt $m.ramMin * 0.9) { Warn "Needs $($m.ramMin) GB of RAM and there are $ramGB GB. Skipped."; $saltados++; continue }
 
     # 1) Descarga (con barra de progreso) si hace falta
     if (-not (YaDescargado $m.repo)) {
-        Log "No esta en la cache: descargando $($m.repo) ..."
+        Log "Not in the cache: downloading $($m.repo) ..."
         & $benchExe -hf $m.repo -ngl 0 -p 16 -n 0 -r 1 --no-warmup | Out-Null
-        if ($LASTEXITCODE -ne 0) { Err "Fallo la descarga de $($m.repo)."; $fallos++; continue }
+        if ($LASTEXITCODE -ne 0) { Err "Download of $($m.repo) failed."; $fallos++; continue }
     }
 
     foreach ($modo in $modosModelo) {
@@ -542,14 +542,14 @@ foreach ($m in $lista) {
         $pos = [long]0
         while (-not $p.HasExited) { MostrarNuevo $log ([ref]$pos); Start-Sleep -Seconds 2 }
         $p.WaitForExit(); MostrarNuevo $log ([ref]$pos)
-        Log ("Terminado en {0:N0} s (codigo {1})" -f $reloj.Elapsed.TotalSeconds, $p.ExitCode)
+        Log ("Finished in {0:N0} s (exit code {1})" -f $reloj.Elapsed.TotalSeconds, $p.ExitCode)
 
         $res = @()
         try { $res = @(LeerJsonArray $crudo) } catch { $res = @() }
         if ($p.ExitCode -ne 0 -or -not $res.Count) {
-            Err "Fallo la medicion de $id. Ultimas lineas de $log :"
+            Err "Measurement of $id failed. Last lines of $log :"
             Get-Content $log -Tail 12 -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $_" }
-            if ($modo -eq "2gpu-tensor") { Warn "El modo tensor es experimental y no admite muchas arquitecturas MoE; es normal que algunos fallen." }
+            if ($modo -eq "2gpu-tensor") { Warn "Tensor mode is experimental and does not support many MoE architectures; some failures are expected." }
             $fallos++; continue
         }
 
@@ -563,7 +563,7 @@ foreach ($m in $lista) {
                 $sel = @($res | Where-Object { (FlashTxt $_.flash_attn) -eq $fa -and [int]$_.n_depth -eq $d })
                 $ppR = $sel | Where-Object { [int]$_.n_prompt -gt 0 -and [int]$_.n_gen -eq 0 } | Select-Object -First 1
                 $tgR = $sel | Where-Object { [int]$_.n_gen -gt 0 -and [int]$_.n_prompt -eq 0 } | Select-Object -First 1
-                if (-not $ppR -and -not $tgR) { Warn "Sin datos para fa=$fa depth=$d"; continue }
+                if (-not $ppR -and -not $tgR) { Warn "No data for fa=$fa depth=$d"; continue }
                 $previas = @($filas + $nuevas | Where-Object { $_.equipo -eq $eqModo -and $_.model -eq $visible -and
                                                               "$($_.flash_attn)" -eq $fa -and [int]$_.depth -eq $d })
                 $run = $previas.Count + 1
@@ -592,7 +592,7 @@ foreach ($m in $lista) {
         }
         if ($modosMedidos -notcontains $modo) { $modosMedidos += $modo }
         $ultimas = @($nuevas | Where-Object { $_.equipo -eq $eqModo -and $_.model -eq $visible -and $_.flash_attn -eq $fas[0] } | Select-Object -Last $depths.Count)
-        Log ("OK {0} [{1}, {2} GiB, {3}]  tg: {4} tok/s  pp: {5} tok/s  (contexto {6})" -f $visible, $cuant, $ultimas[0].size_gib, $modo,
+        Log ("OK {0} [{1}, {2} GiB, {3}]  tg: {4} tok/s  pp: {5} tok/s  (context {6})" -f $visible, $cuant, $ultimas[0].size_gib, $modo,
              (($ultimas | ForEach-Object { $_.tg_tps }) -join ' / '), (($ultimas | ForEach-Object { $_.pp_tps }) -join ' / '),
              (($ultimas | ForEach-Object { if ($_.depth) { "$($_.depth / 1024)k" } else { "0" } }) -join ' / '))
         $ok++
@@ -611,6 +611,6 @@ foreach ($k in $envOriginal.Keys) {
 if (-not $NoSave -and $nuevas.Count) { ActualizarIndice $true }
 
 Write-Host ""
-Log "Terminado: $ok ok, $fallos con error, $saltados saltados."
-Log "Resultados crudos en: $Salida"
-if (-not $NoSave) { Log "Guardados en: $DirEquipos  (abrir index.html con un servidor local, ver GUIDE.es.md)" }
+Log "Done: $ok ok, $fallos failed, $saltados skipped."
+Log "Raw results in: $Salida"
+if (-not $NoSave) { Log "Saved in: $DirEquipos  (open index.html through a local web server, see the README)" }

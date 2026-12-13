@@ -1,19 +1,19 @@
 @echo off
-rem Levanta llama-server en modo router: todos los modelos de la cache quedan
-rem disponibles en el selector del chat y se cargan de a uno.
-rem Los ajustes de cada modelo estan en models.ini, que se busca en la misma
-rem carpeta donde esta este archivo.
-rem Uso: doble clic, o desde una terminal:  run.bat
+rem Starts llama-server in router mode: every model in the cache is available
+rem in the chat's model picker and they are loaded one at a time.
+rem Each model's settings are in models.ini, looked up in the same folder as
+rem this file.
+rem Usage: double click, or from a terminal:  run.bat
 setlocal
 
 set "SCRIPT_DIR=%~dp0"
 if not defined PRESET set "PRESET=%SCRIPT_DIR%models.ini"
 if not defined PORT set "PORT=8080"
 
-rem --- Ubicar llama-server.exe ---------------------------------------------
-rem 1) Si definiste LLAMA_DIR, se busca ahi.
-rem 2) Si no, en una carpeta "llama.cpp" junto a este archivo.
-rem 3) Si no, en el PATH (por ejemplo si lo instalaste con winget).
+rem --- Find llama-server.exe ------------------------------------------------
+rem 1) If LLAMA_DIR is set, look there.
+rem 2) Otherwise, in a "llama.cpp" folder next to this file.
+rem 3) Otherwise, in the PATH (for example if it was installed with winget).
 set "SERVER="
 if defined LLAMA_DIR if exist "%LLAMA_DIR%\llama-server.exe" set "SERVER=%LLAMA_DIR%\llama-server.exe"
 if defined LLAMA_DIR if exist "%LLAMA_DIR%\build\bin\Release\llama-server.exe" set "SERVER=%LLAMA_DIR%\build\bin\Release\llama-server.exe"
@@ -24,30 +24,30 @@ if not defined SERVER for /f "delims=" %%i in ('where llama-server 2^>nul') do i
 if not defined SERVER goto :no_server
 if not exist "%PRESET%" goto :no_preset
 
-rem --- Si ya hay un llama-server corriendo, lo detiene ----------------------
+rem --- If a llama-server is already running, stop it -------------------------
 tasklist /FI "IMAGENAME eq llama-server.exe" 2>nul | find /I "llama-server.exe" >nul
 if not errorlevel 1 (
-  echo ^>^> Deteniendo llama-server existente...
+  echo ^>^> Stopping the running llama-server...
   taskkill /IM llama-server.exe /F >nul 2>&1
   timeout /t 2 /nobreak >nul
 )
 
-echo ^>^> Modo router ^| presets: %PRESET% ^| http://127.0.0.1:%PORT%
+echo ^>^> Router mode ^| presets: %PRESET% ^| http://127.0.0.1:%PORT%
 
-rem Importante: device, contexto, etc. NO van aca. Lo que se pasa por linea de
-rem comandos pisa a los presets, asi que todo eso vive en models.ini.
+rem Important: device, context, etc. do NOT go here. Command-line options
+rem override the presets, so all of that lives in models.ini.
 "%SERVER%" --models-preset "%PRESET%" --models-max 1 --host 127.0.0.1 --port %PORT%
 goto :fin
 
 :no_server
-echo Error: no encuentro llama-server.exe
-echo        Indica la carpeta donde esta, por ejemplo:
+echo Error: llama-server.exe not found
+echo        Set the folder where it is, for example:
 echo        set LLAMA_DIR=C:\llama.cpp
 echo        run.bat
 goto :fin
 
 :no_preset
-echo Error: no encuentro el archivo de presets en %PRESET%
+echo Error: presets file not found at %PRESET%
 
 :fin
 echo.

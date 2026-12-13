@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""Convierte un issue "Nuevo equipo" en un archivo de data/machines/.
+"""Turns an "Add my machine" issue into a file in data/machines/.
 
-Lo corre la GitHub Action .github/workflows/machine-from-issue.yml cuando
-alguien completa el formulario de issue y pega el archivo de su equipo (el que
-genera tools/measure.py o quick_bench). El script:
+It is run by the GitHub Action .github/workflows/machine-from-issue.yml when
+someone fills in the issue form and pastes their machine file (the one created
+by tools/measure.py or quick_bench). The script:
 
-  1. saca el JSON del cuerpo del issue (el bloque ```json del formulario),
-  2. lo valida contra data/schema.json,
-  3. si el equipo ya existe, conserva su ficha y suma solo las mediciones nuevas
-     (renumerando "run" si hace falta); si no existe, lo crea,
-  4. regenera data/index.json y escribe el mensaje para el issue y el pull request.
+  1. extracts the JSON from the issue body (the form's ```json block),
+  2. validates it against data/schema.json,
+  3. if the machine already exists, keeps its card and adds only the new
+     measurements (renumbering "run" if needed); otherwise it creates it,
+  4. rebuilds data/index.json and writes the messages for the issue and the pull request.
 
-El contenido del issue es de cualquier persona: se trata solo como datos (JSON),
-nunca se ejecuta, y el nombre del archivo sale de un id validado.
+The issue content comes from anyone: it is handled only as data (JSON), never
+executed, and the file name comes from a validated id.
 
-Uso local (para probar):  python tools/machine_from_issue.py --body issue.md --number 1
-Solo usa la biblioteca estandar; si esta jsonschema valida contra el esquema completo.
+Local usage (for testing):  python tools/machine_from_issue.py --body issue.md --number 1
+Only uses the standard library; with jsonschema installed it validates against the full schema.
 """
 import argparse
 import json
@@ -43,20 +43,20 @@ class ErrorDatos(Exception):
 def extraer_json(cuerpo):
     """Saca el JSON del cuerpo del issue: el primer bloque ```json, o de la primera { a la ultima }."""
     if len(cuerpo) > MAX_CUERPO:
-        raise ErrorDatos("El issue es demasiado largo. / The issue is too long.")
+        raise ErrorDatos("The issue is too long.")
     m = re.search(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```", cuerpo, re.S)
     txt = m.group(1) if m else ""
     if not txt.strip():
         a, b = cuerpo.find("{"), cuerpo.rfind("}")
         if a < 0 or b <= a:
-            raise ErrorDatos("No encontre el JSON del equipo en el issue. / Could not find the machine JSON in the issue.")
+            raise ErrorDatos("Could not find the machine JSON in the issue.")
         txt = cuerpo[a:b + 1]
     try:
         doc = json.loads(txt)
     except ValueError as e:
-        raise ErrorDatos(f"El JSON no es valido / Invalid JSON: {e}")
+        raise ErrorDatos(f"Invalid JSON: {e}")
     if not isinstance(doc, dict):
-        raise ErrorDatos("El JSON tiene que ser un objeto con version_esquema, equipo y mediciones.")
+        raise ErrorDatos("The JSON must be an object with version_esquema, equipo and mediciones.")
     return doc
 
 
@@ -67,7 +67,7 @@ def validar(doc):
         import jsonschema
         esquema = json.loads((RAIZ / "data" / "schema.json").read_text(encoding="utf-8"))
         for e in jsonschema.Draft202012Validator(esquema).iter_errors(doc):
-            camino = "/".join(str(p) for p in e.absolute_path) or "(raiz)"
+            camino = "/".join(str(p) for p in e.absolute_path) or "(root)"
             errores.append(f"{camino}: {e.message}")
     except ImportError:
         gi.validar_basico(doc, errores, "equipo")
@@ -75,14 +75,14 @@ def validar(doc):
         return errores
     eq = doc["equipo"]["id"]
     if not ID_VALIDO.match(eq):
-        errores.append(f"equipo.id '{eq}' solo puede tener letras, numeros, punto, guion y guion bajo (max. 80).")
+        errores.append(f"equipo.id '{eq}' may only contain letters, digits, dot, hyphen and underscore (max. 80).")
     if len(doc["mediciones"]) > MAX_MEDICIONES:
-        errores.append(f"Demasiadas mediciones ({len(doc['mediciones'])}; maximo {MAX_MEDICIONES}).")
+        errores.append(f"Too many measurements ({len(doc['mediciones'])}; maximum {MAX_MEDICIONES}).")
     if not doc["mediciones"]:
-        errores.append("No hay mediciones. / There are no measurements.")
+        errores.append("There are no measurements.")
     for m in doc["mediciones"]:
         if m["equipo"] != eq:
-            errores.append(f"La medicion {m['id']} dice equipo '{m['equipo']}' y la ficha '{eq}'.")
+            errores.append(f"Measurement {m['id']} says machine '{m['equipo']}' but the card says '{eq}'.")
             break
     return errores
 
@@ -149,7 +149,7 @@ def procesar_doc(doc, dir_datos):
     final, agregadas, repetidas = fusionar(existente, doc)
     if agregadas == 0:
         return {"ok": False, "machine": eq, "errors": [
-            "Todas las mediciones ya estaban; no hay nada nuevo. / All measurements were already there."]}
+            "All measurements were already there; nothing new."]}
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(gi.volcar_equipo(final), encoding="utf-8", newline="\n")
     r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(dir_datos)],
@@ -160,44 +160,42 @@ def procesar_doc(doc, dir_datos):
             ruta.unlink()
         else:
             ruta.write_text(texto_previo, encoding="utf-8", newline="\n")
-        return {"ok": False, "machine": eq, "errors": ["Fallo la validacion del conjunto:"] + r.stderr.splitlines()[1:]}
+        return {"ok": False, "machine": eq, "errors": ["Validation of the whole data set failed:"] + r.stderr.splitlines()[1:]}
     modelos = sorted({m["model"] for m in final["mediciones"][-agregadas:]})
     return {"ok": True, "machine": eq, "new": existente is None, "added": agregadas,
             "duplicates": repetidas, "models": modelos, "name": final["equipo"].get("nombre", eq), "errors": []}
 
 
 def mensajes(res, numero):
-    """Texto para el comentario del issue y para el pull request (en espanol e ingles)."""
+    """Text for the issue comment and the pull request."""
     if not res["ok"]:
         lista = "\n".join(f"- {e}" for e in res["errors"][:30])
-        issue = ("### ❌ No se pudo agregar el equipo / Could not add the machine\n\n"
+        issue = ("### ❌ Could not add the machine\n\n"
                  f"{lista}\n\n"
-                 "Corregí el archivo y **editá este issue** pegándolo de nuevo: se vuelve a revisar solo.\n"
                  "Fix the file and **edit this issue** pasting it again: it will be checked again automatically.\n\n"
-                 "El formato está en / The format is in [`data/schema.json`](https://github.com/aabenitez/local-llm-bench/blob/main/data/schema.json).")
+                 "The format is in [`data/schema.json`](https://github.com/aabenitez/local-llm-bench/blob/main/data/schema.json).")
         return issue, ""
-    accion = "Equipo nuevo / New machine" if res["new"] else "Mediciones nuevas para un equipo existente / New measurements for an existing machine"
+    accion = "New machine" if res["new"] else "New measurements for an existing machine"
     detalle = (f"- **{res['name']}** (`{res['machine']}`)\n"
                f"- {accion}\n"
-               f"- {res['added']} mediciones agregadas / measurements added"
-               + (f", {res['duplicates']} ya estaban / already present" if res['duplicates'] else "") + "\n"
-               f"- Modelos / Models: {', '.join(res['models'])}")
-    issue = ("### ✅ Datos válidos / Valid data\n\n" + detalle + "\n\n"
-             "Se abrió un pull request para revisarlos; cuando se mergee, el equipo aparece en la página.\n"
+               f"- {res['added']} measurements added"
+               + (f", {res['duplicates']} already present" if res['duplicates'] else "") + "\n"
+               f"- Models: {', '.join(res['models'])}")
+    issue = ("### ✅ Valid data\n\n" + detalle + "\n\n"
              "A pull request was opened for review; once merged, the machine shows up on the page.")
-    pr = (f"Datos enviados con el formulario del issue #{numero}.\n\n" + detalle + "\n\n"
-          "La Action ya validó los archivos contra `data/schema.json` y regeneró `data/index.json`.\n"
-          + ("" if res["new"] else "La ficha del equipo existente se conservó; solo se sumaron mediciones.\n")
+    pr = (f"Data submitted with the form in issue #{numero}.\n\n" + detalle + "\n\n"
+          "The Action already validated the files against `data/schema.json` and rebuilt `data/index.json`.\n"
+          + ("" if res["new"] else "The existing machine card was kept; only measurements were added.\n")
           + f"\nCloses #{numero}\n")
     return issue, pr
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--body", help="archivo con el cuerpo del issue (por defecto, el evento de GitHub)")
-    ap.add_argument("--number", default="", help="numero del issue")
-    ap.add_argument("--data", default=str(RAIZ / "data"))
-    ap.add_argument("--output", default=".", help="carpeta donde escribir comentario.md y pr.md")
+    ap.add_argument("--body", help="file with the issue body (default: the GitHub event)")
+    ap.add_argument("--number", default="", help="issue number")
+    ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
+    ap.add_argument("--output", default=".", help="folder where comment.md and pr.md are written")
     a = ap.parse_args()
 
     if a.body:
@@ -210,10 +208,10 @@ def main():
     res = procesar(cuerpo, a.data)
     issue, pr = mensajes(res, numero)
     salida = Path(a.output)
-    (salida / "comentario.md").write_text(issue, encoding="utf-8")
+    (salida / "comment.md").write_text(issue, encoding="utf-8")
     (salida / "pr.md").write_text(pr, encoding="utf-8")
 
-    print("OK" if res["ok"] else "Con errores:", res.get("machine", ""))
+    print("OK" if res["ok"] else "With errors:", res.get("machine", ""))
     for e in res["errors"]:
         print("  - " + e)
     if os.environ.get("GITHUB_OUTPUT"):

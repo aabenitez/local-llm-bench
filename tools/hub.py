@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
-"""Local LLM Bench - central de resultados en tu red local.
+"""Local LLM Bench - results hub for your local network.
 
-Una PC hace de "central": sirve la pagina con todos los equipos y recibe los
-resultados que le mandan las demas PCs de la red. No hace falta git ni GitHub.
+One PC acts as the "hub": it serves the page with every machine and receives the
+results sent by the other PCs on the network. No git or GitHub needed.
 
-  python tools/hub.py serve                 # solo en esta PC: http://127.0.0.1:8000
-  python tools/hub.py serve --lan           # para toda la red local (genera un token)
-  python tools/hub.py upload data/machines/MI-PC.json --to http://192.168.0.10:8000 --token XXXX
+  python tools/hub.py serve                 # this PC only: http://127.0.0.1:8000
+  python tools/hub.py serve --lan           # whole local network (generates a token)
+  python tools/hub.py upload data/machines/MY-PC.json --to http://192.168.0.10:8000 --token XXXX
 
-Desde las otras PCs tambien se puede medir y subir en un solo paso:
+The other PCs can also measure and upload in a single step:
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX
 
-La central guarda los resultados en data/ (o en --data), con el mismo formato
-que el repo, asi que despues se pueden commitear o mandar con el formulario de issue.
+The hub stores the results in data/ (or --data), in the same format as the repo,
+so they can be committed later or sent with the issue form.
 
-Seguridad: por defecto solo escucha en esta PC (127.0.0.1). Con --lan escucha en
-la red local y exige un token para subir datos (lo genera si no se pasa --token).
-No esta pensada para exponerse a internet. Solo usa la biblioteca estandar.
+Security: by default it only listens on this PC (127.0.0.1). With --lan it listens
+on the local network and requires a token to upload (generated if --token is not given).
+It is not meant to be exposed to the internet. Only uses the standard library.
 """
 import argparse
 import datetime as dt
@@ -40,7 +40,7 @@ import machine_from_issue as edi  # noqa: E402
 import build_index as gi  # noqa: E402
 
 MAX_ENVIO = 4 * 1024 * 1024   # 4 MB por envio
-VACIO = {"version_esquema": gi.VERSION, "aviso": "Todavia no hay equipos en esta central.", "equipos": [], "mediciones": []}
+VACIO = {"version_esquema": gi.VERSION, "aviso": "This hub has no machines yet.", "equipos": [], "mediciones": []}
 
 
 def _hora():
@@ -77,7 +77,7 @@ class Central(ThreadingHTTPServer):
         r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(self.datos)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0 and not self.silencioso:
-            print(f"[{_hora()}] AVISO: hay archivos de equipo con errores; la pagina puede quedar desactualizada:")
+            print(f"[{_hora()}] WARNING: some machine files have errors; the page may be out of date:")
             print(r.stderr.strip())
         return r.returncode == 0
 
@@ -107,7 +107,7 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta.is_file():
             self._enviar(200, ruta.read_bytes(), tipo)
         else:
-            self._json(404, {"ok": False, "errors": ["No existe."]})
+            self._json(404, {"ok": False, "errors": ["Not found."]})
 
     # --- GET
     def do_HEAD(self):
@@ -144,7 +144,7 @@ class Manejador(BaseHTTPRequestHandler):
                 except (ValueError, KeyError, OSError):
                     lista.append({"id": f.stem, "error": "invalid file"})
             return self._json(200, {"ok": True, "machines": lista})
-        self._json(404, {"ok": False, "errors": ["No existe."]})
+        self._json(404, {"ok": False, "errors": ["Not found."]})
 
     # --- POST /api/machines
     def do_POST(self):
@@ -155,29 +155,29 @@ class Manejador(BaseHTTPRequestHandler):
         if largo <= 0 or largo > MAX_ENVIO:
             self.close_connection = True
             return self._json(413 if largo > MAX_ENVIO else 400,
-                              {"ok": False, "errors": [f"El envio tiene que tener entre 1 byte y {MAX_ENVIO // 1024 // 1024} MB."]})
+                              {"ok": False, "errors": [f"The upload must be between 1 byte and {MAX_ENVIO // 1024 // 1024} MB."]})
         # Se lee el envio antes de responder (aun para rechazarlo): si no, el cliente ve la conexion cortada
         crudo = self.rfile.read(largo)
         if self.path.split("?", 1)[0] != "/api/machines":
-            return self._json(404, {"ok": False, "errors": ["No existe."]})
+            return self._json(404, {"ok": False, "errors": ["Not found."]})
         if self.server.token:
             dado = self.headers.get("X-Token", "")
             auth = self.headers.get("Authorization", "")
             if auth.lower().startswith("bearer "):
                 dado = auth[7:].strip()
             if not hmac.compare_digest(dado.encode(), self.server.token.encode()):
-                return self._json(401, {"ok": False, "errors": ["Falta el token o es incorrecto (--token). / Missing or wrong token."]})
+                return self._json(401, {"ok": False, "errors": ["Missing or wrong token (--token)."]})
         try:
             doc = json.loads(crudo.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError) as e:
-            return self._json(400, {"ok": False, "errors": [f"JSON invalido: {e}"]})
+            return self._json(400, {"ok": False, "errors": [f"Invalid JSON: {e}"]})
         if not isinstance(doc, dict):
-            return self._json(400, {"ok": False, "errors": ["Se espera el archivo de un equipo (un objeto JSON)."]})
+            return self._json(400, {"ok": False, "errors": ["Expected a machine file (a JSON object)."]})
         with self.server.cerrojo:  # un envio a la vez: escriben el mismo indice
             res = edi.procesar_doc(doc, self.server.datos)
         if res["ok"] and not self.server.silencioso:
-            print(f"[{_hora()}] + {res['machine']}: {res['added']} mediciones nuevas"
-                  + (f", {res['duplicates']} ya estaban" if res['duplicates'] else ""), flush=True)
+            print(f"[{_hora()}] + {res['machine']}: {res['added']} new measurements"
+                  + (f", {res['duplicates']} already present" if res['duplicates'] else ""), flush=True)
         self._json(200 if res["ok"] else 422, res)
 
 
@@ -189,20 +189,20 @@ def servir(puerto=8000, red=False, token=None, datos=None):
     srv = Central((host, puerto), datos, token)
     ip = ip_local() if red else "127.0.0.1"
     url = f"http://{ip}:{srv.server_address[1]}"
-    print(f"[{_hora()}] Central de resultados en {url}  (Ctrl+C para cortar)")
-    print(f"[{_hora()}] Datos en: {datos}")
+    print(f"[{_hora()}] Results hub at {url}  (Ctrl+C to stop)")
+    print(f"[{_hora()}] Data in: {datos}")
     if red:
-        print(f"[{_hora()}] Token para subir resultados: {token}")
-        print(f"[{_hora()}] Desde otra PC de la red:")
+        print(f"[{_hora()}] Upload token: {token}")
+        print(f"[{_hora()}] From another PC on the network:")
         print(f"             python tools/measure.py --upload {url} --token {token}")
-        print(f"             python tools/hub.py upload data/machines/<equipo>.json --to {url} --token {token}")
-        print(f"[{_hora()}] Si no conecta, permitir Python en el firewall para redes privadas.")
+        print(f"             python tools/hub.py upload data/machines/<machine>.json --to {url} --token {token}")
+        print(f"[{_hora()}] If it does not connect, allow Python through the firewall for private networks.")
     else:
-        print(f"[{_hora()}] Solo accesible desde esta PC. Para la red local: --lan")
+        print(f"[{_hora()}] Only reachable from this PC. For the local network: --lan")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
-        print(f"\n[{_hora()}] Central detenida.")
+        print(f"\n[{_hora()}] Hub stopped.")
     finally:
         srv.server_close()
 
@@ -231,18 +231,19 @@ def subir_doc(doc, url, token=None, timeout=60):
         except ValueError:
             return e.code, {"ok": False, "errors": [f"HTTP {e.code}"]}
     except (urllib.error.URLError, OSError) as e:
-        return 0, {"ok": False, "errors": [f"No se pudo conectar con {url}: {getattr(e, 'reason', e)}"]}
+        return 0, {"ok": False, "errors": [f"Could not connect to {url}: {getattr(e, 'reason', e)}"]}
 
 
 def informar(nombre, codigo, res):
     if res.get("ok"):
-        print(f"[{_hora()}] OK {nombre}: {res['added']} mediciones nuevas en la central"
-              + (f", {res['duplicates']} ya estaban" if res.get("duplicates") else ""))
+        print(f"[{_hora()}] OK {nombre}: {res['added']} new measurements in the hub"
+              + (f", {res['duplicates']} already present" if res.get("duplicates") else ""))
         return True
-    print(f"[{_hora()}] {'Sin cambios' if codigo == 422 and any('ya estaban' in e for e in res.get('errors', [])) else 'ERROR'} {nombre}:")
-    for e in res.get('errors', [])[:20]:
+    sin_cambios = codigo == 422 and any("already there" in e for e in res.get("errors", []))
+    print(f"[{_hora()}] {'No changes' if sin_cambios else 'ERROR'} {nombre}:")
+    for e in res.get("errors", [])[:20]:
         print(f"    - {e}")
-    return codigo == 422 and any("ya estaban" in e for e in res.get('errors', []))
+    return sin_cambios
 
 
 def subir(archivos, url, token=None):
@@ -260,17 +261,17 @@ def subir(archivos, url, token=None):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Central de resultados de Local LLM Bench en tu red local.",
+    ap = argparse.ArgumentParser(description="Local LLM Bench results hub for your local network.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("serve", help="levanta la central (pagina + API para recibir resultados)")
+    s = sub.add_parser("serve", help="starts the hub (page + API to receive results)")
     s.add_argument("--port", type=int, default=8000)
-    s.add_argument("--lan", action="store_true", help="escuchar en la red local (por defecto, solo esta PC)")
-    s.add_argument("--token", default=None, help="token para subir datos (con --lan se genera uno si falta)")
-    s.add_argument("--data", default=None, help="carpeta de datos (por defecto data/ del repo)")
-    u = sub.add_parser("upload", help="manda archivos de equipo a una central")
-    u.add_argument("files", nargs="+", help="archivos data/machines/<equipo>.json")
-    u.add_argument("--to", dest="url", required=True, help="direccion de la central, ej. http://192.168.0.10:8000")
+    s.add_argument("--lan", action="store_true", help="listen on the local network (default: this PC only)")
+    s.add_argument("--token", default=None, help="upload token (with --lan one is generated if missing)")
+    s.add_argument("--data", default=None, help="data folder (default: the repo's data/)")
+    u = sub.add_parser("upload", help="sends machine files to a hub")
+    u.add_argument("files", nargs="+", help="data/machines/<machine>.json files")
+    u.add_argument("--to", dest="url", required=True, help="hub address, e.g. http://192.168.0.10:8000")
     u.add_argument("--token", default=None)
     a = ap.parse_args()
     if a.cmd == "serve":

@@ -1,17 +1,17 @@
 @echo off
-rem Descarga a la cache todos los modelos de la lista, uno tras otro, mostrando
-rem la barra de progreso. Los que ya estan descargados se saltean.
-rem Usa llama.cpp para bajar, asi quedan en la misma cache y con los mismos
-rem nombres que usa el servidor (run.bat / models.ini).
+rem Downloads every model in the list to the cache, one after another, showing
+rem the progress bar. Models already downloaded are skipped.
+rem It uses llama.cpp to download, so they end up in the same cache and with
+rem the same names the server uses (run.bat / models.ini).
 rem
-rem Uso: doble clic, o desde una terminal:
+rem Usage: double click, or from a terminal:
 rem      download-models.bat
-rem      download-models.bat usuario/repo:CUANT otro/repo:CUANT    (solo esos)
+rem      download-models.bat user/repo:QUANT other/repo:QUANT    (only those)
 setlocal EnableDelayedExpansion
 
 set "SCRIPT_DIR=%~dp0"
 
-rem --- Lista de modelos: agrega lineas, o anteponer "rem" para saltear una --
+rem --- Model list: add lines, or prefix one with "rem" to skip it ----------
 set "MODELOS="
 set "MODELOS=!MODELOS! LiquidAI/LFM2.5-8B-A1B-GGUF:Q4_K_M"
 set "MODELOS=!MODELOS! ggml-org/gpt-oss-20b-GGUF:MXFP4"
@@ -28,13 +28,13 @@ rem --------------------------------------------------------------------------
 
 if not "%~1"=="" set "MODELOS=%*"
 
-rem --- Carpeta de la cache ---------------------------------------------------
+rem --- Cache folder -----------------------------------------------------------
 set "CACHE=%USERPROFILE%\.cache\huggingface\hub"
 if defined HF_HOME set "CACHE=%HF_HOME%\hub"
 if defined HF_HUB_CACHE set "CACHE=%HF_HUB_CACHE%"
 
-rem --- Ubicar llama-bench.exe ------------------------------------------------
-rem 1) LLAMA_DIR, 2) carpeta "llama.cpp" junto a este archivo, 3) el PATH.
+rem --- Find llama-bench.exe ---------------------------------------------------
+rem 1) LLAMA_DIR, 2) a "llama.cpp" folder next to this file, 3) the PATH.
 set "BENCH="
 if defined LLAMA_DIR if exist "%LLAMA_DIR%\llama-bench.exe" set "BENCH=%LLAMA_DIR%\llama-bench.exe"
 if defined LLAMA_DIR if exist "%LLAMA_DIR%\build\bin\Release\llama-bench.exe" set "BENCH=%LLAMA_DIR%\build\bin\Release\llama-bench.exe"
@@ -57,14 +57,14 @@ set "FALLIDOS="
 
 for %%m in (!MODELOS!) do call :uno "%%m"
 
-echo ================ Resumen ================
-echo Descargados ahora : !nok!
+echo ================ Summary ================
+echo Downloaded now    : !nok!
 for %%m in (!BAJADOS!) do echo    + %%m
-echo Ya estaban        : !nskip!
-echo Con error         : !nfail!
+echo Already there     : !nskip!
+echo Failed            : !nfail!
 for %%m in (!FALLIDOS!) do echo    x %%m
 echo.
-echo Los modelos estan en: %CACHE%
+echo The models are in: %CACHE%
 goto :fin
 
 rem ===========================================================================
@@ -82,26 +82,26 @@ set "dir=!CACHE!\models--!repo:/=--!"
 
 echo === [!i!/!total!] !m! ===
 
-rem Ya esta en la cache? Busca un .gguf de esa cuantizacion, completo.
+rem Already in the cache? Looks for a complete .gguf of that quantization.
 set "tiene="
 if not exist "!dir!\snapshots" goto :bajar
-rem una descarga a medias deja archivos .incomplete
+rem an unfinished download leaves .incomplete files
 dir /s /b "!dir!\*.incomplete" >nul 2>&1
 if not errorlevel 1 goto :bajar
 for /f "delims=" %%f in ('dir /s /b "!dir!\snapshots\*!quant!*.gguf" 2^>nul ^| findstr /v /i "mmproj"') do set "tiene=1"
 if not defined tiene goto :bajar
 
-echo     ya esta en la cache, lo salteo.
+echo     already in the cache, skipped.
 echo.
 set /a nskip+=1
 goto :eof
 
 :bajar
-rem Prueba minima en CPU: baja el modelo (con barra de progreso) y confirma
-rem que carga. No redirigir la salida: la barra solo se ve en la terminal.
+rem Minimal CPU run: downloads the model (with progress bar) and checks that
+rem it loads. Do not redirect the output: the bar only shows in the terminal.
 "%BENCH%" -hf "!m!" -ngl 0 -p 16 -n 0 -r 1 --no-warmup
 if errorlevel 1 (
-  echo     FALLO la descarga o la carga de !m!
+  echo     download or load FAILED for !m!
   set /a nfail+=1
   set "FALLIDOS=!FALLIDOS! !m!"
 ) else (
@@ -113,8 +113,8 @@ goto :eof
 
 rem ===========================================================================
 :no_bench
-echo Error: no encuentro llama-bench.exe
-echo        Indica la carpeta donde esta llama.cpp, por ejemplo:
+echo Error: llama-bench.exe not found
+echo        Set the llama.cpp folder, for example:
 echo        set LLAMA_DIR=C:\llama.cpp
 echo        download-models.bat
 

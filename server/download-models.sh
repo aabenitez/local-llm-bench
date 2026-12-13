@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Descarga a la caché todos los modelos de la lista, uno tras otro, mostrando
-# la barra de progreso. Los que ya están descargados se saltean.
-# Usa llama.cpp para bajar, así quedan en la misma caché y con los mismos
-# nombres que usa el servidor (run.sh / models.ini).
+# Downloads every model in the list to the cache, one after another, showing
+# the progress bar. Models already downloaded are skipped.
+# It uses llama.cpp to download, so they end up in the same cache and with the
+# same names the server uses (run.sh / models.ini).
 #
-# Uso: ./download-models.sh
-#      ./download-models.sh usuario/repo:CUANT [otro/repo:CUANT ...]   # solo esos
+# Usage: ./download-models.sh
+#        ./download-models.sh user/repo:QUANT [other/repo:QUANT ...]   # only those
 
 set -uo pipefail
 
 LLAMA_DIR="${LLAMA_DIR:-$HOME/llama.cpp}"
 CACHE="${HF_HUB_CACHE:-${HF_HOME:-$HOME/.cache/huggingface}/hub}"
 
-# --- Lista de modelos: agregá o comentá líneas a gusto --------------------
+# --- Model list: add or comment out lines as you like ----------------------
 MODELOS=(
   "LiquidAI/LFM2.5-8B-A1B-GGUF:Q4_K_M"
   "ggml-org/gpt-oss-20b-GGUF:MXFP4"
@@ -32,22 +32,22 @@ MODELOS=(
 
 BENCH="$LLAMA_DIR/build/bin/llama-bench"
 if [ ! -x "$BENCH" ]; then
-  echo "Error: no encuentro $BENCH (¿compilaste llama.cpp?)"
+  echo "Error: $BENCH not found (did you build llama.cpp?)"
   exit 1
 fi
 
-# ¿Ya está en la caché? Busca un .gguf de esa cuantización, completo.
+# Already in the cache? Looks for a complete .gguf of that quantization.
 ya_descargado() {
   local repo="$1" quant="$2"
   local dir="$CACHE/models--${repo//\//--}"
   [ -d "$dir" ] || return 1
-  # una descarga a medias deja archivos .incomplete
+  # an unfinished download leaves .incomplete files
   if find "$dir" -name "*.incomplete" 2>/dev/null | grep -q .; then return 1; fi
   find -L "$dir/snapshots" -iname "*${quant}*.gguf" ! -iname "mmproj*" 2>/dev/null | grep -q .
 }
 
-echo "Caché: $CACHE"
-echo "Espacio libre: $(df -h --output=avail "$HOME" | tail -1 | tr -d ' ')"
+echo "Cache: $CACHE"
+echo "Free space: $(df -h --output=avail "$HOME" | tail -1 | tr -d ' ')"
 echo
 
 total=${#MODELOS[@]}
@@ -62,31 +62,31 @@ for m in "${MODELOS[@]}"; do
 
   echo "=== [$i/$total] $m ==="
   if ya_descargado "$repo" "$quant"; then
-    echo "    ya está en la caché, lo salteo."
+    echo "    already in the cache, skipped."
     salteados+=("$m")
     echo
     continue
   fi
 
-  # Prueba mínima en CPU: baja el modelo (con barra de progreso) y confirma
-  # que carga. No redirigir la salida: la barra solo se ve en la terminal.
+  # Minimal CPU run: downloads the model (with progress bar) and checks that
+  # it loads. Do not redirect the output: the bar only shows in the terminal.
   if "$BENCH" -hf "$m" -ngl 0 -p 16 -n 0 -r 1 --no-warmup; then
     bajados+=("$m")
   else
-    echo "    FALLÓ la descarga o la carga de $m"
+    echo "    download or load FAILED for $m"
     fallidos+=("$m")
   fi
   echo
 done
 
-echo "================ Resumen ================"
-echo "Descargados ahora : ${#bajados[@]}"
+echo "================ Summary ================"
+echo "Downloaded now    : ${#bajados[@]}"
 for m in "${bajados[@]:-}"; do [ -n "$m" ] && echo "   + $m"; done
-echo "Ya estaban        : ${#salteados[@]}"
-echo "Con error         : ${#fallidos[@]}"
+echo "Already there     : ${#salteados[@]}"
+echo "Failed            : ${#fallidos[@]}"
 for m in "${fallidos[@]:-}"; do [ -n "$m" ] && echo "   ! $m"; done
 echo
-echo "Uso de disco por modelo:"
+echo "Disk usage per model:"
 du -sh "$CACHE"/models--* 2>/dev/null | sort -h
 
 [ "${#fallidos[@]}" -eq 0 ]
