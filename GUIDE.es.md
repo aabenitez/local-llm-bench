@@ -52,11 +52,11 @@ Con 2 GPUs del mismo backend, `measure.py` y `quick_bench` prueban cada modelo e
 | `1gpu` | `-dev CUDA0` | Referencia. |
 | `2gpu-layer` | `-dev CUDA0/CUDA1 -sm layer -ts 1/1` | Reparto por capas: las GPUs trabajan por turnos. Pasa poco tráfico entre ellas, así que NVLink casi no influye. Sirve para que entren modelos de hasta ~45 GB. |
 | `2gpu-tensor` | `-dev CUDA0/CUDA1 -sm tensor -ts 1/1` | Paralelismo de tensores (**experimental** en llama.cpp, solo CUDA): ambas GPUs calculan cada capa a la vez. Pasa mucho tráfico entre ellas: **aquí se nota NVLink**. |
-| `2gpu-row` | `-dev CUDA0/CUDA1 -sm row -ts 1/1` | Obsoleto, opcional (`--modos "... 2gpu-row"`). |
+| `2gpu-row` | `-dev CUDA0/CUDA1 -sm row -ts 1/1` | Obsoleto, opcional (`--modes "... 2gpu-row"`). |
 
 Puntos importantes:
 - En los modos de 2 GPUs con NVIDIA se exporta `GGML_CUDA_P2P=1`, que permite copias directas entre GPUs.
-  Si ves cuelgues o resultados raros, usá `--sin-p2p` (en `quick_bench`: `-SinP2P`).
+  Si ves cuelgues o resultados raros, usá `--no-p2p` (en `quick_bench`: `-NoP2P`).
 - El modo tensor no admite caché KV cuantizada (se quitan `-ctk`/`-ctv` automáticamente) ni muchos modelos MoE.
   Esos casos quedan registrados como error y la medición sigue con el resto.
 - En `models.txt` hay modelos que **solo** entran en 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 y GLM-4.5-Air.
@@ -74,7 +74,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 
 1. **Con NVLink** (puente puesto):
    ```bash
-   python tools/measure.py --modos "1gpu 2gpu-layer 2gpu-tensor"
+   python tools/measure.py --modes "1gpu 2gpu-layer 2gpu-tensor"
    ```
 2. **Sin NVLink**, desactivándolo de alguna de estas formas y volviendo a correr el mismo comando:
    - **Quitar el puente NVLink** con la PC apagada. Es lo más seguro y funciona en Linux y Windows.
@@ -94,17 +94,17 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 llama.cpp: CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU. Necesita Python 3.8 o más nuevo (sin paquetes extra) y `llama-bench`.
 
 ```bash
-python tools/measure.py --listar                      # GPUs detectadas, id del equipo y modelos; no mide
+python tools/measure.py --list                      # GPUs detectadas, id del equipo y modelos; no mide
 python tools/measure.py                               # los 11 modelos de la HP en la primera GPU
-python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4
-python tools/measure.py --todos                       # toda la lista de models.txt
-python tools/measure.py --dispositivo Vulkan1         # otra GPU (los nombres salen en --listar)
-python tools/measure.py --dispositivo none            # solo CPU
-python tools/measure.py --modos "1gpu 2gpu-layer"     # con 2 GPUs
+python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4
+python tools/measure.py --all                       # toda la lista de models.txt
+python tools/measure.py --device Vulkan1         # otra GPU (los nombres salen en --list)
+python tools/measure.py --device none            # solo CPU
+python tools/measure.py --modes "1gpu 2gpu-layer"     # con 2 GPUs
 ```
 
 Las opciones son las mismas que las de `quick_bench`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
-`--equipo`, `--bench`, `--sin-guardar`, `--sin-p2p`, `--nvlink`). Detecta las GPUs con `llama-bench --list-devices`;
+`--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`). Detecta las GPUs con `llama-bench --list-devices`;
 `nvidia-smi` solo se usa, si está, para el driver y NVLink. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
@@ -124,24 +124,24 @@ La única diferencia con la HP es el dispositivo: allá era `-dev Vulkan1` (la R
 
 ```bat
 quick_bench.bat                                     :: los 11 modelos de la HP
-quick_bench.bat -Solo "gpt-oss-20b,lfm2.5-8b-q4"    :: solo esos
-quick_bench.bat -Solo todos                         :: toda la lista de models.txt
+quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"    :: solo esos
+quick_bench.bat -Only all                         :: toda la lista de models.txt
 quick_bench.bat -FlashAttn "on,off"                 :: también sin flash attention
-quick_bench.bat -ModosGpu "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos modos
+quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos modos
 ```
 
 | Opción | Defecto | Qué hace |
 |---|---|---|
-| `-Equipo` | se arma solo, ej. `7800X3D-32GB-RTX3090` | Nombre del equipo en los resultados. Usá uno distinto por PC o configuración (por ejemplo, antes y después de activar EXPO). |
-| `-Solo` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `todos`. |
+| `-Machine` | se arma solo, ej. `7800X3D-32GB-RTX3090` | Nombre del equipo en los resultados. Usá uno distinto por PC o configuración (por ejemplo, antes y después de activar EXPO). |
+| `-Only` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `todos`. |
 | `-Gpus` | las 2 primeras | Índices de GPU de `nvidia-smi`, por ejemplo `"0,1"`. |
-| `-ModosGpu` | `1gpu` (con 2 GPUs: `"1gpu 2gpu-layer 2gpu-tensor"`) | Modos de GPU a probar (sección 3). |
+| `-GpuModes` | `1gpu` (con 2 GPUs: `"1gpu 2gpu-layer 2gpu-tensor"`) | Modos de GPU a probar (sección 3). |
 | `-NvLink` | `auto` | Forzar `si` o `no` si la detección de NVLink falla. |
-| `-SinP2P` | no | No activar `GGML_CUDA_P2P=1` en los modos de 2 GPUs (si ves cuelgues o resultados raros). |
-| `-Dispositivo` | `CUDA` + primera GPU | Dispositivo del modo `1gpu`. Ver nombres con `llama-bench --list-devices`. |
+| `-NoP2P` | no | No activar `GGML_CUDA_P2P=1` en los modos de 2 GPUs (si ves cuelgues o resultados raros). |
+| `-Device` | `CUDA` + primera GPU | Dispositivo del modo `1gpu`. Ver nombres con `llama-bench --list-devices`. |
 | `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Conviene no cambiarlos: así los resultados se comparan con los de la HP. |
 | `-Bench` | se busca solo | Ruta a `llama-bench.exe`. También se busca en `LLAMA_DIR`, en el PATH y junto a `llama-server.exe`. |
-| `-SinGuardar` | no | Mide sin tocar `data/`. |
+| `-NoSave` | no | Mide sin tocar `data/`. |
 
 Qué hace con cada modelo:
 
@@ -183,7 +183,7 @@ así que para comparar con y sin NVLink alcanza con correr dos veces (con el pue
 sección 3) y los resultados no se pisan.
 
 Los índices `CUDA0`/`CUDA1` coinciden con los de `nvidia-smi`: el script fija `CUDA_DEVICE_ORDER=PCI_BUS_ID`.
-En los modos de 2 GPUs exporta `GGML_CUDA_P2P=1`, salvo con `-SinP2P`.
+En los modos de 2 GPUs exporta `GGML_CUDA_P2P=1`, salvo con `-NoP2P`.
 
 ### Ver la página
 
@@ -207,25 +207,25 @@ los equipos y recibe los resultados de las demás por la red local. No hace falt
 En la PC central:
 
 ```bash
-python tools/hub.py servir --red
+python tools/hub.py serve --lan
 ```
 
 Muestra la dirección (por ejemplo `http://192.168.0.14:8000`) y un **token** para subir datos. En las otras PCs:
 
 ```bash
-python tools/measure.py --subir http://192.168.0.14:8000 --token <token>        # mide y sube
-python tools/hub.py subir data/machines/<equipo>.json --a http://192.168.0.14:8000 --token <token>   # sube un archivo ya medido
+python tools/measure.py --upload http://192.168.0.14:8000 --token <token>        # mide y sube
+python tools/hub.py upload data/machines/<equipo>.json --to http://192.168.0.14:8000 --token <token>   # sube un archivo ya medido
 ```
 
 La página queda en esa misma dirección, para verla desde cualquier dispositivo de la red, incluido el celular.
 
 Cómo funciona:
-- Guarda todo en `data/` (o en otra carpeta con `--datos`), con el mismo formato del repo. Después se puede commitear,
+- Guarda todo en `data/` (o en otra carpeta con `--data`), con el mismo formato del repo. Después se puede commitear,
   o mandar cada archivo con el formulario de issue.
 - Valida cada envío contra el esquema. Si el equipo ya existe, suma solo las mediciones nuevas, igual que el formulario de GitHub.
-- Sin `--red` solo responde en esta PC (`http://127.0.0.1:8000`). Con `--red` escucha en la red local y exige el token
+- Sin `--lan` solo responde en esta PC (`http://127.0.0.1:8000`). Con `--lan` escucha en la red local y exige el token
   para subir (lo genera solo, o se elige con `--token`). Leer la página no pide token.
-- Otras opciones: `--puerto 8080`; `measure.py --sin-guardar --subir ...` sube sin escribir en la carpeta local.
+- Otras opciones: `--port 8080`; `measure.py --no-save --upload ...` sube sin escribir en la carpeta local.
 - Windows pregunta la primera vez si Python puede usar la red: hay que permitirlo para **redes privadas**.
 - Está pensada para una red de confianza, no para exponerse a internet.
 
@@ -263,7 +263,7 @@ dentro de `server\` y en el PATH. En la HP nunca se probaron en Windows: esta PC
 
 1. **Activar EXPO en el BIOS.** La RAM es un kit DDR5-6000 C36, pero Windows informa 4800 MT/s: el perfil EXPO está apagado.
    No cambia nada en los modelos que entran en la VRAM, pero sí en los híbridos (`--n-cpu-moe`), como
-   Nemotron 3.5 Lightning, gpt-oss-120b o qwen3-30b-a3b-q8. Conviene activarlo antes de medir y usar el mismo `-Equipo`
+   Nemotron 3.5 Lightning, gpt-oss-120b o qwen3-30b-a3b-q8. Conviene activarlo antes de medir y usar el mismo `-Machine`
    después, o medir antes y después con etiquetas distintas para ver la diferencia.
 2. **llama.cpp con CUDA** (sección 1). En la carpeta tienen que quedar `llama-server.exe` y `llama-bench.exe`.
 3. **Python 3.8+** para `measure.py` (sección 1) y, opcional, **uv** para servir la página.

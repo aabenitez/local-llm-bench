@@ -4,17 +4,17 @@
 Una PC hace de "central": sirve la pagina con todos los equipos y recibe los
 resultados que le mandan las demas PCs de la red. No hace falta git ni GitHub.
 
-  python tools/hub.py servir                 # solo en esta PC: http://127.0.0.1:8000
-  python tools/hub.py servir --red           # para toda la red local (genera un token)
-  python tools/hub.py subir data/machines/MI-PC.json --a http://192.168.0.10:8000 --token XXXX
+  python tools/hub.py serve                 # solo en esta PC: http://127.0.0.1:8000
+  python tools/hub.py serve --lan           # para toda la red local (genera un token)
+  python tools/hub.py upload data/machines/MI-PC.json --to http://192.168.0.10:8000 --token XXXX
 
 Desde las otras PCs tambien se puede medir y subir en un solo paso:
-  python tools/measure.py --subir http://192.168.0.10:8000 --token XXXX
+  python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX
 
-La central guarda los resultados en data/ (o en --datos), con el mismo formato
+La central guarda los resultados en data/ (o en --data), con el mismo formato
 que el repo, asi que despues se pueden commitear o mandar con el formulario de issue.
 
-Seguridad: por defecto solo escucha en esta PC (127.0.0.1). Con --red escucha en
+Seguridad: por defecto solo escucha en esta PC (127.0.0.1). Con --lan escucha en
 la red local y exige un token para subir datos (lo genera si no se pasa --token).
 No esta pensada para exponerse a internet. Solo usa la biblioteca estandar.
 """
@@ -74,7 +74,7 @@ class Central(ThreadingHTTPServer):
         """Arma data/index.json con los equipos que haya (por ejemplo si se copiaron archivos a mano)."""
         if not any((self.datos / "machines").glob("*.json")):
             return True
-        r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--datos", str(self.datos)],
+        r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(self.datos)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0 and not self.silencioso:
             print(f"[{_hora()}] AVISO: hay archivos de equipo con errores; la pagina puede quedar desactualizada:")
@@ -107,7 +107,7 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta.is_file():
             self._enviar(200, ruta.read_bytes(), tipo)
         else:
-            self._json(404, {"ok": False, "errores": ["No existe."]})
+            self._json(404, {"ok": False, "errors": ["No existe."]})
 
     # --- GET
     def do_HEAD(self):
@@ -130,23 +130,23 @@ class Manejador(BaseHTTPRequestHandler):
         m = re.match(r"^/data/machines/([A-Za-z0-9._-]{1,80})\.json$", ruta)
         if m and ".." not in m.group(1):
             return self._archivo(datos / "machines" / f"{m.group(1)}.json", "application/json; charset=utf-8")
-        if ruta == "/api/estado":
+        if ruta == "/api/status":
             n = len(list((datos / "machines").glob("*.json")))
-            return self._json(200, {"ok": True, "version_esquema": gi.VERSION, "equipos": n,
-                                    "pide_token": bool(self.server.token)})
-        if ruta == "/api/equipos":
+            return self._json(200, {"ok": True, "schema_version": gi.VERSION, "machines": n,
+                                    "requires_token": bool(self.server.token)})
+        if ruta == "/api/machines":
             lista = []
             for f in sorted((datos / "machines").glob("*.json")):
                 try:
                     d = json.loads(f.read_text(encoding="utf-8-sig"))
-                    lista.append({"id": f.stem, "nombre": d["equipo"].get("nombre", f.stem),
-                                  "mediciones": len(d.get("mediciones", []))})
+                    lista.append({"id": f.stem, "name": d["equipo"].get("nombre", f.stem),
+                                  "measurements": len(d.get("mediciones", []))})
                 except (ValueError, KeyError, OSError):
-                    lista.append({"id": f.stem, "error": "archivo invalido"})
-            return self._json(200, {"ok": True, "equipos": lista})
-        self._json(404, {"ok": False, "errores": ["No existe."]})
+                    lista.append({"id": f.stem, "error": "invalid file"})
+            return self._json(200, {"ok": True, "machines": lista})
+        self._json(404, {"ok": False, "errors": ["No existe."]})
 
-    # --- POST /api/equipos
+    # --- POST /api/machines
     def do_POST(self):
         try:
             largo = int(self.headers.get("Content-Length", "0"))
@@ -155,29 +155,29 @@ class Manejador(BaseHTTPRequestHandler):
         if largo <= 0 or largo > MAX_ENVIO:
             self.close_connection = True
             return self._json(413 if largo > MAX_ENVIO else 400,
-                              {"ok": False, "errores": [f"El envio tiene que tener entre 1 byte y {MAX_ENVIO // 1024 // 1024} MB."]})
+                              {"ok": False, "errors": [f"El envio tiene que tener entre 1 byte y {MAX_ENVIO // 1024 // 1024} MB."]})
         # Se lee el envio antes de responder (aun para rechazarlo): si no, el cliente ve la conexion cortada
         crudo = self.rfile.read(largo)
-        if self.path.split("?", 1)[0] != "/api/equipos":
-            return self._json(404, {"ok": False, "errores": ["No existe."]})
+        if self.path.split("?", 1)[0] != "/api/machines":
+            return self._json(404, {"ok": False, "errors": ["No existe."]})
         if self.server.token:
             dado = self.headers.get("X-Token", "")
             auth = self.headers.get("Authorization", "")
             if auth.lower().startswith("bearer "):
                 dado = auth[7:].strip()
             if not hmac.compare_digest(dado.encode(), self.server.token.encode()):
-                return self._json(401, {"ok": False, "errores": ["Falta el token o es incorrecto (--token). / Missing or wrong token."]})
+                return self._json(401, {"ok": False, "errors": ["Falta el token o es incorrecto (--token). / Missing or wrong token."]})
         try:
             doc = json.loads(crudo.decode("utf-8-sig"))
         except (ValueError, UnicodeDecodeError) as e:
-            return self._json(400, {"ok": False, "errores": [f"JSON invalido: {e}"]})
+            return self._json(400, {"ok": False, "errors": [f"JSON invalido: {e}"]})
         if not isinstance(doc, dict):
-            return self._json(400, {"ok": False, "errores": ["Se espera el archivo de un equipo (un objeto JSON)."]})
+            return self._json(400, {"ok": False, "errors": ["Se espera el archivo de un equipo (un objeto JSON)."]})
         with self.server.cerrojo:  # un envio a la vez: escriben el mismo indice
             res = edi.procesar_doc(doc, self.server.datos)
         if res["ok"] and not self.server.silencioso:
-            print(f"[{_hora()}] + {res['equipo']}: {res['agregadas']} mediciones nuevas"
-                  + (f", {res['repetidas']} ya estaban" if res["repetidas"] else ""), flush=True)
+            print(f"[{_hora()}] + {res['machine']}: {res['added']} mediciones nuevas"
+                  + (f", {res['duplicates']} ya estaban" if res['duplicates'] else ""), flush=True)
         self._json(200 if res["ok"] else 422, res)
 
 
@@ -194,11 +194,11 @@ def servir(puerto=8000, red=False, token=None, datos=None):
     if red:
         print(f"[{_hora()}] Token para subir resultados: {token}")
         print(f"[{_hora()}] Desde otra PC de la red:")
-        print(f"             python tools/measure.py --subir {url} --token {token}")
-        print(f"             python tools/hub.py subir data/machines/<equipo>.json --a {url} --token {token}")
+        print(f"             python tools/measure.py --upload {url} --token {token}")
+        print(f"             python tools/hub.py upload data/machines/<equipo>.json --to {url} --token {token}")
         print(f"[{_hora()}] Si no conecta, permitir Python en el firewall para redes privadas.")
     else:
-        print(f"[{_hora()}] Solo accesible desde esta PC. Para la red local: --red")
+        print(f"[{_hora()}] Solo accesible desde esta PC. Para la red local: --lan")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
@@ -218,7 +218,7 @@ def normalizar_url(url):
 def subir_doc(doc, url, token=None, timeout=60):
     """Manda un documento de equipo a una central. Devuelve (codigo_http, respuesta_dict)."""
     cuerpo = json.dumps(doc, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(normalizar_url(url) + "/api/equipos", data=cuerpo, method="POST",
+    req = urllib.request.Request(normalizar_url(url) + "/api/machines", data=cuerpo, method="POST",
                                  headers={"Content-Type": "application/json; charset=utf-8"})
     if token:
         req.add_header("X-Token", token)
@@ -229,20 +229,20 @@ def subir_doc(doc, url, token=None, timeout=60):
         try:
             return e.code, json.loads(e.read().decode("utf-8"))
         except ValueError:
-            return e.code, {"ok": False, "errores": [f"HTTP {e.code}"]}
+            return e.code, {"ok": False, "errors": [f"HTTP {e.code}"]}
     except (urllib.error.URLError, OSError) as e:
-        return 0, {"ok": False, "errores": [f"No se pudo conectar con {url}: {getattr(e, 'reason', e)}"]}
+        return 0, {"ok": False, "errors": [f"No se pudo conectar con {url}: {getattr(e, 'reason', e)}"]}
 
 
 def informar(nombre, codigo, res):
     if res.get("ok"):
-        print(f"[{_hora()}] OK {nombre}: {res['agregadas']} mediciones nuevas en la central"
-              + (f", {res['repetidas']} ya estaban" if res.get("repetidas") else ""))
+        print(f"[{_hora()}] OK {nombre}: {res['added']} mediciones nuevas en la central"
+              + (f", {res['duplicates']} ya estaban" if res.get("duplicates") else ""))
         return True
-    print(f"[{_hora()}] {'Sin cambios' if codigo == 422 and any('ya estaban' in e for e in res.get('errores', [])) else 'ERROR'} {nombre}:")
-    for e in res.get("errores", [])[:20]:
+    print(f"[{_hora()}] {'Sin cambios' if codigo == 422 and any('ya estaban' in e for e in res.get('errors', [])) else 'ERROR'} {nombre}:")
+    for e in res.get('errors', [])[:20]:
         print(f"    - {e}")
-    return codigo == 422 and any("ya estaban" in e for e in res.get("errores", []))
+    return codigo == 422 and any("ya estaban" in e for e in res.get('errors', []))
 
 
 def subir(archivos, url, token=None):
@@ -263,20 +263,20 @@ def main():
     ap = argparse.ArgumentParser(description="Central de resultados de Local LLM Bench en tu red local.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("servir", help="levanta la central (pagina + API para recibir resultados)")
-    s.add_argument("--puerto", type=int, default=8000)
-    s.add_argument("--red", action="store_true", help="escuchar en la red local (por defecto, solo esta PC)")
-    s.add_argument("--token", default=None, help="token para subir datos (con --red se genera uno si falta)")
-    s.add_argument("--datos", default=None, help="carpeta de datos (por defecto data/ del repo)")
-    u = sub.add_parser("subir", help="manda archivos de equipo a una central")
-    u.add_argument("archivos", nargs="+", help="archivos data/machines/<equipo>.json")
-    u.add_argument("--a", dest="url", required=True, help="direccion de la central, ej. http://192.168.0.10:8000")
+    s = sub.add_parser("serve", help="levanta la central (pagina + API para recibir resultados)")
+    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--lan", action="store_true", help="escuchar en la red local (por defecto, solo esta PC)")
+    s.add_argument("--token", default=None, help="token para subir datos (con --lan se genera uno si falta)")
+    s.add_argument("--data", default=None, help="carpeta de datos (por defecto data/ del repo)")
+    u = sub.add_parser("upload", help="manda archivos de equipo a una central")
+    u.add_argument("files", nargs="+", help="archivos data/machines/<equipo>.json")
+    u.add_argument("--to", dest="url", required=True, help="direccion de la central, ej. http://192.168.0.10:8000")
     u.add_argument("--token", default=None)
     a = ap.parse_args()
-    if a.cmd == "servir":
-        servir(a.puerto, a.red, a.token, a.datos)
+    if a.cmd == "serve":
+        servir(a.port, a.lan, a.token, a.data)
         return 0
-    return subir(a.archivos, a.url, a.token)
+    return subir(a.files, a.url, a.token)
 
 
 if __name__ == "__main__":

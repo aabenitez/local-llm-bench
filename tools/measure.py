@@ -12,12 +12,12 @@ Funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm y Vulkan
 
 Ejemplos:
   python tools/measure.py                         # los modelos de la HP, en la primera GPU
-  python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4
-  python tools/measure.py --todos                 # toda la lista de models.txt
-  python tools/measure.py --dispositivo Vulkan1   # otra GPU (ver --listar)
-  python tools/measure.py --listar                # muestra GPUs, equipo y modelos, sin medir
-  python tools/measure.py --modos "1gpu 2gpu-layer"
-  python tools/measure.py --subir http://192.168.0.10:8000 --token XXXX   # manda a una central (hub.py)
+  python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4
+  python tools/measure.py --all                 # toda la lista de models.txt
+  python tools/measure.py --device Vulkan1   # otra GPU (ver --list)
+  python tools/measure.py --list                # muestra GPUs, equipo y modelos, sin medir
+  python tools/measure.py --modes "1gpu 2gpu-layer"
+  python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # manda a una central (hub.py)
 
 Solo usa la biblioteca estandar de Python 3.8+.
 """
@@ -557,7 +557,7 @@ def guardar_equipo(dir_equipos, ficha, filas):
 
 
 def actualizar_indice(datos, mostrar):
-    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--datos", str(datos)],
+    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(datos)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         aviso("build_index.py fallo:")
@@ -588,25 +588,25 @@ def main():
             pass
     ap = argparse.ArgumentParser(description="Local LLM Bench: medidor multiplataforma con llama-bench.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Ejemplos:")[1])
-    ap.add_argument("--solo", default="", help="modelos de models.txt separados por coma (por defecto, los de la HP)")
-    ap.add_argument("--todos", action="store_true", help="toda la lista de models.txt")
-    ap.add_argument("--modelos", default=str(RAIZ / "models.txt"), help="archivo con la lista de modelos")
-    ap.add_argument("--equipo", default="", help="id del equipo (por defecto CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090)")
-    ap.add_argument("--dispositivo", default="", help="GPU a usar en el modo 1gpu, ej. CUDA0, Vulkan1, MTL0 o 'none' (solo CPU)")
-    ap.add_argument("--modos", default="", help='modos de GPU, ej. "1gpu 2gpu-layer 2gpu-tensor" (por defecto segun las GPUs)')
-    ap.add_argument("--nvlink", choices=["auto", "si", "no"], default="auto")
-    ap.add_argument("--sin-p2p", action="store_true", help="no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs")
+    ap.add_argument("--only", default="", help="modelos de models.txt separados por coma (por defecto, los de la HP)")
+    ap.add_argument("--all", action="store_true", help="toda la lista de models.txt")
+    ap.add_argument("--models", default=str(RAIZ / "models.txt"), help="archivo con la lista de modelos")
+    ap.add_argument("--machine", default="", help="id del equipo (por defecto CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090)")
+    ap.add_argument("--device", default="", help="GPU a usar en el modo 1gpu, ej. CUDA0, Vulkan1, MTL0 o 'none' (solo CPU)")
+    ap.add_argument("--modes", default="", help='modos de GPU, ej. "1gpu 2gpu-layer 2gpu-tensor" (por defecto segun las GPUs)')
+    ap.add_argument("--nvlink", choices=["auto", "yes", "no"], default="auto")
+    ap.add_argument("--no-p2p", action="store_true", help="no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs")
     ap.add_argument("--depth", default="0,4096,16384")
     ap.add_argument("--pp", type=int, default=512)
     ap.add_argument("--tg", type=int, default=128)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--fa", default="on", help='"on", "off" u "on,off"')
     ap.add_argument("--bench", default="", help="ruta a llama-bench (tambien LLAMA_BENCH o LLAMA_DIR)")
-    ap.add_argument("--datos", default=str(RAIZ / "data"))
-    ap.add_argument("--sin-guardar", action="store_true", help="mide sin tocar data/")
-    ap.add_argument("--listar", action="store_true", help="muestra GPUs, equipo y modelos, y sale sin medir")
-    ap.add_argument("--subir", default="", help="al terminar, manda los resultados a una central (tools/hub.py), ej. http://192.168.0.10:8000")
-    ap.add_argument("--token", default=None, help="token de la central (lo muestra 'hub.py servir --red')")
+    ap.add_argument("--data", default=str(RAIZ / "data"))
+    ap.add_argument("--no-save", action="store_true", help="mide sin tocar data/")
+    ap.add_argument("--list", action="store_true", help="muestra GPUs, equipo y modelos, y sale sin medir")
+    ap.add_argument("--upload", default="", help="al terminar, manda los resultados a una central (tools/hub.py), ej. http://192.168.0.10:8000")
+    ap.add_argument("--token", default=None, help="token de la central (lo muestra 'hub.py serve --lan')")
     a = ap.parse_args()
 
     fas = [x.strip().lower() for x in a.fa.split(",") if x.strip()]
@@ -627,12 +627,12 @@ def main():
     cpu = info_cpu()
     ram_inst, ram_util, ram_mts, _ = info_ram()
     so = info_so()
-    if a.dispositivo.lower() in ("none", "cpu"):
+    if a.device.lower() in ("none", "cpu"):
         d0 = None
-    elif a.dispositivo:
-        d0 = next((d for d in devs if d["id"].lower() == a.dispositivo.lower()), None)
+    elif a.device:
+        d0 = next((d for d in devs if d["id"].lower() == a.device.lower()), None)
         if d0 is None:
-            error(f"No existe el dispositivo {a.dispositivo}. Disponibles: {', '.join(d['id'] for d in devs) or 'ninguno'}")
+            error(f"No existe el dispositivo {a.device}. Disponibles: {', '.join(d['id'] for d in devs) or 'ninguno'}")
             return 1
     else:
         d0 = devs[0] if devs else None
@@ -640,8 +640,8 @@ def main():
     mismos = [d for d in devs if d0 and d["backend"] == backend]
     nvidia = info_nvidia() if backend == "CUDA" else {}
 
-    if a.modos:
-        modos = a.modos.split()
+    if a.modes:
+        modos = a.modes.split()
     elif len(mismos) >= 2:
         modos = ["1gpu", "2gpu-layer"] + (["2gpu-tensor"] if backend == "CUDA" else [])
     else:
@@ -661,15 +661,15 @@ def main():
     if backend == "CUDA" and d1 and any(mo != "1gpu" for mo in modos):
         i0, i1 = int(re.sub(r"\D", "", d0["id"])), int(re.sub(r"\D", "", d1["id"]))
         topo = celda_topo(correr(["nvidia-smi", "topo", "-m"]), i0, i1)
-        nvlink = a.nvlink if a.nvlink != "auto" else ("si" if topo.startswith("NV") else "no")
+        nvlink = {"yes": "si", "no": "no"}.get(a.nvlink) or ("si" if topo.startswith("NV") else "no")
 
-    base = a.equipo or equipo_base(cpu, ram_inst, d0)
-    lista = leer_modelos(a.modelos)
-    pedidos = [m["nombre"] for m in lista] if a.todos else \
-        ([x.strip() for x in a.solo.split(",") if x.strip()] if a.solo else GRUPO_HP)
+    base = a.machine or equipo_base(cpu, ram_inst, d0)
+    lista = leer_modelos(a.models)
+    pedidos = [m["nombre"] for m in lista] if a.all else \
+        ([x.strip() for x in a.only.split(",") if x.strip()] if a.only else GRUPO_HP)
     for p in pedidos:
         if p not in [m["nombre"] for m in lista]:
-            aviso(f"'{p}' no esta en {a.modelos}; se ignora.")
+            aviso(f"'{p}' no esta en {a.models}; se ignora.")
     lista = [m for m in lista if m["nombre"] in pedidos]
 
     log(f"Equipo:      {base}")
@@ -682,15 +682,15 @@ def main():
     log(f"llama-bench: {bench}")
     log(f"Parametros:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
     log(f"Modelos:     {', '.join(m['nombre'] for m in lista) or 'ninguno'}")
-    if a.listar:
+    if a.list:
         return 0
     if not lista:
         error("No hay modelos para medir.")
         return 1
 
-    datos = Path(a.datos)
+    datos = Path(a.data)
     dir_eq = datos / "machines"
-    if not a.sin_guardar:
+    if not a.no_save:
         dir_eq.mkdir(parents=True, exist_ok=True)
     docs = leer_docs(dir_eq)
     previas = [m for d in docs.values() for m in d.get("mediciones", [])]
@@ -741,7 +741,7 @@ def main():
             if modo == "2gpu-tensor":
                 extra = sin_kv_cuant(extra)
             env_m = dict(env)
-            if backend == "CUDA" and modo != "1gpu" and not a.sin_p2p:
+            if backend == "CUDA" and modo != "1gpu" and not a.no_p2p:
                 env_m["GGML_CUDA_P2P"] = "1"
             else:
                 env_m.pop("GGML_CUDA_P2P", None)
@@ -781,29 +781,29 @@ def main():
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
-                   "sin_p2p": a.sin_p2p, "equipo_modo": eq, "args_modo": args_modo(modo), "fas": fas,
+                   "sin_p2p": a.no_p2p, "equipo_modo": eq, "args_modo": args_modo(modo), "fas": fas,
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
             previo = (docs.get(eq) or {}).get("equipo")
             ficha = armar_ficha(ctx, modo, build, previo)
             todas = [f for f in previas + nuevas if f["equipo"] == eq]
             docs[eq] = {"equipo": ficha, "mediciones": todas}
-            if not a.sin_guardar:
+            if not a.no_save:
                 guardar_equipo(dir_eq, ficha, todas)
                 actualizar_indice(datos, False)
 
     print()
-    if not a.sin_guardar and nuevas:
+    if not a.no_save and nuevas:
         actualizar_indice(datos, True)
     log(f"Terminado: {ok} ok, {fallos} con error, {saltados} saltados.")
-    if a.subir and nuevas:
+    if a.upload and nuevas:
         import hub as central
         for eq in sorted({f["equipo"] for f in nuevas}):
             doc = {"version_esquema": gi.VERSION, "equipo": docs[eq]["equipo"], "mediciones": docs[eq]["mediciones"]}
-            codigo, res = central.subir_doc(doc, a.subir, a.token)
+            codigo, res = central.subir_doc(doc, a.upload, a.token)
             if not central.informar(eq, codigo, res):
                 fallos += 1
     log(f"Resultados crudos en: {salida}")
-    if not a.sin_guardar and nuevas:
+    if not a.no_save and nuevas:
         log(f"Guardados en: {dir_eq}  (abrir index.html con un servidor local, ver GUIDE.es.md)")
         print()
         log("Para compartir los resultados en GitHub sin usar git: abrir")

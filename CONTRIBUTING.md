@@ -10,7 +10,7 @@ Every machine adds value: desktops, laptops, mini PCs, Macs, servers, any GPU or
 2. Clone or download this repo and run:
 
    ```bash
-   python tools/measure.py --listar   # check the detected GPU, machine id and models
+   python tools/measure.py --list   # check the detected GPU, machine id and models
    python tools/measure.py            # measure (the first run downloads the models)
    ```
 
@@ -34,7 +34,7 @@ and new models in `models.txt` are welcome. Before a pull request that changes c
 
 ```bash
 python -m unittest discover -s tools -v
-python tools/build_index.py --comprobar
+python tools/build_index.py --check
 ```
 
 ---
@@ -49,7 +49,7 @@ Cada equipo suma: PCs de escritorio, notebooks, mini PCs, Macs, servidores, cual
 2. Cloná o descargá este repo y corré:
 
    ```bash
-   python tools/measure.py --listar   # revisá la GPU detectada, el id del equipo y los modelos
+   python tools/measure.py --list   # revisá la GPU detectada, el id del equipo y los modelos
    python tools/measure.py            # mide (la primera vez descarga los modelos)
    ```
 
@@ -73,5 +73,5 @@ y modelos nuevos en `models.txt` son bienvenidos. Antes de un pull request que c
 
 ```bash
 python -m unittest discover -s tools -v
-python tools/build_index.py --comprobar
+python tools/build_index.py --check
 ```

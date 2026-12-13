@@ -45,7 +45,7 @@ jobs:
 
       - name: Validar y preparar los datos
         id: datos
-        run: python tools/machine_from_issue.py --salida "$RUNNER_TEMP"
+        run: python tools/machine_from_issue.py --output "$RUNNER_TEMP"
 
       - name: Abrir o actualizar el pull request
         id: pr
@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ github.event.issue.number }}
-          EQUIPO: ${{ steps.datos.outputs.equipo }}
+          EQUIPO: ${{ steps.datos.outputs.machine }}
         run: |
           set -euo pipefail
           rama="equipo/issue-$ISSUE"
