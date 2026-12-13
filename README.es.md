@@ -36,20 +36,20 @@ Este repo también continúa las pruebas de
 [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9), que se hicieron en una HP Elite SFF 805 G9
 con la iGPU Radeon 780M. Se trajo lo siguiente:
 
-- **Los mismos modelos**, con los mismos repos y cuantizaciones: están al final de `modelos.txt`.
-- **Las mediciones de la HP**, ahora en `datos/equipos/HP-805G9-780M.json`.
-- **`bench_rapido.ps1`**, que repite en la 3090 el comando exacto que se usó en la HP
+- **Los mismos modelos**, con los mismos repos y cuantizaciones: están al final de `models.txt`.
+- **Las mediciones de la HP**, ahora en `data/machines/HP-805G9-780M.json`.
+- **`quick_bench.ps1`**, que repite en la 3090 el comando exacto que se usó en la HP
   (`llama-bench -fa on -p 512 -n 128 -d 0,4096,16384`) y guarda los resultados en el mismo formato.
   Así los números de las dos máquinas se pueden comparar.
 - **`index.html`**, la página de gráficos de la HP, ahora con un selector de equipo, una tabla comparativa y un selector de idioma.
   Sirve para GitHub Pages.
-- **`servidor/`**, el servidor diario en modo router (`modelos.ini` + `modelos.bat`), adaptado a CUDA y a 24 GB de VRAM.
+- **`server/`**, el servidor diario en modo router (`models.ini` + `run.bat`), adaptado a CUDA y a 24 GB de VRAM.
 
 ## Compatibilidad
 
 | Componente | Soportado |
 |---|---|
-| **Sistema operativo** | Windows, Linux y macOS (`medir.py`); `bench_rapido` es solo para Windows |
+| **Sistema operativo** | Windows, Linux y macOS (`measure.py`); `quick_bench` es solo para Windows |
 | **GPU** | Cualquiera que soporte llama.cpp (CUDA, ROCm, Vulkan, Metal, SYCL) o solo CPU. 1 o 2 GPUs; con NVIDIA, con o sin NVLink. |
 | **CPU** | Cualquiera. Probado en AMD Ryzen 7 7800X3D y Ryzen 7 8700G. |
 | **RAM** | Los modelos que necesitan más RAM que la del equipo se saltan automáticamente. |
@@ -59,63 +59,63 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 
 | Archivo | Descripción |
 |---|---|
-| `modelos.txt` | Lista editable de modelos, contexto, RAM mínima y flags por modelo |
-| `herramientas/medir.py` | **Medición rápida multiplataforma** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU) con `llama-bench`, comparable entre todos los equipos |
-| `bench_rapido.ps1` / `bench_rapido.bat` | La versión original para Windows + NVIDIA de la medición rápida; mismos resultados y formato que `medir.py`. Con 2 GPUs mide los modos `1gpu`, `2gpu-layer` y `2gpu-tensor` |
-| `datos/equipos/<equipo>.json` | Un archivo por equipo: su ficha (hardware, comando usado, notas) y todas sus mediciones de `bench_rapido` |
-| `datos/esquema.json` | Formato de los datos (JSON Schema), con versión |
-| `datos/indice.json` | Todos los equipos en un solo archivo, el que lee la página. Se genera solo: no editarlo a mano |
-| `datos/traducciones.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
-| `herramientas/generar_indice.py` | Valida `datos/equipos/` y arma `datos/indice.json` (GitHub también lo corre en cada push y pull request) |
-| `herramientas/central.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
-| `herramientas/equipo_desde_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
+| `models.txt` | Lista editable de modelos, contexto, RAM mínima y flags por modelo |
+| `tools/measure.py` | **Medición rápida multiplataforma** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU) con `llama-bench`, comparable entre todos los equipos |
+| `quick_bench.ps1` / `quick_bench.bat` | La versión original para Windows + NVIDIA de la medición rápida; mismos resultados y formato que `measure.py`. Con 2 GPUs mide los modos `1gpu`, `2gpu-layer` y `2gpu-tensor` |
+| `data/machines/<equipo>.json` | Un archivo por equipo: su ficha (hardware, comando usado, notas) y todas sus mediciones de `quick_bench` |
+| `data/schema.json` | Formato de los datos (JSON Schema), con versión |
+| `data/index.json` | Todos los equipos en un solo archivo, el que lee la página. Se genera solo: no editarlo a mano |
+| `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
+| `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
+| `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
+| `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
 | `CONTRIBUTING.md` | Cómo compartir resultados y contribuir |
 | `LICENSE` / `LICENSE-DATA` | Licencias: MIT para el código, CC BY 4.0 para los datos |
-| `herramientas/test_medir.py` | Pruebas de `medir.py` con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
-| `index.html` | Página con tablas y gráficos de `datos/` (GitHub Pages) |
-| `servidor/` | Servidor diario con todos los modelos y selector en el chat (`modelos.ini`, `modelos.bat`, `descargar-modelos.bat` y sus versiones `.sh`) |
-| `LEEME.md` | Guía detallada de instalación, uso, opciones y NVLink |
+| `tools/test_measure.py` | Pruebas de `measure.py` con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
+| `index.html` | Página con tablas y gráficos de `data/` (GitHub Pages) |
+| `server/` | Servidor diario con todos los modelos y selector en el chat (`models.ini`, `run.bat`, `download-models.bat` y sus versiones `.sh`) |
+| `GUIDE.es.md` | Guía detallada de instalación, uso, opciones y NVLink |
 | `docs/ideas.md` | Funciones y gráficos para explorar más adelante (tiempo hasta el primer token, concurrencia, VRAM, consumo…) |
 
 ## Uso rápido
 
 Medición, comparable entre todos los equipos (cualquier sistema; necesita Python 3.8+ y `llama-bench` de llama.cpp):
 ```bash
-python herramientas/medir.py --listar     # muestra las GPUs detectadas, el id del equipo y los modelos, sin medir
-python herramientas/medir.py              # mide los modelos de la HP en la primera GPU
-python herramientas/medir.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
+python tools/measure.py --listar     # muestra las GPUs detectadas, el id del equipo y los modelos, sin medir
+python tools/measure.py              # mide los modelos de la HP en la primera GPU
+python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
 ```
 
-En Windows con NVIDIA, `bench_rapido.bat` hace lo mismo.
+En Windows con NVIDIA, `quick_bench.bat` hace lo mismo.
 
 ¿Varias PCs en tu red? Una puede ser la **central**: sirve la página y recibe los resultados de todas:
 ```bash
-python herramientas/central.py servir --red                                   # en la PC central: muestra su dirección y un token
-python herramientas/medir.py --subir http://192.168.0.14:8000 --token <token>  # en las otras PCs: mide y sube
+python tools/hub.py servir --red                                   # en la PC central: muestra su dirección y un token
+python tools/measure.py --subir http://192.168.0.14:8000 --token <token>  # en las otras PCs: mide y sube
 ```
 
 Servidor para el uso diario, con el chat en `http://127.0.0.1:8080`:
 ```bat
-servidor\modelos.bat
+server\run.bat
 ```
 
 Con dos GPUs prueba los modos `1gpu`, `2gpu-layer` y `2gpu-tensor` y detecta NVLink automáticamente.
-Para comparar con y sin NVLink hay que hacer dos corridas; el paso a paso está en la sección 3 de [LEEME.md](LEEME.md).
+Para comparar con y sin NVLink hay que hacer dos corridas; el paso a paso está en la sección 3 de [GUIDE.es.md](GUIDE.es.md).
 
 ## Agregar un equipo
 
-1. Correr `python herramientas/medir.py` en tu PC (o `bench_rapido.bat` en Windows + NVIDIA). Crea o actualiza `datos/equipos/<equipo>.json` y regenera `datos/indice.json`.
-2. Revisar la página localmente (sección 4 de [LEEME.md](LEEME.md)).
+1. Correr `python tools/measure.py` en tu PC (o `quick_bench.bat` en Windows + NVIDIA). Crea o actualiza `data/machines/<equipo>.json` y regenera `data/index.json`.
+2. Revisar la página localmente (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
 3. Compartirlo:
-   - **Sin git:** pegar el archivo del equipo en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=nuevo-equipo.yml).
+   - **Sin git:** pegar el archivo del equipo en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
      Un bot lo valida y abre el pull request.
-   - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `datos/esquema.json`.
-   - **Solo en tu red:** subirlo a una central local con `--subir` (sección 4 de [LEEME.md](LEEME.md)).
+   - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `data/schema.json`.
+   - **Solo en tu red:** subirlo a una central local con `--subir` (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
 
 Detalles en [CONTRIBUTING.md](CONTRIBUTING.md#español).
 
-Si editás a mano el archivo de un equipo, corré `python herramientas/generar_indice.py` antes de commitear.
-`medir.py` funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm o Vulkan (AMD, Intel, NVIDIA), Metal (Apple) o solo CPU.
+Si editás a mano el archivo de un equipo, corré `python tools/build_index.py` antes de commitear.
+`measure.py` funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm o Vulkan (AMD, Intel, NVIDIA), Metal (Apple) o solo CPU.
 Detecta las GPUs con `llama-bench --list-devices`, así que no depende de herramientas del fabricante.
 En Linux, la velocidad de la RAM necesita `dmidecode` con permisos de root; sin eso, queda en blanco.
 
@@ -130,15 +130,15 @@ Cada modelo se mide con `llama-bench` y los mismos parámetros en todos los equi
 - Media y desvío estándar de 5 repeticiones.
 - La ficha del equipo: CPU, GPUs, RAM y su velocidad, sistema operativo, backend, driver y versión de llama.cpp.
 
-Los resultados quedan en `datos/equipos/<equipo>.json` y la página ([`index.html`](index.html)) los muestra en tablas,
-gráficos y una comparación entre equipos. La salida cruda de llama-bench y los logs quedan en `resultados/rapido/<fecha>_<equipo>/`.
+Los resultados quedan en `data/machines/<equipo>.json` y la página ([`index.html`](index.html)) los muestra en tablas,
+gráficos y una comparación entre equipos. La salida cruda de llama-bench y los logs quedan en `results/quick/<fecha>_<equipo>/`.
 
 El tiempo hasta el primer token, la concurrencia, la VRAM, el consumo y otros gráficos que usan otros benchmarks
 están en [docs/ideas.md](docs/ideas.md) como funciones a explorar.
 
 ## Modelos soportados (lista por defecto)
 
-Todos son GGUF que llama.cpp descarga de Hugging Face. Podés agregar, quitar o cambiar la cuantización en `modelos.txt`.
+Todos son GGUF que llama.cpp descarga de Hugging Face. Podés agregar, quitar o cambiar la cuantización en `models.txt`.
 
 | Modelo | Cuantización | VRAM aprox. | Requisito |
 |---|---|---|---|
@@ -195,7 +195,7 @@ Son los que muestran diferencias entre procesadores y entre configuraciones de m
 ## Licencia
 
 - **Código** (scripts, herramientas, página): [MIT](LICENSE).
-- **Datos** (`datos/`): [CC BY 4.0](LICENSE-DATA). Se pueden reutilizar para cualquier fin, incluso comercial,
+- **Datos** (`data/`): [CC BY 4.0](LICENSE-DATA). Se pueden reutilizar para cualquier fin, incluso comercial,
   citando *Local LLM Bench (https://github.com/aabenitez/local-llm-bench), de Alcides A. Benitez y colaboradores*.
 - Las contribuciones se aceptan con las mismas reglas: código bajo MIT, mediciones bajo CC BY 4.0.
 - llama.cpp y cada modelo mantienen sus propias licencias.

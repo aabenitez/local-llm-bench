@@ -1,6 +1,6 @@
-"""Pruebas de herramientas/central.py: levanta una central real en un puerto libre con datos temporales.
+"""Pruebas de tools/hub.py: levanta una central real en un puerto libre con datos temporales.
 
-Correr:  python -m unittest discover -s herramientas -v
+Correr:  python -m unittest discover -s tools -v
 """
 import json
 import shutil
@@ -14,10 +14,10 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-import central  # noqa: E402
-from test_equipo_desde_issue import equipo_ejemplo  # noqa: E402
+import hub as central  # noqa: E402
+from test_machine_from_issue import equipo_ejemplo  # noqa: E402
 
-DATOS = AQUI.parent / "datos"
+DATOS = AQUI.parent / "data"
 
 
 class ConCentral(unittest.TestCase):
@@ -26,9 +26,9 @@ class ConCentral(unittest.TestCase):
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        self.datos = self.tmp / "datos"
+        self.datos = self.tmp / "data"
         if self.COPIAR_DATOS == "solo_equipos":
-            shutil.copytree(DATOS / "equipos", self.datos / "equipos")
+            shutil.copytree(DATOS / "machines", self.datos / "machines")
         elif self.COPIAR_DATOS:
             shutil.copytree(DATOS, self.datos)
         self.srv = central.Central(("127.0.0.1", 0), self.datos, self.TOKEN, silencioso=True)
@@ -55,15 +55,15 @@ class Pagina(ConCentral):
         self.assertEqual(codigo, 200)
         self.assertIn("text/html", tipo)
         self.assertIn(b"Local LLM Bench", cuerpo)
-        codigo, cuerpo, _ = self.get("/datos/indice.json")
+        codigo, cuerpo, _ = self.get("/data/index.json")
         self.assertEqual(codigo, 200)
         self.assertIn("7800X3D-32GB-RTX3090", [e["id"] for e in json.loads(cuerpo)["equipos"]])
-        self.assertEqual(self.get("/datos/traducciones.json")[0], 200)
-        self.assertEqual(self.get("/datos/equipos/HP-805G9-780M.json")[0], 200)
+        self.assertEqual(self.get("/data/translations.json")[0], 200)
+        self.assertEqual(self.get("/data/machines/HP-805G9-780M.json")[0], 200)
 
     def test_no_sirve_otros_archivos(self):
-        for ruta in ("/LICENSE", "/datos/../LICENSE", "/datos/equipos/..%2F..%2FLICENSE.json",
-                     "/herramientas/central.py", "/datos/esquema.json", "/../../etc/passwd"):
+        for ruta in ("/LICENSE", "/data/../LICENSE", "/data/machines/..%2F..%2FLICENSE.json",
+                     "/tools/hub.py", "/data/schema.json", "/../../etc/passwd"):
             self.assertEqual(self.get(ruta)[0], 404, ruta)
 
     def test_api(self):
@@ -78,9 +78,9 @@ class Subir(ConCentral):
         codigo, res = central.subir_doc(equipo_ejemplo(eq="otra-PC"), self.url)
         self.assertEqual(codigo, 200, res)
         self.assertEqual(res["agregadas"], 2)
-        indice = json.loads(self.get("/datos/indice.json")[1])
+        indice = json.loads(self.get("/data/index.json")[1])
         self.assertIn("otra-PC", [e["id"] for e in indice["equipos"]])
-        self.assertTrue((self.datos / "equipos" / "otra-PC.json").exists())
+        self.assertTrue((self.datos / "machines" / "otra-PC.json").exists())
 
     def test_reenvio_no_duplica(self):
         central.subir_doc(equipo_ejemplo(eq="otra-PC"), self.url)
@@ -94,7 +94,7 @@ class Subir(ConCentral):
         codigo, res = central.subir_doc(doc, self.url)
         self.assertEqual(codigo, 422)
         self.assertFalse(res["ok"])
-        self.assertFalse((self.datos / "equipos" / "otra-PC.json").exists())
+        self.assertFalse((self.datos / "machines" / "otra-PC.json").exists())
 
     def test_no_json_y_ruta_invalida(self):
         req = urllib.request.Request(self.url + "/api/equipos", data=b"no es json", method="POST")
@@ -115,10 +115,10 @@ class Subir(ConCentral):
         for h in hilos:
             h.join()
         self.assertEqual(resultados, [200] * 6)
-        indice = json.loads(self.get("/datos/indice.json")[1])
+        indice = json.loads(self.get("/data/index.json")[1])
         self.assertEqual(len(indice["equipos"]), 8)
 
-    def test_central_caida(self):
+    def test_hub_caida(self):
         codigo, res = central.subir_doc(equipo_ejemplo(), "http://127.0.0.1:1", timeout=3)
         self.assertEqual(codigo, 0)
         self.assertFalse(res["ok"])
@@ -135,26 +135,26 @@ class Token(ConCentral):
         codigo, res = central.subir_doc(equipo_ejemplo(eq="otra-PC"), self.url, token=self.TOKEN)
         self.assertEqual(codigo, 200, res)
         # leer no pide token
-        self.assertEqual(self.get("/datos/indice.json")[0], 200)
+        self.assertEqual(self.get("/data/index.json")[0], 200)
 
 
 class CentralVacia(ConCentral):
     COPIAR_DATOS = False
 
     def test_sin_datos_y_primer_equipo(self):
-        indice = json.loads(self.get("/datos/indice.json")[1])
+        indice = json.loads(self.get("/data/index.json")[1])
         self.assertEqual(indice["equipos"], [])
-        self.assertEqual(self.get("/datos/traducciones.json")[0], 200)   # usa las del repo
+        self.assertEqual(self.get("/data/translations.json")[0], 200)   # usa las del repo
         codigo, res = central.subir_doc(equipo_ejemplo(eq="primera-PC"), self.url)
         self.assertEqual(codigo, 200, res)
-        self.assertEqual([e["id"] for e in json.loads(self.get("/datos/indice.json")[1])["equipos"]], ["primera-PC"])
+        self.assertEqual([e["id"] for e in json.loads(self.get("/data/index.json")[1])["equipos"]], ["primera-PC"])
 
 
 class SinIndice(ConCentral):
-    COPIAR_DATOS = "solo_equipos"   # archivos de equipo copiados a mano, sin indice.json
+    COPIAR_DATOS = "solo_equipos"   # archivos de equipo copiados a mano, sin index.json
 
     def test_regenera_el_indice_al_arrancar(self):
-        indice = json.loads(self.get("/datos/indice.json")[1])
+        indice = json.loads(self.get("/data/index.json")[1])
         self.assertEqual(sorted(e["id"] for e in indice["equipos"]), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
 
 

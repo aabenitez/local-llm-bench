@@ -159,7 +159,7 @@
   </details>
 
   <footer>
-    <span data-i18n="f_data">Datos</span>: <a href="datos/indice.json">datos/indice.json</a> <span data-i18n="and">y</span> <a href="https://github.com/aabenitez/local-llm-bench/tree/main/datos/equipos">datos/equipos/</a>
+    <span data-i18n="f_data">Datos</span>: <a href="data/index.json">data/index.json</a> <span data-i18n="and">y</span> <a href="https://github.com/aabenitez/local-llm-bench/tree/main/data/machines">data/machines/</a>
     (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>) ·
     <span data-i18n="f_scripts">Scripts</span>: <a href="https://github.com/aabenitez/local-llm-bench">local-llm-bench</a> ·
     <span data-i18n="f_hp">Guía de la HP</span>: <a href="https://github.com/aabenitez/llm-local-hp-805-g9">llm-local-hp-805-g9</a> ·
@@ -175,7 +175,7 @@
   const NS = 'http://www.w3.org/2000/svg';
   // ----------------------------- Idiomas -----------------------------
   // Textos de la página. Los textos de las fichas de los equipos (chips, notas) se
-  // traducen con datos/traducciones.json: { "en": { "texto en español": "text" } }.
+  // traducen con data/translations.json: { "en": { "texto en español": "text" } }.
   const LANGS = { es: 'Español', en: 'English', pt: 'Português', de: 'Deutsch', fr: 'Français', hi: 'हिन्दी', zh: '中文（简体）' };
   const LOCALE = { es: 'es', en: 'en', pt: 'pt-BR', de: 'de', fr: 'fr', hi: 'hi-IN', zh: 'zh-CN' };
   const DENSOS = 'Nemotron-Nano-9B-v2, Nemotron-9B-OpenCode, Qwen2.5-Coder-7B, Gemma-4-E4B';
@@ -384,7 +384,7 @@
       load_err: '无法加载结果（{e}）。',
     },
   };
-  let DATA = {};   // traducciones de las fichas, de datos/traducciones.json
+  let DATA = {};   // traducciones de las fichas, de data/translations.json
 
   const pickLang = () => {
     const q = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
@@ -450,7 +450,7 @@
   };
   const depthLabel = (d) => d === 0 ? t('empty') : (d / 1024) + 'k';
 
-  let allRows = [];     // todas las mediciones de datos/indice.json
+  let allRows = [];     // todas las mediciones de data/index.json
   let equipos = [];     // [{id, nombre, chips, comando, notas}] solo los que tienen datos
   let current = null;   // id del equipo que se muestra
   let models = [];      // [{name, quant, size, color, dash, tg:{depth:v}, pp:{depth:v}}] del equipo actual
@@ -764,7 +764,7 @@
   setupLang(renderAll);
   renderAll();
 
-  Promise.all([getJson('datos/indice.json'), getJson('datos/traducciones.json').catch(() => ({}))])
+  Promise.all([getJson('data/index.json'), getJson('data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
       setup(indice.mediciones || [], indice.equipos || []);

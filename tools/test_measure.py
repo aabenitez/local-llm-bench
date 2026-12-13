@@ -1,10 +1,10 @@
-"""Pruebas de herramientas/medir.py sin GPU ni llama-bench.
+"""Pruebas de tools/measure.py sin GPU ni llama-bench.
 
 Usan salidas de ejemplo de 'llama-bench --list-devices', de 'nvidia-smi topo -m'
 y del JSON de llama-bench, para cubrir plataformas que no se pueden correr en
 cada maquina (CUDA, Vulkan, ROCm, Metal, SYCL, 2 GPUs, solo CPU).
 
-Correr:  python -m unittest discover -s herramientas -v
+Correr:  python -m unittest discover -s tools -v
 """
 import json
 import sys
@@ -13,8 +13,8 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-import generar_indice as gi  # noqa: E402
-import medir  # noqa: E402
+import build_index as gi  # noqa: E402
+import measure as medir  # noqa: E402
 
 CABECERA = """ggml_cuda_init: found 2 CUDA devices:
 load_backend: loaded CPU backend from libggml-cpu.so
@@ -135,7 +135,7 @@ class Resultados(unittest.TestCase):
         self.assertEqual(f["id"], "E:lfm2.5-8b-q4-on-0-2")
         self.assertEqual((f["run"], f["pp_tps"], f["tg_tps"], f["date"]), (2, 15000.12, 420.46, "2026-12-11"))
         self.assertEqual((build, cuant, f["size_gib"]), ("756aea708 (13132)", "Q4_K_M", 4.79))
-        # mismo orden de campos que bench_rapido.ps1
+        # mismo orden de campos que quick_bench.ps1
         self.assertEqual(list(f), ["id", "equipo", "model", "quant", "size_gib", "params_b", "flash_attn", "depth", "run",
                                    "pp_tps", "pp_sd", "tg_tps", "tg_sd", "date", "build", "args", "modo_gpu", "nvlink"])
 
@@ -147,8 +147,8 @@ class Fichas(unittest.TestCase):
         self.assertEqual(errores, [])
 
     def test_reproduce_la_ficha_de_la_3090(self):
-        """Con los datos de esta PC, medir.py tiene que generar la misma ficha que bench_rapido.ps1."""
-        archivo = AQUI.parent / "datos" / "equipos" / "7800X3D-32GB-RTX3090.json"
+        """Con los datos de esta PC, measure.py tiene que generar la misma ficha que quick_bench.ps1."""
+        archivo = AQUI.parent / "data" / "machines" / "7800X3D-32GB-RTX3090.json"
         if not archivo.exists():
             self.skipTest("no esta el archivo de la 3090")
         actual = json.loads(archivo.read_text(encoding="utf-8"))["equipo"]

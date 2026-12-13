@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Levanta llama-server en modo router: todos los modelos de la caché quedan
 # disponibles en el selector del chat y se cargan de a uno.
-# Los ajustes de cada modelo están en modelos.ini, que se busca en la misma
+# Los ajustes de cada modelo están en models.ini, que se busca en la misma
 # carpeta donde está este script.
-# Uso: ./modelos.sh        (también funciona con: sh modelos.sh)
+# Uso: ./run.sh        (también funciona con: sh run.sh)
 
 set -eu
 
@@ -12,7 +12,7 @@ set -eu
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 LLAMA_DIR="${LLAMA_DIR:-$HOME/llama.cpp}"
-PRESET="${PRESET:-$SCRIPT_DIR/modelos.ini}"
+PRESET="${PRESET:-$SCRIPT_DIR/models.ini}"
 PORT="${PORT:-8080}"
 
 SERVER="$LLAMA_DIR/build/bin/llama-server"
@@ -20,7 +20,7 @@ SERVER="$LLAMA_DIR/build/bin/llama-server"
 if [ ! -x "$SERVER" ]; then
   echo "Error: no encuentro llama-server en $SERVER"
   echo "       Si llama.cpp está en otra carpeta, indicala así:"
-  echo "       LLAMA_DIR=/ruta/a/llama.cpp ./modelos.sh"
+  echo "       LLAMA_DIR=/ruta/a/llama.cpp ./run.sh"
   exit 1
 fi
 
@@ -39,7 +39,7 @@ fi
 echo ">> Modo router | presets: $PRESET | http://127.0.0.1:$PORT"
 
 # Importante: device, contexto, etc. NO van acá. Lo que se pasa por línea de
-# comandos pisa a los presets, así que todo eso vive en modelos.ini.
+# comandos pisa a los presets, así que todo eso vive en models.ini.
 exec "$SERVER" \
   --models-preset "$PRESET" \
   --models-max 1 \

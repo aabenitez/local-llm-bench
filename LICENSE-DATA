@@ -1,7 +1,7 @@
 Local LLM Bench - Data license
 
-The benchmark data in the datos/ folder of this repository (the machine files
-in datos/equipos/, datos/indice.json and datos/traducciones.json) is licensed
+The benchmark data in the data/ folder of this repository (the machine files
+in data/machines/, data/index.json and data/translations.json) is licensed
 under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
 
   Summary: https://creativecommons.org/licenses/by/4.0/
@@ -23,7 +23,7 @@ see LICENSE. llama.cpp and every model keep their own licenses.
 
 ---
 
-Licencia de los datos (resumen en español): los datos de la carpeta datos/ se
+Licencia de los datos (resumen en español): los datos de la carpeta data/ se
 publican bajo Creative Commons Atribución 4.0 Internacional (CC BY 4.0). Se
 pueden compartir y adaptar para cualquier fin, incluso comercial, siempre que
 se cite la fuente (Local LLM Bench y sus autores), se enlace la licencia y se

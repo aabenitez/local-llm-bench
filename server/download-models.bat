@@ -2,11 +2,11 @@
 rem Descarga a la cache todos los modelos de la lista, uno tras otro, mostrando
 rem la barra de progreso. Los que ya estan descargados se saltean.
 rem Usa llama.cpp para bajar, asi quedan en la misma cache y con los mismos
-rem nombres que usa el servidor (modelos.bat / modelos.ini).
+rem nombres que usa el servidor (run.bat / models.ini).
 rem
 rem Uso: doble clic, o desde una terminal:
-rem      descargar-modelos.bat
-rem      descargar-modelos.bat usuario/repo:CUANT otro/repo:CUANT    (solo esos)
+rem      download-models.bat
+rem      download-models.bat usuario/repo:CUANT otro/repo:CUANT    (solo esos)
 setlocal EnableDelayedExpansion
 
 set "SCRIPT_DIR=%~dp0"
@@ -116,7 +116,7 @@ rem ===========================================================================
 echo Error: no encuentro llama-bench.exe
 echo        Indica la carpeta donde esta llama.cpp, por ejemplo:
 echo        set LLAMA_DIR=C:\llama.cpp
-echo        descargar-modelos.bat
+echo        download-models.bat
 
 :fin
 echo.

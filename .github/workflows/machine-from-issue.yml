@@ -1,11 +1,11 @@
 # Cuando alguien completa el formulario "Add my machine / Agregar mi equipo"
-# (.github/ISSUE_TEMPLATE/nuevo-equipo.yml), valida el archivo pegado y abre
-# un pull request con datos/equipos/<id>.json y datos/indice.json.
+# (.github/ISSUE_TEMPLATE/new-machine.yml), valida el archivo pegado y abre
+# un pull request con data/machines/<id>.json y data/index.json.
 # Si hay errores, los explica en un comentario; al editar el issue se revisa de nuevo.
 #
 # Seguridad: el cuerpo del issue lo escribe cualquiera. Nunca se interpola en
 # comandos (${{ github.event.issue.body }} no aparece en ningun "run"): lo lee
-# herramientas/equipo_desde_issue.py desde el archivo del evento y lo trata
+# tools/machine_from_issue.py desde el archivo del evento y lo trata
 # solo como JSON. El nombre del archivo y de la rama salen de valores validados.
 #
 # Requiere en el repo: Settings > Actions > General > Workflow permissions >
@@ -45,7 +45,7 @@ jobs:
 
       - name: Validar y preparar los datos
         id: datos
-        run: python herramientas/equipo_desde_issue.py --salida "$RUNNER_TEMP"
+        run: python tools/machine_from_issue.py --salida "$RUNNER_TEMP"
 
       - name: Abrir o actualizar el pull request
         id: pr
@@ -60,7 +60,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$rama"
-          git add "datos/equipos/$EQUIPO.json" datos/indice.json
+          git add "data/machines/$EQUIPO.json" data/index.json
           git commit -m "Equipo $EQUIPO (issue #$ISSUE)"
           git push --force origin "$rama"
           url="$(gh pr list --head "$rama" --state open --json url --jq '.[0].url // empty')"

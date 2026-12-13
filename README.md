@@ -10,7 +10,7 @@ and an HP mini PC with a **Radeon 780M** iGPU; the goal is to compare many hardw
 > **Authors:** project by **Alcides A. Benitez** together with **Claude Pro (Opus 5.5, medium effort)** by Anthropic.
 > **Date:** October 23, 2026.
 >
-> The scripts, the model list and the detailed guide ([LEEME.md](LEEME.md)) are in Spanish.
+> The scripts, the model list and the detailed guide ([GUIDE.es.md](GUIDE.es.md)) are in Spanish.
 > The results page has a language selector (English, Spanish, Portuguese, German, French, Hindi and Chinese).
 
 ---
@@ -39,20 +39,20 @@ This repo also continues the tests from
 [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9), which were run on an HP Elite SFF 805 G9
 with the Radeon 780M iGPU. The following was brought over:
 
-- **The same models**, with the same repos and quantizations: they are at the end of `modelos.txt`.
-- **The HP measurements**, now in `datos/equipos/HP-805G9-780M.json`.
-- **`bench_rapido.ps1`**, which repeats on the 3090 the exact command used on the HP
+- **The same models**, with the same repos and quantizations: they are at the end of `models.txt`.
+- **The HP measurements**, now in `data/machines/HP-805G9-780M.json`.
+- **`quick_bench.ps1`**, which repeats on the 3090 the exact command used on the HP
   (`llama-bench -fa on -p 512 -n 128 -d 0,4096,16384`) and saves the results in the same format.
   That way the numbers from both machines can be compared.
 - **`index.html`**, the HP chart page, now with a machine selector, a comparison table and a language selector.
   It works with GitHub Pages.
-- **`servidor/`**, the everyday server in router mode (`modelos.ini` + `modelos.bat`), adapted to CUDA and 24 GB of VRAM.
+- **`server/`**, the everyday server in router mode (`models.ini` + `run.bat`), adapted to CUDA and 24 GB of VRAM.
 
 ## Compatibility
 
 | Component | Supported |
 |---|---|
-| **Operating system** | Windows, Linux and macOS (`medir.py`); `bench_rapido` is Windows only |
+| **Operating system** | Windows, Linux and macOS (`measure.py`); `quick_bench` is Windows only |
 | **GPU** | Any GPU supported by llama.cpp (CUDA, ROCm, Vulkan, Metal, SYCL) or CPU only. 1 or 2 GPUs; with NVIDIA, with or without NVLink. |
 | **CPU** | Any. Tested on AMD Ryzen 7 7800X3D and Ryzen 7 8700G. |
 | **RAM** | Models that need more RAM than the machine has are skipped automatically. |
@@ -62,63 +62,63 @@ with the Radeon 780M iGPU. The following was brought over:
 
 | File | Description |
 |---|---|
-| `modelos.txt` | Editable list of models, context, minimum RAM and per-model flags |
-| `herramientas/medir.py` | **Cross-platform quick measurement** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL or CPU only) with `llama-bench`, comparable across all machines |
-| `bench_rapido.ps1` / `bench_rapido.bat` | The original Windows + NVIDIA version of the quick measurement; same results and format as `medir.py`. With 2 GPUs it measures the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes |
-| `datos/equipos/<machine>.json` | One file per machine: its card (hardware, command used, notes) and all its `bench_rapido` measurements |
-| `datos/esquema.json` | Data format (JSON Schema), versioned |
-| `datos/indice.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
-| `datos/traducciones.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
-| `herramientas/generar_indice.py` | Validates `datos/equipos/` and builds `datos/indice.json` (also runs on GitHub on every push and pull request) |
-| `herramientas/central.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
-| `herramientas/equipo_desde_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
+| `models.txt` | Editable list of models, context, minimum RAM and per-model flags |
+| `tools/measure.py` | **Cross-platform quick measurement** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL or CPU only) with `llama-bench`, comparable across all machines |
+| `quick_bench.ps1` / `quick_bench.bat` | The original Windows + NVIDIA version of the quick measurement; same results and format as `measure.py`. With 2 GPUs it measures the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes |
+| `data/machines/<machine>.json` | One file per machine: its card (hardware, command used, notes) and all its `quick_bench` measurements |
+| `data/schema.json` | Data format (JSON Schema), versioned |
+| `data/index.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
+| `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
+| `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
+| `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
+| `tools/machine_from_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
 | `CONTRIBUTING.md` | How to share results and contribute |
 | `LICENSE` / `LICENSE-DATA` | Licenses: MIT for the code, CC BY 4.0 for the data |
-| `herramientas/test_medir.py` | Tests for `medir.py` with sample outputs from every backend (run on GitHub on Linux, macOS and Windows) |
-| `index.html` | Page with tables and charts from `datos/` (GitHub Pages) |
-| `servidor/` | Everyday server with every model and a model picker in the chat (`modelos.ini`, `modelos.bat`, `descargar-modelos.bat` and their `.sh` versions) |
-| `LEEME.md` | Detailed guide (in Spanish): installation, usage, options and NVLink |
+| `tools/test_measure.py` | Tests for `measure.py` with sample outputs from every backend (run on GitHub on Linux, macOS and Windows) |
+| `index.html` | Page with tables and charts from `data/` (GitHub Pages) |
+| `server/` | Everyday server with every model and a model picker in the chat (`models.ini`, `run.bat`, `download-models.bat` and their `.sh` versions) |
+| `GUIDE.es.md` | Detailed guide (in Spanish): installation, usage, options and NVLink |
 | `docs/ideas.md` | Features and charts to explore later (time to first token, concurrency, VRAM, power draw…) |
 
 ## Quick start
 
 Measurement, comparable across all machines (any OS; needs Python 3.8+ and llama.cpp's `llama-bench`):
 ```bash
-python herramientas/medir.py --listar     # shows the detected GPUs, the machine id and the models, without measuring
-python herramientas/medir.py              # measures the HP models on the first GPU
-python herramientas/medir.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
+python tools/measure.py --listar     # shows the detected GPUs, the machine id and the models, without measuring
+python tools/measure.py              # measures the HP models on the first GPU
+python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
 ```
 
-On Windows with NVIDIA, `bench_rapido.bat` does the same.
+On Windows with NVIDIA, `quick_bench.bat` does the same.
 
 Several PCs on your network? One of them can be the **central**: it serves the page and receives everyone's results:
 ```bash
-python herramientas/central.py servir --red                                   # on the central PC: prints its address and a token
-python herramientas/medir.py --subir http://192.168.0.14:8000 --token <token>  # on the other PCs: measure and upload
+python tools/hub.py servir --red                                   # on the central PC: prints its address and a token
+python tools/measure.py --subir http://192.168.0.14:8000 --token <token>  # on the other PCs: measure and upload
 ```
 
 Everyday server, with the chat at `http://127.0.0.1:8080`:
 ```bat
-servidor\modelos.bat
+server\run.bat
 ```
 
 With two GPUs, it tests the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes and detects NVLink automatically.
-To compare with and without NVLink you need two runs; the step-by-step is in section 3 of [LEEME.md](LEEME.md) (in Spanish).
+To compare with and without NVLink you need two runs; the step-by-step is in section 3 of [GUIDE.es.md](GUIDE.es.md) (in Spanish).
 
 ## Adding a machine
 
-1. Run `python herramientas/medir.py` on your PC (or `bench_rapido.bat` on Windows + NVIDIA). It creates or updates `datos/equipos/<machine>.json` and regenerates `datos/indice.json`.
-2. Check the page locally (see section 4 of [LEEME.md](LEEME.md)).
+1. Run `python tools/measure.py` on your PC (or `quick_bench.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
+2. Check the page locally (see section 4 of [GUIDE.es.md](GUIDE.es.md)).
 3. Share it:
-   - **Without git:** paste the machine file in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=nuevo-equipo.yml) form.
+   - **Without git:** paste the machine file in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
      A bot validates it and opens the pull request.
-   - **With git:** open a pull request with those two files. GitHub validates the data against `datos/esquema.json`.
-   - **Only on your network:** upload it to a local central with `--subir` (see section 4 of [LEEME.md](LEEME.md)).
+   - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
+   - **Only on your network:** upload it to a local central with `--subir` (see section 4 of [GUIDE.es.md](GUIDE.es.md)).
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-If you edit a machine file by hand, run `python herramientas/generar_indice.py` before committing.
-`medir.py` works with any llama.cpp backend: CUDA (NVIDIA), ROCm or Vulkan (AMD, Intel, NVIDIA), Metal (Apple) or CPU only.
+If you edit a machine file by hand, run `python tools/build_index.py` before committing.
+`measure.py` works with any llama.cpp backend: CUDA (NVIDIA), ROCm or Vulkan (AMD, Intel, NVIDIA), Metal (Apple) or CPU only.
 It detects the GPUs with `llama-bench --list-devices`, so it doesn't depend on vendor tools.
 On Linux, RAM speed needs `dmidecode` with root permissions; without it, the speed is left blank.
 
@@ -133,15 +133,15 @@ Each model is measured with `llama-bench` and the same parameters on every machi
 - Mean and standard deviation of 5 repetitions.
 - The machine card: CPU, GPUs, RAM and its speed, operating system, backend, driver and llama.cpp version.
 
-Results go to `datos/equipos/<machine>.json` and the page ([`index.html`](index.html)) shows them as tables, charts
-and a comparison between machines. The raw llama-bench output and logs stay in `resultados/rapido/<date>_<machine>/`.
+Results go to `data/machines/<machine>.json` and the page ([`index.html`](index.html)) shows them as tables, charts
+and a comparison between machines. The raw llama-bench output and logs stay in `results/quick/<date>_<machine>/`.
 
 Time to first token, concurrency, VRAM, power draw and other charts used by other benchmarks are listed in
 [docs/ideas.md](docs/ideas.md) as features to explore.
 
 ## Supported models (default list)
 
-All of them are GGUF files that llama.cpp downloads from Hugging Face. You can add or remove models, or change the quantization, in `modelos.txt`.
+All of them are GGUF files that llama.cpp downloads from Hugging Face. You can add or remove models, or change the quantization, in `models.txt`.
 
 | Model | Quantization | Approx. VRAM | Requirement |
 |---|---|---|---|
@@ -198,7 +198,7 @@ They are the ones that show differences between processors and memory configurat
 ## License
 
 - **Code** (scripts, tools, page): [MIT](LICENSE).
-- **Data** (`datos/`): [CC BY 4.0](LICENSE-DATA). You can reuse it for any purpose, including commercially,
+- **Data** (`data/`): [CC BY 4.0](LICENSE-DATA). You can reuse it for any purpose, including commercially,
   as long as you credit *Local LLM Bench (https://github.com/aabenitez/local-llm-bench), by Alcides A. Benitez and contributors*.
 - Contributions are accepted under the same terms: code under MIT, measurements under CC BY 4.0.
 - llama.cpp and each model keep their own licenses.

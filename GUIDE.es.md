@@ -7,13 +7,13 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 
 | Archivo | Para qué sirve |
 |---|---|
-| `modelos.txt` | Lista de modelos a probar (editable). |
-| `herramientas/medir.py` | Medición en cualquier sistema (sección 4). |
-| `bench_rapido.ps1` / `bench_rapido.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
-| `index.html` + `datos/` | Página y datos de todos los equipos (sección 4). |
-| `herramientas/generar_indice.py` | Valida los datos y arma `datos/indice.json`, que es lo que lee la página. |
-| `herramientas/central.py` | Central de resultados en tu red: junta las mediciones de varias PCs sin usar git (sección 4). |
-| `servidor/` | Servidor para el uso diario con todos los modelos (sección 5). |
+| `models.txt` | Lista de modelos a probar (editable). |
+| `tools/measure.py` | Medición en cualquier sistema (sección 4). |
+| `quick_bench.ps1` / `quick_bench.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
+| `index.html` + `data/` | Página y datos de todos los equipos (sección 4). |
+| `tools/build_index.py` | Valida los datos y arma `data/index.json`, que es lo que lee la página. |
+| `tools/hub.py` | Central de resultados en tu red: junta las mediciones de varias PCs sin usar git (sección 4). |
+| `server/` | Servidor para el uso diario con todos los modelos (sección 5). |
 | `docs/ideas.md` | Funciones y gráficos para explorar más adelante (TTFT, concurrencia, VRAM, consumo). |
 
 ## 1. Requisitos
@@ -25,7 +25,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
    - Linux: bajá el release para tu GPU o compilá, por ejemplo con `cmake -B build -DGGML_CUDA=ON && cmake --build build -j`
      (`-DGGML_VULKAN=ON` o `-DGGML_HIP=ON` para AMD). Después agregá `build/bin` al PATH.
    - macOS: `brew install llama.cpp` (usa Metal).
-   - Si no está en el PATH, `medir.py` acepta `--bench <ruta>` o las variables `LLAMA_BENCH` y `LLAMA_DIR`.
+   - Si no está en el PATH, `measure.py` acepta `--bench <ruta>` o las variables `LLAMA_BENCH` y `LLAMA_DIR`.
 2. **Python 3.8 o más nuevo**, sin paquetes extra.
 3. **Driver de la GPU** actualizado. Con NVIDIA, `nvidia-smi` se usa (si está) para el driver y NVLink.
 4. Opcional: **uv** para servir la página localmente (sección 4); también anda `python -m http.server`.
@@ -37,15 +37,15 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 - **Los modelos híbridos** (`qwen3-30b-a3b-q8`, `gpt-oss-120b`, `glm-4.5-air-q4`) usan `--n-cpu-moe` y dejan parte de los expertos MoE en la CPU y la RAM DDR5.
   Ahí se ven las diferencias de CPU, de cantidad de núcleos y de ancho de banda de RAM.
 - `gpt-oss-120b` y `glm-4.5-air-q4` necesitan **64 GB de RAM**. Con 32 GB se saltan automáticamente.
-- Si un modelo falla por falta de memoria (`out of memory` en el log de `resultados/rapido/<fecha>_<equipo>/<modelo>.log`),
-  probá alguna de estas opciones en `modelos.txt`:
+- Si un modelo falla por falta de memoria (`out of memory` en el log de `results/quick/<fecha>_<equipo>/<modelo>.log`),
+  probá alguna de estas opciones en `models.txt`:
   - agregar `-ctk q8_0 -ctv q8_0`;
   - subir `--n-cpu-moe`.
 - Para comparar justo, cerrá juegos, navegadores con video y otras apps que usen la GPU.
 
 ## 3. Dos GPUs, con y sin NVLink
 
-Con 2 GPUs del mismo backend, `medir.py` y `bench_rapido` prueban cada modelo en varios **modos de GPU**:
+Con 2 GPUs del mismo backend, `measure.py` y `quick_bench` prueban cada modelo en varios **modos de GPU**:
 
 | Modo | Flags de llama-bench | Qué mide |
 |---|---|---|
@@ -56,15 +56,15 @@ Con 2 GPUs del mismo backend, `medir.py` y `bench_rapido` prueban cada modelo en
 
 Puntos importantes:
 - En los modos de 2 GPUs con NVIDIA se exporta `GGML_CUDA_P2P=1`, que permite copias directas entre GPUs.
-  Si ves cuelgues o resultados raros, usá `--sin-p2p` (en `bench_rapido`: `-SinP2P`).
+  Si ves cuelgues o resultados raros, usá `--sin-p2p` (en `quick_bench`: `-SinP2P`).
 - El modo tensor no admite caché KV cuantizada (se quitan `-ctk`/`-ctv` automáticamente) ni muchos modelos MoE.
   Esos casos quedan registrados como error y la medición sigue con el resto.
-- En `modelos.txt` hay modelos que **solo** entran en 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 y GLM-4.5-Air.
+- En `models.txt` hay modelos que **solo** entran en 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 y GLM-4.5-Air.
   La columna `args_2gpu` deja usar otros flags en 2 GPUs, por ejemplo menos `--n-cpu-moe`.
 - Para que llama.cpp aproveche NVLink en Linux conviene compilarlo con NCCL:
   `cmake -B build -DGGML_CUDA=ON -DGGML_CUDA_NCCL=ON`.
 
-Cada modo queda como un equipo aparte en `datos/equipos/` (por ejemplo `9950X3D-96GB-RTX3090-2gpu-layer-NVLink`),
+Cada modo queda como un equipo aparte en `data/machines/` (por ejemplo `9950X3D-96GB-RTX3090-2gpu-layer-NVLink`),
 así la página los muestra en el selector y la tabla comparativa los pone lado a lado.
 
 ### Medir con y sin NVLink
@@ -74,7 +74,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 
 1. **Con NVLink** (puente puesto):
    ```bash
-   python herramientas/medir.py --modos "1gpu 2gpu-layer 2gpu-tensor"
+   python tools/measure.py --modos "1gpu 2gpu-layer 2gpu-tensor"
    ```
 2. **Sin NVLink**, desactivándolo de alguna de estas formas y volviendo a correr el mismo comando:
    - **Quitar el puente NVLink** con la PC apagada. Es lo más seguro y funciona en Linux y Windows.
@@ -82,38 +82,38 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
      Para volver a activarlo, borrá ese archivo, regenerá el initramfs y reiniciá.
    - **Windows:** en muchas GeForce el NVLink solo funciona con SLI activado en *Panel de control de NVIDIA → Configurar SLI*. Desactivar SLI suele equivaler a "sin NVLink".
      Confirmalo con `nvidia-smi nvlink -s`.
-3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no` (en `bench_rapido`: `-NvLink no`).
+3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no` (en `quick_bench`: `-NvLink no`).
 4. Como los ids terminan distinto (`-NVLink` y `-PCIe`), las dos corridas no se pisan y la página las compara.
    El modo `1gpu` funciona como control: debería dar casi lo mismo en las dos.
 
 ## 4. Medición, comparable entre equipos
 
-### En cualquier sistema: `herramientas/medir.py`
+### En cualquier sistema: `tools/measure.py`
 
-`medir.py` hace la misma medición que `bench_rapido` (abajo) en Windows, Linux o macOS, con cualquier backend de
+`measure.py` hace la misma medición que `quick_bench` (abajo) en Windows, Linux o macOS, con cualquier backend de
 llama.cpp: CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU. Necesita Python 3.8 o más nuevo (sin paquetes extra) y `llama-bench`.
 
 ```bash
-python herramientas/medir.py --listar                      # GPUs detectadas, id del equipo y modelos; no mide
-python herramientas/medir.py                               # los 11 modelos de la HP en la primera GPU
-python herramientas/medir.py --solo gpt-oss-20b,lfm2.5-8b-q4
-python herramientas/medir.py --todos                       # toda la lista de modelos.txt
-python herramientas/medir.py --dispositivo Vulkan1         # otra GPU (los nombres salen en --listar)
-python herramientas/medir.py --dispositivo none            # solo CPU
-python herramientas/medir.py --modos "1gpu 2gpu-layer"     # con 2 GPUs
+python tools/measure.py --listar                      # GPUs detectadas, id del equipo y modelos; no mide
+python tools/measure.py                               # los 11 modelos de la HP en la primera GPU
+python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4
+python tools/measure.py --todos                       # toda la lista de models.txt
+python tools/measure.py --dispositivo Vulkan1         # otra GPU (los nombres salen en --listar)
+python tools/measure.py --dispositivo none            # solo CPU
+python tools/measure.py --modos "1gpu 2gpu-layer"     # con 2 GPUs
 ```
 
-Las opciones son las mismas que las de `bench_rapido`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
+Las opciones son las mismas que las de `quick_bench`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
 `--equipo`, `--bench`, `--sin-guardar`, `--sin-p2p`, `--nvlink`). Detecta las GPUs con `llama-bench --list-devices`;
 `nvidia-smi` solo se usa, si está, para el driver y NVLink. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
-En esta PC genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `bench_rapido`, así que se pueden usar
-indistintamente. Las pruebas están en `herramientas/test_medir.py` (`python -m unittest discover -s herramientas`).
+En esta PC genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que se pueden usar
+indistintamente. Las pruebas están en `tools/test_measure.py` (`python -m unittest discover -s tools`).
 
-### En Windows con NVIDIA: `bench_rapido`
+### En Windows con NVIDIA: `quick_bench`
 
-`bench_rapido.ps1` repite en esta PC la medición que se hizo en la HP Elite SFF 805 G9
+`quick_bench.ps1` repite en esta PC la medición que se hizo en la HP Elite SFF 805 G9
 (repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)):
 
 ```
@@ -123,17 +123,17 @@ llama-bench -hf <repo:cuant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,1
 La única diferencia con la HP es el dispositivo: allá era `-dev Vulkan1` (la Radeon 780M).
 
 ```bat
-bench_rapido.bat                                     :: los 11 modelos de la HP
-bench_rapido.bat -Solo "gpt-oss-20b,lfm2.5-8b-q4"    :: solo esos
-bench_rapido.bat -Solo todos                         :: toda la lista de modelos.txt
-bench_rapido.bat -FlashAttn "on,off"                 :: también sin flash attention
-bench_rapido.bat -ModosGpu "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos modos
+quick_bench.bat                                     :: los 11 modelos de la HP
+quick_bench.bat -Solo "gpt-oss-20b,lfm2.5-8b-q4"    :: solo esos
+quick_bench.bat -Solo todos                         :: toda la lista de models.txt
+quick_bench.bat -FlashAttn "on,off"                 :: también sin flash attention
+quick_bench.bat -ModosGpu "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos modos
 ```
 
 | Opción | Defecto | Qué hace |
 |---|---|---|
 | `-Equipo` | se arma solo, ej. `7800X3D-32GB-RTX3090` | Nombre del equipo en los resultados. Usá uno distinto por PC o configuración (por ejemplo, antes y después de activar EXPO). |
-| `-Solo` | los modelos de la HP | Lista de nombres de `modelos.txt` separados por coma, o `todos`. |
+| `-Solo` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `todos`. |
 | `-Gpus` | las 2 primeras | Índices de GPU de `nvidia-smi`, por ejemplo `"0,1"`. |
 | `-ModosGpu` | `1gpu` (con 2 GPUs: `"1gpu 2gpu-layer 2gpu-tensor"`) | Modos de GPU a probar (sección 3). |
 | `-NvLink` | `auto` | Forzar `si` o `no` si la detección de NVLink falla. |
@@ -141,34 +141,34 @@ bench_rapido.bat -ModosGpu "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos mo
 | `-Dispositivo` | `CUDA` + primera GPU | Dispositivo del modo `1gpu`. Ver nombres con `llama-bench --list-devices`. |
 | `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Conviene no cambiarlos: así los resultados se comparan con los de la HP. |
 | `-Bench` | se busca solo | Ruta a `llama-bench.exe`. También se busca en `LLAMA_DIR`, en el PATH y junto a `llama-server.exe`. |
-| `-SinGuardar` | no | Mide sin tocar `datos/`. |
+| `-SinGuardar` | no | Mide sin tocar `data/`. |
 
 Qué hace con cada modelo:
 
 1. Si no está en la caché de Hugging Face, lo descarga primero mostrando la barra de progreso.
-2. Toma de `modelos.txt` la RAM mínima y los flags del modelo. `--n-cpu-moe`, `-ctk` y `-ctv` se pasan a
+2. Toma de `models.txt` la RAM mínima y los flags del modelo. `--n-cpu-moe`, `-ctk` y `-ctv` se pasan a
    llama-bench; `--no-mmproj` se ignora porque llama-bench no carga el proyector de imágenes.
    En los modos de 2 GPUs usa la columna `args_2gpu` cuando existe (`-` = sin flags), y en `2gpu-tensor`
    quita `-ctk`/`-ctv` porque ese modo no admite caché KV cuantizada.
    Los modelos con `gpus_min = 2` solo se miden en los modos de 2 GPUs.
-3. Mide una vez por cada modo de GPU y guarda los resultados en `datos/equipos/<equipo>.json`: un archivo por equipo,
+3. Mide una vez por cada modo de GPU y guarda los resultados en `data/machines/<equipo>.json`: un archivo por equipo,
    con su ficha y una fila por profundidad de contexto (mismo formato que las de la HP más `modo_gpu` y `nvlink`).
    Si se mide dos veces, la segunda queda como `run` 2 y la página muestra el promedio.
 4. La ficha del archivo tiene la CPU, la GPU, el driver, la RAM y su velocidad, el sistema y la versión de llama.cpp
    (como texto en `chips` y estructurada en `hardware`), y en 2 GPUs el modo y el enlace.
    Si editás a mano `nombre`, `corto`, `notas` o algún dato de `hardware` que el script no detecta (por ejemplo `ram_canales`), se conservan.
-5. Al final corre `herramientas/generar_indice.py`, que valida todos los equipos y arma `datos/indice.json`.
-   Si cambiás un archivo de `datos/equipos/` a mano, corré `python herramientas/generar_indice.py` antes de commitear;
-   GitHub lo comprueba en cada push y en cada pull request (formato en `datos/esquema.json`).
+5. Al final corre `tools/build_index.py`, que valida todos los equipos y arma `data/index.json`.
+   Si cambiás un archivo de `data/machines/` a mano, corré `python tools/build_index.py` antes de commitear;
+   GitHub lo comprueba en cada push y en cada pull request (formato en `data/schema.json`).
 
 La página tiene selector de idioma (español, inglés, portugués, alemán, francés, hindi y chino). Si escribís una nota nueva,
-agregá su traducción en `datos/traducciones.json` (la clave es el texto exacto en español); si no, se muestra en español.
+agregá su traducción en `data/translations.json` (la clave es el texto exacto en español); si no, se muestra en español.
 
-Los JSON crudos de llama-bench y los logs quedan en `resultados/rapido/<fecha>_<equipo>/`.
+Los JSON crudos de llama-bench y los logs quedan en `results/quick/<fecha>_<equipo>/`.
 
 ### Con dos GPUs
 
-Con 2 GPUs, `bench_rapido` mide cada modelo en los modos de la sección 3:
+Con 2 GPUs, `quick_bench` mide cada modelo en los modos de la sección 3:
 
 | Modo | Flags de llama-bench | Equipo en los resultados |
 |---|---|---|
@@ -187,7 +187,7 @@ En los modos de 2 GPUs exporta `GGML_CUDA_P2P=1`, salvo con `-SinP2P`.
 
 ### Ver la página
 
-`index.html` lee `datos/indice.json` y `datos/traducciones.json`, así que hay que abrirla desde un servidor web
+`index.html` lee `data/index.json` y `data/translations.json`, así que hay que abrirla desde un servidor web
 (abriéndola con doble clic, el navegador bloquea la lectura). Por ejemplo, con uv:
 
 ```bat
@@ -197,7 +197,7 @@ uv run python -m http.server 8000
 y abrir `http://localhost:8000`. Con más de un equipo aparece un selector y la tabla **Comparación entre equipos**,
 que dice cuántas veces más rápido es cada equipo frente al primero (la HP).
 
-Para publicarla, activar GitHub Pages en el repo (rama `main`, carpeta raíz). Se actualiza sola con cada push de `datos/`.
+Para publicarla, activar GitHub Pages en el repo (rama `main`, carpeta raíz). Se actualiza sola con cada push de `data/`.
 
 ### Juntar resultados de varias PCs: la central
 
@@ -207,42 +207,42 @@ los equipos y recibe los resultados de las demás por la red local. No hace falt
 En la PC central:
 
 ```bash
-python herramientas/central.py servir --red
+python tools/hub.py servir --red
 ```
 
 Muestra la dirección (por ejemplo `http://192.168.0.14:8000`) y un **token** para subir datos. En las otras PCs:
 
 ```bash
-python herramientas/medir.py --subir http://192.168.0.14:8000 --token <token>        # mide y sube
-python herramientas/central.py subir datos/equipos/<equipo>.json --a http://192.168.0.14:8000 --token <token>   # sube un archivo ya medido
+python tools/measure.py --subir http://192.168.0.14:8000 --token <token>        # mide y sube
+python tools/hub.py subir data/machines/<equipo>.json --a http://192.168.0.14:8000 --token <token>   # sube un archivo ya medido
 ```
 
 La página queda en esa misma dirección, para verla desde cualquier dispositivo de la red, incluido el celular.
 
 Cómo funciona:
-- Guarda todo en `datos/` (o en otra carpeta con `--datos`), con el mismo formato del repo. Después se puede commitear,
+- Guarda todo en `data/` (o en otra carpeta con `--datos`), con el mismo formato del repo. Después se puede commitear,
   o mandar cada archivo con el formulario de issue.
 - Valida cada envío contra el esquema. Si el equipo ya existe, suma solo las mediciones nuevas, igual que el formulario de GitHub.
 - Sin `--red` solo responde en esta PC (`http://127.0.0.1:8000`). Con `--red` escucha en la red local y exige el token
   para subir (lo genera solo, o se elige con `--token`). Leer la página no pide token.
-- Otras opciones: `--puerto 8080`; `medir.py --sin-guardar --subir ...` sube sin escribir en la carpeta local.
+- Otras opciones: `--puerto 8080`; `measure.py --sin-guardar --subir ...` sube sin escribir en la carpeta local.
 - Windows pregunta la primera vez si Python puede usar la red: hay que permitirlo para **redes privadas**.
 - Está pensada para una red de confianza, no para exponerse a internet.
 
 ## 5. Servidor para el uso diario
 
-`servidor/` tiene el mismo servidor de la HP: `llama-server` en **modo router**, que deja todos los modelos
+`server/` tiene el mismo servidor de la HP: `llama-server` en **modo router**, que deja todos los modelos
 en un selector del chat y los carga de a uno.
 
 ```bat
-servidor\descargar-modelos.bat    :: baja los modelos de la lista (una sola vez)
-servidor\modelos.bat              :: levanta el servidor
+server\download-models.bat    :: baja los modelos de la lista (una sola vez)
+server\run.bat              :: levanta el servidor
 ```
 
 Después abrir `http://127.0.0.1:8080` y elegir el modelo junto al cuadro de texto. Otros programas
 (Continue, AnythingLLM, Aider, Open WebUI) se conectan a `http://127.0.0.1:8080/v1`.
 
-Cambios de `servidor/modelos.ini` frente al de la HP:
+Cambios de `server/models.ini` frente al de la HP:
 
 | Ajuste | HP (Radeon 780M) | Esta PC (RTX 3090) |
 |---|---|---|
@@ -253,11 +253,11 @@ Cambios de `servidor/modelos.ini` frente al de la HP:
 | Nemotron 3.5 Lightning | no estaba (no entraba) | agregado, entero en la GPU (muy justo; `n-cpu-moe = 2` si falta memoria) |
 
 Los contextos son estimados. Si un modelo da `out of memory` al cargarlo, bajar su `ctx-size`.
-Lo que se pasa por línea de comandos pisa a `modelos.ini`, así que el contexto y el dispositivo se cambian solo ahí.
+Lo que se pasa por línea de comandos pisa a `models.ini`, así que el contexto y el dispositivo se cambian solo ahí.
 La explicación completa de cada clave está en el README del repo de la HP.
 
-`modelos.bat` y `descargar-modelos.bat` buscan llama.cpp en la variable `LLAMA_DIR`, en una carpeta `llama.cpp`
-dentro de `servidor\` y en el PATH. En la HP nunca se probaron en Windows: esta PC es la primera prueba real.
+`run.bat` y `download-models.bat` buscan llama.cpp en la variable `LLAMA_DIR`, en una carpeta `llama.cpp`
+dentro de `server\` y en el PATH. En la HP nunca se probaron en Windows: esta PC es la primera prueba real.
 
 ## 6. Preparar esta PC (7800X3D + RTX 3090, Windows 11)
 
@@ -266,7 +266,7 @@ dentro de `servidor\` y en el PATH. En la HP nunca se probaron en Windows: esta 
    Nemotron 3.5 Lightning, gpt-oss-120b o qwen3-30b-a3b-q8. Conviene activarlo antes de medir y usar el mismo `-Equipo`
    después, o medir antes y después con etiquetas distintas para ver la diferencia.
 2. **llama.cpp con CUDA** (sección 1). En la carpeta tienen que quedar `llama-server.exe` y `llama-bench.exe`.
-3. **Python 3.8+** para `medir.py` (sección 1) y, opcional, **uv** para servir la página.
-4. Descargar los modelos con `servidor\descargar-modelos.bat` (unos 135 GB con Nemotron Lightning).
-5. Medir con `python herramientas/medir.py` o `bench_rapido.bat` y abrir la página (sección 4).
+3. **Python 3.8+** para `measure.py` (sección 1) y, opcional, **uv** para servir la página.
+4. Descargar los modelos con `server\download-models.bat` (unos 135 GB con Nemotron Lightning).
+5. Medir con `python tools/measure.py` o `quick_bench.bat` y abrir la página (sección 4).
    El tiempo hasta el primer token, la VRAM y el consumo quedan como ideas en `docs/ideas.md`.

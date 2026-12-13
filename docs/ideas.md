@@ -1,7 +1,7 @@
 # Ideas para más adelante
 
 Funciones y gráficos que el proyecto tuvo en su primera versión y que se quitaron para enfocarlo en
-`herramientas/medir.py` y la página. Quedan acá como referencia de qué miden otros benchmarks y qué se
+`tools/measure.py` y la página. Quedan acá como referencia de qué miden otros benchmarks y qué se
 podría sumar después.
 
 ## De dónde salen
@@ -31,9 +31,9 @@ git show 105208b:generar_graficos.py > generar_graficos.py   # recupera un archi
 
 ## Funciones a explorar
 
-Lo que `llama-bench` (y por lo tanto `medir.py`) no mide hoy:
+Lo que `llama-bench` (y por lo tanto `measure.py`) no mide hoy:
 
-| Función | Qué mide y para qué sirve | Cómo se medía | Idea para sumarla a `medir.py` |
+| Función | Qué mide y para qué sirve | Cómo se medía | Idea para sumarla a `measure.py` |
 |---|---|---|---|
 | **Tiempo hasta el primer token (TTFT)** | Cuánto tarda en empezar a responder. Es lo que más se siente en un chat con mucho contexto o con documentos largos. | llama-benchy contra `llama-server` | Levantar `llama-server`, mandar un pedido con streaming y medir el tiempo hasta el primer fragmento. Se puede estimar como `pp / velocidad de lectura`, pero medido incluye la cola y la plantilla del chat. |
 | **Varios usuarios a la vez (concurrencia)** | Tokens/s totales con 1, 2, 4… pedidos simultáneos. Sirve para un servidor compartido (familia, oficina, agentes en paralelo). | `--concurrencia "1 2 4"` de llama-benchy, con `llama-server --parallel N` | Mismo esquema que TTFT, lanzando N pedidos en paralelo con hilos. `llama-batched-bench` de llama.cpp también da una aproximación sin servidor. |
@@ -41,8 +41,8 @@ Lo que `llama-bench` (y por lo tanto `medir.py`) no mide hoy:
 | **Consumo, temperatura y eficiencia** | Vatios promedio de la GPU, temperatura máxima y **tokens por julio** (tokens/s ÷ vatios). Compara equipos por costo de energía y no solo por velocidad. | `power.draw` y `temperature.gpu` de `nvidia-smi` | El mismo muestreo de la VRAM. En AMD con `rocm-smi --showpower`; en Mac con `powermetrics` (necesita sudo). |
 | **Tiempo de carga** | Cuánto tarda el modelo en quedar listo. Depende del disco (NVMe Gen 4 vs Gen 5) y de la RAM. | Tiempo hasta que `llama-server` responde en `/health` | Medir con un reloj el arranque de `llama-server` hasta que `/health` responde, o el tiempo total de una corrida corta de `llama-bench`. Separar siempre la primera descarga. |
 | **Varios tamaños de prompt** | La velocidad de lectura cambia con el tamaño del prompt (512 vs 2048 tokens). | `--pp "512 2048"` | `llama-bench -p 512,2048` ya lo admite; habría que decidir si la página lo muestra, porque rompe la comparación con los datos actuales (todos con `-p 512`). |
-| **Prompts de longitud exacta** | llama-benchy usa el tokenizer original del modelo para armar prompts de exactamente N tokens a través del servidor. | Columna `tokenizer_hf` de `modelos.txt` | Solo hace falta si se mide a través del servidor; `llama-bench` ya genera prompts exactos. Por eso la columna sigue en `modelos.txt`, aunque hoy no se usa. |
-| **Exportar a CSV y Excel** | Datos consolidados en `resumen.csv` y en `resumen_excel.csv` (con `;` y coma decimal, para Excel en español). | `generar_graficos.py` | Un `--csv` en `generar_indice.py` que exporte `datos/indice.json`. |
+| **Prompts de longitud exacta** | llama-benchy usa el tokenizer original del modelo para armar prompts de exactamente N tokens a través del servidor. | Columna `tokenizer_hf` de `models.txt` | Solo hace falta si se mide a través del servidor; `llama-bench` ya genera prompts exactos. Por eso la columna sigue en `models.txt`, aunque hoy no se usa. |
+| **Exportar a CSV y Excel** | Datos consolidados en `resumen.csv` y en `resumen_excel.csv` (con `;` y coma decimal, para Excel en español). | `generar_graficos.py` | Un `--csv` en `build_index.py` que exporte `data/index.json`. |
 | **Informe HTML autocontenido** | Un solo archivo con tablas y todos los gráficos, para mandar por mail o adjuntar. | `generar_graficos.py` | La página ya cumple ese rol; se podría sumar un botón "Descargar como imagen o PDF". |
 
 ## Catálogo de gráficos
@@ -75,9 +75,9 @@ Detalles de diseño que valía la pena conservar:
 
 ## Orden sugerido si se retoma
 
-1. **VRAM máxima y consumo** durante `medir.py`: es lo más barato (un hilo que muestrea) y suma las columnas
+1. **VRAM máxima y consumo** durante `measure.py`: es lo más barato (un hilo que muestrea) y suma las columnas
    07, 08 y 10 sin cambiar la forma de medir.
-2. **Gráficos 07, 08 y 10 en la página**, con los campos nuevos opcionales en `datos/esquema.json`
+2. **Gráficos 07, 08 y 10 en la página**, con los campos nuevos opcionales en `data/schema.json`
    (por ejemplo `vram_gb`, `potencia_w` y `temp_max_c` en cada medición).
-3. **TTFT y concurrencia** con un modo `--servidor` en `medir.py` que levante `llama-server`. Son números de
+3. **TTFT y concurrencia** con un modo `--servidor` en `measure.py` que levante `llama-server`. Son números de
    otra naturaleza, así que conviene guardarlos aparte y no mezclarlos con los de `llama-bench`.

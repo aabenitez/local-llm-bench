@@ -10,8 +10,8 @@
 #  - tokenizer_hf  : repo HF con el tokenizer original. Hoy no se usa (lo usaba
 #                    llama-benchy, ver docs/ideas.md); se conserva para no cambiar
 #                    el formato. Usar repos sin acceso restringido.
-#  - contexto      : contexto de referencia para el servidor. llama-bench (medir.py,
-#                    bench_rapido) no lo usa: reserva lo que necesita cada prueba.
+#  - contexto      : contexto de referencia para el servidor. llama-bench (measure.py,
+#                    quick_bench) no lo usa: reserva lo que necesita cada prueba.
 #  - ram_min_gb    : RAM de sistema mínima. Si tu PC tiene menos, se salta.
 #  - args_extra    : flags extra por modelo (ej. caché KV cuantizada o
 #                    "--n-cpu-moe N" para descargar expertos MoE a la CPU/RAM).
@@ -59,10 +59,10 @@ gemma3-27b-q8    | unsloth/gemma-3-27b-it-GGUF:Q8_0                 | unsloth/ge
 glm-4.5-air-q4   | unsloth/GLM-4.5-Air-GGUF:Q4_K_M                  | zai-org/GLM-4.5-Air                         | 32768 | 64 | | 2 | --n-cpu-moe 22
 
 # --- Modelos de la HP Elite SFF 805 G9 (noviembre 2026) ------------------------
-#  Los mismos repos y cuantizaciones que usa el servidor diario (modelos.ini) y
+#  Los mismos repos y cuantizaciones que usa el servidor diario (models.ini) y
 #  que se midieron en la HP con la iGPU Radeon 780M. gpt-oss-20b y
 #  qwen3-coder-30b-q4 ya están más arriba. Para correr solo este grupo:
-#    python herramientas/medir.py   (es el grupo por defecto; bench_rapido igual)
+#    python tools/measure.py   (es el grupo por defecto; quick_bench igual)
 #  --no-mmproj evita cargar el proyector
 #  de imágenes de los modelos multimodales: no se usa al medir texto.
 qwen3.6-35b-iq4  | mradermacher/Qwen3.6-35B-A3B-GGUF:IQ4_XS        | Qwen/Qwen3.6-35B-A3B                        | 32768 | 32 | --no-mmproj
@@ -82,7 +82,7 @@ nemotron3.5-lightning-q4 | unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF:UD
 #  Elegidos por puntaje en el Artificial Analysis Intelligence Index. Los tres son
 #  de razonamiento ("Thinker"/"Thinking"): piensan antes de responder. Repos
 #  oficiales, sin acceso restringido. Para medir solo este grupo:
-#    python herramientas/medir.py --solo apriel1.6-15b-q4,nemotron3-nano-30b-q4,qwen3-vl-32b-thinking-q4
+#    python tools/measure.py --solo apriel1.6-15b-q4,nemotron3-nano-30b-q4,qwen3-vl-32b-thinking-q4
 #  Apriel 1.6 15B Thinker (ServiceNow, MIT): denso, 8,2 GiB. El de mayor puntaje del grupo.
 apriel1.6-15b-q4 | ServiceNow-AI/Apriel-1.6-15b-Thinker-GGUF:Q4_K_M | ServiceNow-AI/Apriel-1.6-15b-Thinker | 32768 | 16 | --no-mmproj
 #  Nemotron 3 Nano 30B-A3B (NVIDIA): MoE hibrido con Mamba, 20,9 GiB (repo de ggml-org).

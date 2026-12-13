@@ -3,48 +3,48 @@
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · single channel",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "The whole model runs on the iGPU, which uses system RAM (GTT shared memory). The memory runs in single channel, so generation should improve noticeably with a second module.",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B was measured and then removed from this machine: its 23.5 GiB file almost fills the 24 GB of shared video memory.",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "The whole model is in VRAM, except those with -ncmoe in the args field of datos/equipos/*.json: those keep part of the MoE experts on the CPU and system RAM.",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "The whole model is in VRAM, except those with -ncmoe in the args field of data/machines/*.json: those keep part of the MoE experts on the CPU and system RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Same model and parameters as on 1 GPU, split across two GPUs. In tensor mode the KV cache is always f16 (-ctk/-ctv are not supported).",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "Per-model flags come from the args_2gpu column of modelos.txt when present."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Per-model flags come from the args_2gpu column of models.txt when present."
  },
  "pt": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · canal único",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "Modelo completo na iGPU, que usa a RAM do sistema (memória compartilhada GTT). A memória trabalha em canal único, então a geração deve subir de forma notável ao adicionar um segundo módulo.",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B foi medido e depois removido da máquina: seu arquivo de 23,5 GiB quase enche os 24 GB de memória de vídeo compartilhada.",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modelo completo na VRAM, exceto os que têm -ncmoe no campo args de datos/equipos/*.json: esses deixam parte dos especialistas MoE na CPU e na RAM.",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modelo completo na VRAM, exceto os que têm -ncmoe no campo args de data/machines/*.json: esses deixam parte dos especialistas MoE na CPU e na RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Mesmo modelo e parâmetros que em 1 GPU, dividido entre duas GPUs. No modo tensor o cache KV fica sempre em f16 (não aceita -ctk/-ctv).",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "Os flags por modelo vêm da coluna args_2gpu de modelos.txt quando existe."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Os flags por modelo vêm da coluna args_2gpu de models.txt quando existe."
  },
  "de": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · einkanalig",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "Das ganze Modell läuft auf der iGPU, die den Arbeitsspeicher des Systems nutzt (gemeinsamer GTT-Speicher). Der Speicher läuft einkanalig, daher sollte die Generierung mit einem zweiten Modul deutlich schneller werden.",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B wurde gemessen und danach von diesem Rechner entfernt: Die 23,5-GiB-Datei füllt die 24 GB gemeinsamen Grafikspeicher fast vollständig.",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Das ganze Modell liegt im VRAM, außer bei Modellen mit -ncmoe im Feld args von datos/equipos/*.json: Diese lassen einen Teil der MoE-Experten auf der CPU und im Arbeitsspeicher.",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Das ganze Modell liegt im VRAM, außer bei Modellen mit -ncmoe im Feld args von data/machines/*.json: Diese lassen einen Teil der MoE-Experten auf der CPU und im Arbeitsspeicher.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Gleiches Modell und gleiche Parameter wie mit 1 GPU, auf zwei GPUs verteilt. Im Tensor-Modus ist der KV-Cache immer f16 (-ctk/-ctv werden nicht unterstützt).",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "Die Flags pro Modell stammen aus der Spalte args_2gpu von modelos.txt, falls vorhanden."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Die Flags pro Modell stammen aus der Spalte args_2gpu von models.txt, falls vorhanden."
  },
  "fr": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · simple canal",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "Modèle entier sur l’iGPU, qui utilise la RAM du système (mémoire partagée GTT). La mémoire fonctionne en simple canal, donc la génération devrait nettement augmenter avec un second module.",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B a été mesuré puis retiré de cette machine : son fichier de 23,5 GiB remplit presque les 24 GB de mémoire vidéo partagée.",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modèle entier en VRAM, sauf ceux qui ont -ncmoe dans le champ args de datos/equipos/*.json : ceux-là laissent une partie des experts MoE sur le CPU et la RAM.",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modèle entier en VRAM, sauf ceux qui ont -ncmoe dans le champ args de data/machines/*.json : ceux-là laissent une partie des experts MoE sur le CPU et la RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Même modèle et mêmes paramètres qu’avec 1 GPU, réparti sur deux GPU. En mode tensor, le cache KV est toujours en f16 (-ctk/-ctv non pris en charge).",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "Les options par modèle viennent de la colonne args_2gpu de modelos.txt quand elle existe."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Les options par modèle viennent de la colonne args_2gpu de models.txt quand elle existe."
  },
  "hi": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · सिंगल चैनल",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "पूरा मॉडल iGPU पर चलता है, जो सिस्टम RAM (GTT साझा मेमोरी) इस्तेमाल करता है। मेमोरी सिंगल चैनल में चलती है, इसलिए दूसरा मॉड्यूल जोड़ने पर जनरेशन काफ़ी बढ़नी चाहिए।",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B को मापा गया और फिर इस मशीन से हटा दिया गया: इसकी 23.5 GiB की फ़ाइल 24 GB साझा वीडियो मेमोरी को लगभग भर देती है।",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "पूरा मॉडल VRAM में है, सिवाय उनके जिनके datos/equipos/*.json के args फ़ील्ड में -ncmoe है: वे MoE एक्सपर्ट्स का कुछ हिस्सा CPU और सिस्टम RAM में रखते हैं।",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "पूरा मॉडल VRAM में है, सिवाय उनके जिनके data/machines/*.json के args फ़ील्ड में -ncmoe है: वे MoE एक्सपर्ट्स का कुछ हिस्सा CPU और सिस्टम RAM में रखते हैं।",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "1 GPU जैसा ही मॉडल और पैरामीटर, दो GPU में बाँटा गया। tensor मोड में KV कैश हमेशा f16 में रहता है (-ctk/-ctv समर्थित नहीं)।",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "हर मॉडल के फ़्लैग, मौजूद होने पर, modelos.txt के args_2gpu कॉलम से आते हैं।"
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "हर मॉडल के फ़्लैग, मौजूद होने पर, models.txt के args_2gpu कॉलम से आते हैं।"
  },
  "zh": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · 单通道",
   "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.": "整个模型运行在 iGPU 上，它使用系统内存（GTT 共享内存）。内存工作在单通道模式，因此加装第二根内存条后生成速度应会明显提升。",
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B 测量后已从这台设备上移除：其 23.5 GiB 的文件几乎占满了 24 GB 共享显存。",
-  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "整个模型都在显存中，datos/equipos/*.json 的 args 字段中带有 -ncmoe 的模型除外：这些模型会把部分 MoE 专家放在 CPU 和系统内存中。",
+  "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "整个模型都在显存中，data/machines/*.json 的 args 字段中带有 -ncmoe 的模型除外：这些模型会把部分 MoE 专家放在 CPU 和系统内存中。",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "与单 GPU 相同的模型和参数，分配到两块 GPU 上。tensor 模式下 KV 缓存始终为 f16（不支持 -ctk/-ctv）。",
-  "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.": "每个模型的参数在存在时取自 modelos.txt 的 args_2gpu 列。"
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "每个模型的参数在存在时取自 models.txt 的 args_2gpu 列。"
  }
 }
