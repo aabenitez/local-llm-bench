@@ -16,7 +16,7 @@
  (--n-cpu-moe, -ctk/-ctv, y args_2gpu en los modos de 2 GPUs). Si un modelo no
  esta descargado, primero lo baja mostrando la barra de progreso.
 
- Modos de GPU (-ModosGpu), los mismos que en tools\measure.py:
+ Modos de GPU (-GpuModes), los mismos que en tools\measure.py:
    1gpu         una sola GPU (referencia)
    2gpu-layer   2 GPUs, reparto por capas (-sm layer -ts 1/1)
    2gpu-tensor  2 GPUs, paralelismo de tensores (-sm tensor, experimental).
@@ -28,11 +28,11 @@
 
  Ejemplos:
    .\quick_bench.ps1                              # modelos de la HP; con 2 GPUs, todos los modos
-   .\quick_bench.ps1 -Solo "gpt-oss-20b,lfm2.5-8b-q4"
-   .\quick_bench.ps1 -Solo todos                  # toda la lista de models.txt
+   .\quick_bench.ps1 -Only "gpt-oss-20b,lfm2.5-8b-q4"
+   .\quick_bench.ps1 -Only all                  # toda la lista de models.txt
    .\quick_bench.ps1 -FlashAttn "on,off"          # mide tambien sin flash attention
-   .\quick_bench.ps1 -ModosGpu "2gpu-layer 2gpu-tensor"
-   .\quick_bench.ps1 -Equipo 7800X3D-32GB-6000-RTX3090
+   .\quick_bench.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
+   .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
 
  Requisitos: llama-bench.exe (llama.cpp build CUDA) y nvidia-smi.
  Compatible con Windows PowerShell 5.1 y PowerShell 7.
@@ -40,29 +40,29 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Equipo      = "",                  # vacio = CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090
-    [string]$Modelos     = "",                  # vacio = models.txt junto al script
-    [string]$Solo        = "",                  # vacio = modelos de la HP; "todos" = toda la lista
-    [string]$Dispositivo = "",                  # solo modo 1gpu; vacio = CUDA<primera GPU>. Ver: llama-bench --list-devices
+    [string]$Machine     = "",                  # vacio = CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090
+    [string]$Models      = "",                  # vacio = models.txt junto al script
+    [string]$Only        = "",                  # vacio = modelos de la HP; "all" = toda la lista
+    [string]$Device      = "",                  # solo modo 1gpu; vacio = CUDA<primera GPU>. Ver: llama-bench --list-devices
     [string]$Gpus        = "",                  # indices de nvidia-smi, ej. "0,1" (vacio = las 2 primeras)
-    [string]$ModosGpu    = "",                  # vacio = "1gpu" o, con 2 GPUs, "1gpu 2gpu-layer 2gpu-tensor"
-    [ValidateSet("auto", "si", "no")]
+    [string]$GpuModes    = "",                  # vacio = "1gpu" o, con 2 GPUs, "1gpu 2gpu-layer 2gpu-tensor"
+    [ValidateSet("auto", "yes", "no")]
     [string]$NvLink      = "auto",
-    [switch]$SinP2P,                            # no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs
+    [switch]$NoP2P,                             # no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs
     [string]$Depth       = "0,4096,16384",
     [int]   $PP          = 512,
     [int]   $TG          = 128,
     [int]   $Reps        = 5,
     [string]$FlashAttn   = "on",                # "on", "off" u "on,off"
     [string]$Bench       = $(if ($env:LLAMA_BENCH) { $env:LLAMA_BENCH } else { "" }),
-    [string]$Datos       = "",                  # vacio = carpeta data junto al script
-    [switch]$SinGuardar                         # no modifica nada en data\
+    [string]$Data        = "",                  # vacio = carpeta data junto al script
+    [switch]$NoSave                             # no modifica nada en data\
 )
 
 # En PowerShell 5.1, con [CmdletBinding()] y "powershell -File" (como lo llama
 # el .bat), $PSScriptRoot esta vacio dentro de param(). En el cuerpo si anda.
-if (-not $Modelos) { $Modelos = Join-Path $PSScriptRoot "models.txt" }
-if (-not $Datos)   { $Datos   = Join-Path $PSScriptRoot "data" }
+if (-not $Models) { $Models = Join-Path $PSScriptRoot "models.txt" }
+if (-not $Data)   { $Data   = Join-Path $PSScriptRoot "data" }
 
 $ErrorActionPreference = "Continue"
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -166,7 +166,7 @@ function GuardarEquipoArchivo ($ficha, $filasEq) {
 }
 # Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
 function ActualizarIndice ([bool]$mostrar) {
-    if ($SinGuardar) { return }
+    if ($NoSave) { return }
     $gen = Join-Path $PSScriptRoot "tools\build_index.py"
     $py = $null
     foreach ($c in @("python", "python3", "py")) {
@@ -177,7 +177,7 @@ function ActualizarIndice ([bool]$mostrar) {
         if ($mostrar) { Warn "No se encontro Python: data\index.json no se actualizo. Correr: python tools\build_index.py" }
         return
     }
-    $out = & $py $gen --datos $Datos 2>&1
+    $out = & $py $gen --data $Data 2>&1
     if ($LASTEXITCODE -ne 0) { Warn "build_index.py fallo:"; $out | ForEach-Object { Write-Host "    $_" } }
     elseif ($mostrar) { $out | ForEach-Object { Log "$_" } }
 }
@@ -301,7 +301,7 @@ if (-not $benchExe) {
     Write-Host "  y agregar la carpeta al PATH, o indicar la ruta con -Bench C:\llama.cpp\llama-bench.exe"
     exit 1
 }
-if (-not (Test-Path $Modelos)) { Err "No existe $Modelos"; exit 1 }
+if (-not (Test-Path $Models)) { Err "No existe $Models"; exit 1 }
 $fas = @($FlashAttn -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 foreach ($f in $fas) { if ($f -notin @("on", "off")) { Err "-FlashAttn acepta on, off u on,off (recibido: $FlashAttn)"; exit 1 } }
 $depths = @($Depth -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
@@ -339,23 +339,25 @@ foreach ($g in $listaGpus) {
 }
 $gpuNombre = $infoGpu[$G0].nombre; $gpuVram = $infoGpu[$G0].vram; $gpuDriver = $infoGpu[$G0].driver
 
-if (-not $ModosGpu) { $ModosGpu = if ($nGpus -ge 2) { "1gpu 2gpu-layer 2gpu-tensor" } else { "1gpu" } }
-$modos = @($ModosGpu -split '\s+' | Where-Object { $_ })
+if (-not $GpuModes) { $GpuModes = if ($nGpus -ge 2) { "1gpu 2gpu-layer 2gpu-tensor" } else { "1gpu" } }
+$modos = @($GpuModes -split '\s+' | Where-Object { $_ })
 foreach ($mo in $modos) {
     if ($mo -notin @("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")) { Err "Modo de GPU desconocido: $mo"; exit 1 }
 }
-if (-not $Dispositivo) { $Dispositivo = "CUDA$G0" }
+if (-not $Device) { $Device = "CUDA$G0" }
 $topo = "-"; $p2pEstado = "-"; $nvlinkEstado = "no aplica"
 if ($nGpus -ge 2) {
     $topo = CeldaTopo @("-m") $G0 $G1
     $p2pEstado = CeldaTopo @("-p2p", "r") $G0 $G1
+    # En los datos se guarda "si"/"no" (formato historico); el parametro acepta yes/no
     if ($NvLink -eq "auto") {
         $nvs = (& nvidia-smi nvlink -s -i $G0 2>$null | Out-String)
-        $NvLink = if ($topo -like "NV*" -or $nvs -match 'GB/s') { "si" } else { "no" }
+        $nvlinkEstado = if ($topo -like "NV*" -or $nvs -match 'GB/s') { "si" } else { "no" }
+    } else {
+        $nvlinkEstado = if ($NvLink -eq "yes") { "si" } else { "no" }
     }
-    $nvlinkEstado = $NvLink
-    if ($Dispositivo -notmatch '^CUDA\d+$' -and ($modos | Where-Object { $_ -like "2gpu*" })) {
-        Err "Los modos de 2 GPUs usan dispositivos CUDA; -Dispositivo $Dispositivo solo sirve para 1gpu."; exit 1
+    if ($Device -notmatch '^CUDA\d+$' -and ($modos | Where-Object { $_ -like "2gpu*" })) {
+        Err "Los modos de 2 GPUs usan dispositivos CUDA; -Device $Device solo sirve para 1gpu."; exit 1
     }
 } else {
     if ($modos | Where-Object { $_ -like "2gpu*" }) { Warn "Solo hay 1 GPU: se omiten los modos de 2 GPUs." }
@@ -365,24 +367,24 @@ if ($nGpus -ge 2) {
 $envOriginal = @{ CUDA_DEVICE_ORDER = $env:CUDA_DEVICE_ORDER; GGML_CUDA_P2P = $env:GGML_CUDA_P2P }
 $env:CUDA_DEVICE_ORDER = "PCI_BUS_ID"
 
-if (-not $Equipo) {
+if (-not $Machine) {
     $gpuCorto = ([regex]::Match($gpuNombre, '(RTX|GTX|RX)\s*\d{3,4}(\s*Ti|\s*XT)?').Value) -replace '\s', ''
-    if (-not $gpuCorto) { $gpuCorto = $Dispositivo }
-    $Equipo = "{0}-{1}GB-{2}" -f $cpuCorto, $ramInst, $gpuCorto
+    if (-not $gpuCorto) { $gpuCorto = $Device }
+    $Machine = "{0}-{1}GB-{2}" -f $cpuCorto, $ramInst, $gpuCorto
 }
-$Equipo = $Equipo -replace '\s', '_'
+$Machine = $Machine -replace '\s', '_'
 
 # Cada modo de GPU es un "equipo" aparte (su propio archivo en data\machines) y en la pagina
 $nvTxt = if ($nvlinkEstado -eq "si") { "NVLink" } else { "PCIe" }
 function EquipoDe ($modo) {
-    if ($modo -eq "1gpu") { return $Equipo }
-    return "{0}-{1}-{2}" -f $Equipo, $modo, $nvTxt
+    if ($modo -eq "1gpu") { return $Machine }
+    return "{0}-{1}-{2}" -f $Machine, $modo, $nvTxt
 }
 $ModoTxt = @{ "1gpu" = "1 GPU"; "2gpu-layer" = "reparto por capas"; "2gpu-tensor" = "paralelismo de tensores"; "2gpu-row" = "reparto por filas" }
 $ModoCorto = @{ "2gpu-layer" = "capas"; "2gpu-tensor" = "tensores"; "2gpu-row" = "filas" }
 function ArgsModo ($modo) {
     switch ($modo) {
-        "1gpu"        { return ,@("-dev", $Dispositivo) }
+        "1gpu"        { return ,@("-dev", $Device) }
         "2gpu-layer"  { return ,@("-dev", "CUDA$G0/CUDA$G1", "-sm", "layer", "-ts", "1/1") }
         "2gpu-row"    { return ,@("-dev", "CUDA$G0/CUDA$G1", "-sm", "row", "-ts", "1/1") }
         "2gpu-tensor" { return ,@("-dev", "CUDA$G0/CUDA$G1", "-sm", "tensor", "-ts", "1/1") }
@@ -390,10 +392,10 @@ function ArgsModo ($modo) {
 }
 
 $sello = Get-Date -Format yyyyMMdd_HHmmss
-$Salida = Join-Path $PSScriptRoot ("results\quick\{0}_{1}" -f $sello, $Equipo)
+$Salida = Join-Path $PSScriptRoot ("results\quick\{0}_{1}" -f $sello, $Machine)
 New-Item -ItemType Directory -Force $Salida | Out-Null
 
-Log "Equipo:      $Equipo"
+Log "Equipo:      $Machine"
 Log ("Sistema:     {0}, {1} GB RAM @ {2} MT/s" -f $cpuInfo.Name.Trim(), $ramGB, $ramVel)
 Log ("GPUs:        {0}x {1} ({2} GB, driver {3}) - indices {4}" -f $nGpus, $gpuNombre, $gpuVram, $gpuDriver, ($listaGpus -join ','))
 if ($nGpus -ge 2) { Log "Enlace:      NVLink=$nvlinkEstado - topologia=$topo - P2P lectura=$p2pEstado" }
@@ -404,7 +406,7 @@ Log "Salida:      $Salida"
 
 # ----------------------------- Lista de modelos ------------------------------
 $lista = @()
-foreach ($linea in [IO.File]::ReadAllLines($Modelos, $Utf8)) {
+foreach ($linea in [IO.File]::ReadAllLines($Models, $Utf8)) {
     $t = $linea.Trim()
     if (-not $t -or $t.StartsWith('#')) { continue }
     $c = @($linea -split '\|' | ForEach-Object { $_.Trim() })
@@ -415,10 +417,10 @@ foreach ($linea in [IO.File]::ReadAllLines($Modelos, $Utf8)) {
         extra2gpu = $(if ($c.Count -gt 7) { $c[7] } else { "" })
     }
 }
-$pedidos = if ($Solo -eq "todos") { @($lista.nombre) }
-           elseif ($Solo) { @($Solo -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+$pedidos = if ($Only -eq "all") { @($lista.nombre) }
+           elseif ($Only) { @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
            else { $GrupoHP }
-foreach ($p in $pedidos) { if ($lista.nombre -notcontains $p) { Warn "'$p' no esta en $Modelos; se ignora." } }
+foreach ($p in $pedidos) { if ($lista.nombre -notcontains $p) { Warn "'$p' no esta en $Models; se ignora." } }
 $lista = @($lista | Where-Object { $pedidos -contains $_.nombre })
 if (-not $lista.Count) { Err "No hay modelos para medir."; exit 1 }
 
@@ -444,7 +446,7 @@ function FichaDe ($modo) {
         $corto  = ("{0} 2x{1} {2} {3}" -f $cpuCorto, $gpuNum, $ModoCorto[$modo], $(if ($nvlinkEstado -eq "si") { "NVL" } else { "PCIe" })).Trim()
         $chipsGpu = @("$gpusTxt ($gpuVram + $($infoGpu[$G1].vram) GB)", "$($ModoTxt[$modo]) (-sm $($modo -replace '^2gpu-', ''))",
                       $(if ($nvlinkEstado -eq "si") { "NVLink ($topo)" } else { "sin NVLink: PCIe ($topo)" }),
-                      $(if ($SinP2P) { "GGML_CUDA_P2P desactivado" } else { "GGML_CUDA_P2P=1" }))
+                      $(if ($NoP2P) { "GGML_CUDA_P2P desactivado" } else { "GGML_CUDA_P2P=1" }))
         $notas = @("Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).",
                    "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.")
         $gpusHw = @([pscustomobject][ordered]@{ nombre = $gpuNombre; vram_gb = $gpuVram },
@@ -494,8 +496,8 @@ function GuardarModo ($modo) {
 }
 
 # ----------------------------- Bucle de modelos ------------------------------
-$DirEquipos = Join-Path $Datos "machines"
-if (-not $SinGuardar) { New-Item -ItemType Directory -Force $DirEquipos | Out-Null }
+$DirEquipos = Join-Path $Data "machines"
+if (-not $NoSave) { New-Item -ItemType Directory -Force $DirEquipos | Out-Null }
 $docs = LeerDocs
 $filas = @($docs.Values | ForEach-Object { @($_.mediciones) } | Where-Object { $_ })
 $nuevas = @(); $ok = 0; $fallos = 0; $saltados = 0; $build = ""
@@ -525,7 +527,7 @@ foreach ($m in $lista) {
         if ($modo -ne "1gpu" -and $m.extra2gpu) { $extraTxt = $m.extra2gpu }
         $extra = ArgsBench $extraTxt
         if ($modo -eq "2gpu-tensor") { $extra = SinKvCuant $extra }
-        if ($modo -eq "1gpu" -or $SinP2P) { Remove-Item Env:GGML_CUDA_P2P -ErrorAction SilentlyContinue } else { $env:GGML_CUDA_P2P = "1" }
+        if ($modo -eq "1gpu" -or $NoP2P) { Remove-Item Env:GGML_CUDA_P2P -ErrorAction SilentlyContinue } else { $env:GGML_CUDA_P2P = "1" }
 
         $argsB = @("-hf", $m.repo) + (ArgsModo $modo) + @("-ngl", "99", "-fa", ($fas -join ','),
                    "-p", "$PP", "-n", "$TG", "-d", ($depths -join ','), "-r", "$Reps", "--progress", "-o", "json") + $extra
@@ -596,7 +598,7 @@ foreach ($m in $lista) {
         $ok++
 
         # Guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
-        if (-not $SinGuardar) { GuardarModo $modo; ActualizarIndice $false }
+        if (-not $NoSave) { GuardarModo $modo; ActualizarIndice $false }
     }
 }
 
@@ -606,9 +608,9 @@ foreach ($k in $envOriginal.Keys) {
 }
 
 # ----------------------------- Indice para la pagina -------------------------
-if (-not $SinGuardar -and $nuevas.Count) { ActualizarIndice $true }
+if (-not $NoSave -and $nuevas.Count) { ActualizarIndice $true }
 
 Write-Host ""
 Log "Terminado: $ok ok, $fallos con error, $saltados saltados."
 Log "Resultados crudos en: $Salida"
-if (-not $SinGuardar) { Log "Guardados en: $DirEquipos  (abrir index.html con un servidor local, ver GUIDE.es.md)" }
+if (-not $NoSave) { Log "Guardados en: $DirEquipos  (abrir index.html con un servidor local, ver GUIDE.es.md)" }

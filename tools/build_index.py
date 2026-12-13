@@ -8,8 +8,8 @@ arma juntando todos los equipos.
 
 Uso:
   python tools/build_index.py              # valida y escribe el indice
-  python tools/build_index.py --comprobar  # valida y falla si el indice no esta al dia (CI)
-  python tools/build_index.py --formatear  # ademas reescribe cada equipo con el formato canonico
+  python tools/build_index.py --check  # valida y falla si el indice no esta al dia (CI)
+  python tools/build_index.py --format  # ademas reescribe cada equipo con el formato canonico
 
 Si esta instalado el paquete jsonschema, valida contra data/schema.json.
 Sin el, hace las comprobaciones basicas (campos obligatorios, tipos, ids).
@@ -128,13 +128,13 @@ def armar_indice(docs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--comprobar", action="store_true", help="no escribe; falla si el indice no coincide")
-    ap.add_argument("--formatear", action="store_true", help="reescribe cada equipo con el formato canonico")
-    ap.add_argument("--datos", default=str(DATOS), help="carpeta de datos (por defecto data/ del repo)")
+    ap.add_argument("--check", action="store_true", help="no escribe; falla si el indice no coincide")
+    ap.add_argument("--format", action="store_true", help="reescribe cada equipo con el formato canonico")
+    ap.add_argument("--data", default=str(DATOS), help="carpeta de datos (por defecto data/ del repo)")
     a = ap.parse_args()
     global EQUIPOS, INDICE
-    EQUIPOS = Path(a.datos) / "machines"
-    INDICE = Path(a.datos) / "index.json"
+    EQUIPOS = Path(a.data) / "machines"
+    INDICE = Path(a.data) / "index.json"
 
     errores = []
     docs, con_esquema = cargar(errores)
@@ -151,7 +151,7 @@ def main():
     modo = "esquema completo (jsonschema)" if con_esquema else "comprobaciones basicas (sin jsonschema)"
     print(f"OK: {len(docs)} equipos y {n_med} mediciones validos; {modo}.")
 
-    if a.comprobar:
+    if a.check:
         actual = json.loads(INDICE.read_text(encoding="utf-8-sig")) if INDICE.exists() else None
         if actual != indice:
             print("data/index.json no esta al dia. Corre: python tools/build_index.py", file=sys.stderr)
@@ -159,7 +159,7 @@ def main():
         print("data/index.json esta al dia.")
         return
 
-    if a.formatear:
+    if a.format:
         for ruta, doc in docs:
             ruta.write_text(volcar_equipo(doc), encoding="utf-8", newline="\n")
     INDICE.write_text(volcar_indice(indice), encoding="utf-8", newline="\n")

@@ -84,17 +84,17 @@ with the Radeon 780M iGPU. The following was brought over:
 
 Measurement, comparable across all machines (any OS; needs Python 3.8+ and llama.cpp's `llama-bench`):
 ```bash
-python tools/measure.py --listar     # shows the detected GPUs, the machine id and the models, without measuring
+python tools/measure.py --list     # shows the detected GPUs, the machine id and the models, without measuring
 python tools/measure.py              # measures the HP models on the first GPU
-python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
+python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4 --device Vulkan0
 ```
 
 On Windows with NVIDIA, `quick_bench.bat` does the same.
 
 Several PCs on your network? One of them can be the **central**: it serves the page and receives everyone's results:
 ```bash
-python tools/hub.py servir --red                                   # on the central PC: prints its address and a token
-python tools/measure.py --subir http://192.168.0.14:8000 --token <token>  # on the other PCs: measure and upload
+python tools/hub.py serve --lan                                   # on the central PC: prints its address and a token
+python tools/measure.py --upload http://192.168.0.14:8000 --token <token>  # on the other PCs: measure and upload
 ```
 
 Everyday server, with the chat at `http://127.0.0.1:8080`:
@@ -113,7 +113,7 @@ To compare with and without NVLink you need two runs; the step-by-step is in sec
    - **Without git:** paste the machine file in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
      A bot validates it and opens the pull request.
    - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
-   - **Only on your network:** upload it to a local central with `--subir` (see section 4 of [GUIDE.es.md](GUIDE.es.md)).
+   - **Only on your network:** upload it to a local central with `--upload` (see section 4 of [GUIDE.es.md](GUIDE.es.md)).
 
 Details in [CONTRIBUTING.md](CONTRIBUTING.md).
 

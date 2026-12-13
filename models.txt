@@ -82,7 +82,7 @@ nemotron3.5-lightning-q4 | unsloth/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-GGUF:UD
 #  Elegidos por puntaje en el Artificial Analysis Intelligence Index. Los tres son
 #  de razonamiento ("Thinker"/"Thinking"): piensan antes de responder. Repos
 #  oficiales, sin acceso restringido. Para medir solo este grupo:
-#    python tools/measure.py --solo apriel1.6-15b-q4,nemotron3-nano-30b-q4,qwen3-vl-32b-thinking-q4
+#    python tools/measure.py --only apriel1.6-15b-q4,nemotron3-nano-30b-q4,qwen3-vl-32b-thinking-q4
 #  Apriel 1.6 15B Thinker (ServiceNow, MIT): denso, 8,2 GiB. El de mayor puntaje del grupo.
 apriel1.6-15b-q4 | ServiceNow-AI/Apriel-1.6-15b-Thinker-GGUF:Q4_K_M | ServiceNow-AI/Apriel-1.6-15b-Thinker | 32768 | 16 | --no-mmproj
 #  Nemotron 3 Nano 30B-A3B (NVIDIA): MoE hibrido con Mamba, 20,9 GiB (repo de ggml-org).

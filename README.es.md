@@ -81,17 +81,17 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 
 Medición, comparable entre todos los equipos (cualquier sistema; necesita Python 3.8+ y `llama-bench` de llama.cpp):
 ```bash
-python tools/measure.py --listar     # muestra las GPUs detectadas, el id del equipo y los modelos, sin medir
+python tools/measure.py --list     # muestra las GPUs detectadas, el id del equipo y los modelos, sin medir
 python tools/measure.py              # mide los modelos de la HP en la primera GPU
-python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4 --dispositivo Vulkan0
+python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4 --device Vulkan0
 ```
 
 En Windows con NVIDIA, `quick_bench.bat` hace lo mismo.
 
 ¿Varias PCs en tu red? Una puede ser la **central**: sirve la página y recibe los resultados de todas:
 ```bash
-python tools/hub.py servir --red                                   # en la PC central: muestra su dirección y un token
-python tools/measure.py --subir http://192.168.0.14:8000 --token <token>  # en las otras PCs: mide y sube
+python tools/hub.py serve --lan                                   # en la PC central: muestra su dirección y un token
+python tools/measure.py --upload http://192.168.0.14:8000 --token <token>  # en las otras PCs: mide y sube
 ```
 
 Servidor para el uso diario, con el chat en `http://127.0.0.1:8080`:
@@ -110,7 +110,7 @@ Para comparar con y sin NVLink hay que hacer dos corridas; el paso a paso está 
    - **Sin git:** pegar el archivo del equipo en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
      Un bot lo valida y abre el pull request.
    - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `data/schema.json`.
-   - **Solo en tu red:** subirlo a una central local con `--subir` (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
+   - **Solo en tu red:** subirlo a una central local con `--upload` (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
 
 Detalles en [CONTRIBUTING.md](CONTRIBUTING.md#español).
 

@@ -67,9 +67,9 @@ class Pagina(ConCentral):
             self.assertEqual(self.get(ruta)[0], 404, ruta)
 
     def test_api(self):
-        estado = json.loads(self.get("/api/estado")[1])
-        self.assertEqual((estado["equipos"], estado["pide_token"]), (2, False))
-        ids = [e["id"] for e in json.loads(self.get("/api/equipos")[1])["equipos"]]
+        estado = json.loads(self.get("/api/status")[1])
+        self.assertEqual((estado["machines"], estado["requires_token"]), (2, False))
+        ids = [e["id"] for e in json.loads(self.get("/api/machines")[1])["machines"]]
         self.assertEqual(sorted(ids), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
 
 
@@ -77,7 +77,7 @@ class Subir(ConCentral):
     def test_equipo_nuevo_aparece_en_la_pagina(self):
         codigo, res = central.subir_doc(equipo_ejemplo(eq="otra-PC"), self.url)
         self.assertEqual(codigo, 200, res)
-        self.assertEqual(res["agregadas"], 2)
+        self.assertEqual(res["added"], 2)
         indice = json.loads(self.get("/data/index.json")[1])
         self.assertIn("otra-PC", [e["id"] for e in indice["equipos"]])
         self.assertTrue((self.datos / "machines" / "otra-PC.json").exists())
@@ -97,7 +97,7 @@ class Subir(ConCentral):
         self.assertFalse((self.datos / "machines" / "otra-PC.json").exists())
 
     def test_no_json_y_ruta_invalida(self):
-        req = urllib.request.Request(self.url + "/api/equipos", data=b"no es json", method="POST")
+        req = urllib.request.Request(self.url + "/api/machines", data=b"no es json", method="POST")
         with self.assertRaises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(req, timeout=10)
         self.assertEqual(e.exception.code, 400)

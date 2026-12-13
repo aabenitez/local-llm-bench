@@ -109,7 +109,7 @@ class Procesar(unittest.TestCase):
 
     def test_equipo_nuevo_y_mensajes(self):
         res = edi.procesar(cuerpo_issue(equipo_ejemplo()), self.tmp / "data")
-        self.assertTrue(res["ok"], res["errores"])
+        self.assertTrue(res["ok"], res["errors"])
         self.assertTrue((self.tmp / "data" / "machines" / "prueba-PC.json").exists())
         indice = json.loads((self.tmp / "data" / "index.json").read_text(encoding="utf-8"))
         self.assertIn("prueba-PC", [e["id"] for e in indice["equipos"]])
@@ -140,8 +140,8 @@ class Procesar(unittest.TestCase):
         extra["tg_tps"] = 999.0
         nuevo["mediciones"].append(extra)        # mismo id que una existente, otro valor
         res = edi.procesar(cuerpo_issue(nuevo), self.tmp / "data")
-        self.assertTrue(res["ok"], res["errores"])
-        self.assertEqual((res["agregadas"], res["repetidas"], res["nuevo"]), (1, len(actual["mediciones"]), False))
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["added"], res["duplicates"], res["new"]), (1, len(actual["mediciones"]), False))
 
 
 if __name__ == "__main__":
