@@ -1,5 +1,7 @@
 # Local LLM Bench: guía detallada
 
+[English](GUIDE.md) | **Español**
+
 Benchmark de LLMs locales con llama.cpp, empezado en una HP 805 G9 y en 1 o 2x RTX 3090 + Ryzen X3D.
 
 Este kit mide la velocidad real de varios modelos en tu PC con `llama-bench` de **llama.cpp**, siempre con el mismo
@@ -94,22 +96,22 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 llama.cpp: CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU. Necesita Python 3.8 o más nuevo (sin paquetes extra) y `llama-bench`.
 
 ```bash
-python tools/measure.py --list                      # GPUs detectadas, id del equipo y modelos; no mide
-python tools/measure.py                               # los 11 modelos de la HP en la primera GPU
+python tools/measure.py --list                            # GPUs detectadas, id del equipo y modelos; no mide
+python tools/measure.py                                   # los 11 modelos de la HP en la primera GPU
 python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4
-python tools/measure.py --all                       # toda la lista de models.txt
-python tools/measure.py --device Vulkan1         # otra GPU (los nombres salen en --list)
-python tools/measure.py --device none            # solo CPU
-python tools/measure.py --modes "1gpu 2gpu-layer"     # con 2 GPUs
+python tools/measure.py --all                             # toda la lista de models.txt
+python tools/measure.py --device Vulkan1                  # otra GPU (los nombres salen en --list)
+python tools/measure.py --device none                     # solo CPU
+python tools/measure.py --modes "1gpu 2gpu-layer"         # con 2 GPUs
 ```
 
 Las opciones son las mismas que las de `quick_bench`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
-`--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`). Detecta las GPUs con `llama-bench --list-devices`;
+`--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); la tabla completa está en el [README](README.es.md#uso). Detecta las GPUs con `llama-bench --list-devices`;
 `nvidia-smi` solo se usa, si está, para el driver y NVLink. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
-En esta PC genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que se pueden usar
-indistintamente. Las pruebas están en `tools/test_measure.py` (`python -m unittest discover -s tools`).
+En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que
+se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
 
 ### En Windows con NVIDIA: `quick_bench`
 
@@ -123,20 +125,20 @@ llama-bench -hf <repo:cuant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,1
 La única diferencia con la HP es el dispositivo: allá era `-dev Vulkan1` (la Radeon 780M).
 
 ```bat
-quick_bench.bat                                     :: los 11 modelos de la HP
-quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"    :: solo esos
-quick_bench.bat -Only all                         :: toda la lista de models.txt
-quick_bench.bat -FlashAttn "on,off"                 :: también sin flash attention
-quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"  :: con 2 GPUs, solo esos modos
+quick_bench.bat                                       :: los 11 modelos de la HP
+quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: solo esos
+quick_bench.bat -Only all                             :: toda la lista de models.txt
+quick_bench.bat -FlashAttn "on,off"                   :: también sin flash attention
+quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos modos
 ```
 
 | Opción | Defecto | Qué hace |
 |---|---|---|
 | `-Machine` | se arma solo, ej. `7800X3D-32GB-RTX3090` | Nombre del equipo en los resultados. Usá uno distinto por PC o configuración (por ejemplo, antes y después de activar EXPO). |
-| `-Only` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `todos`. |
+| `-Only` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `all`. |
 | `-Gpus` | las 2 primeras | Índices de GPU de `nvidia-smi`, por ejemplo `"0,1"`. |
 | `-GpuModes` | `1gpu` (con 2 GPUs: `"1gpu 2gpu-layer 2gpu-tensor"`) | Modos de GPU a probar (sección 3). |
-| `-NvLink` | `auto` | Forzar `si` o `no` si la detección de NVLink falla. |
+| `-NvLink` | `auto` | Forzar `yes` o `no` si la detección de NVLink falla. |
 | `-NoP2P` | no | No activar `GGML_CUDA_P2P=1` en los modos de 2 GPUs (si ves cuelgues o resultados raros). |
 | `-Device` | `CUDA` + primera GPU | Dispositivo del modo `1gpu`. Ver nombres con `llama-bench --list-devices`. |
 | `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Conviene no cambiarlos: así los resultados se comparan con los de la HP. |
@@ -236,7 +238,7 @@ en un selector del chat y los carga de a uno.
 
 ```bat
 server\download-models.bat    :: baja los modelos de la lista (una sola vez)
-server\run.bat              :: levanta el servidor
+server\run.bat                :: levanta el servidor
 ```
 
 Después abrir `http://127.0.0.1:8080` y elegir el modelo junto al cuadro de texto. Otros programas
@@ -257,14 +259,15 @@ Lo que se pasa por línea de comandos pisa a `models.ini`, así que el contexto 
 La explicación completa de cada clave está en el README del repo de la HP.
 
 `run.bat` y `download-models.bat` buscan llama.cpp en la variable `LLAMA_DIR`, en una carpeta `llama.cpp`
-dentro de `server\` y en el PATH. En la HP nunca se probaron en Windows: esta PC es la primera prueba real.
+dentro de `server\` y en el PATH.
 
-## 6. Preparar esta PC (7800X3D + RTX 3090, Windows 11)
+## 6. Preparar la PC con 7800X3D + RTX 3090 (Windows 11)
 
-1. **Activar EXPO en el BIOS.** La RAM es un kit DDR5-6000 C36, pero Windows informa 4800 MT/s: el perfil EXPO está apagado.
-   No cambia nada en los modelos que entran en la VRAM, pero sí en los híbridos (`--n-cpu-moe`), como
-   Nemotron 3.5 Lightning, gpt-oss-120b o qwen3-30b-a3b-q8. Conviene activarlo antes de medir y usar el mismo `-Machine`
-   después, o medir antes y después con etiquetas distintas para ver la diferencia.
+1. **Activar EXPO en el BIOS.** La RAM es un kit DDR5-6000 C36; si Windows informa 4800 MT/s, el perfil EXPO está apagado
+   (un reseteo del BIOS, por ejemplo al cambiar hardware, lo vuelve a apagar). No cambia nada en los modelos que entran
+   en la VRAM, pero sí en los híbridos (`--n-cpu-moe`), como Nemotron 3.5 Lightning, gpt-oss-120b o qwen3-30b-a3b-q8.
+   Conviene activarlo antes de medir y usar el mismo `-Machine` después, o medir antes y después con nombres distintos
+   para ver la diferencia.
 2. **llama.cpp con CUDA** (sección 1). En la carpeta tienen que quedar `llama-server.exe` y `llama-bench.exe`.
 3. **Python 3.8+** para `measure.py` (sección 1) y, opcional, **uv** para servir la página.
 4. Descargar los modelos con `server\download-models.bat` (unos 135 GB con Nemotron Lightning).

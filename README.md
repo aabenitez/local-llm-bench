@@ -10,7 +10,7 @@ and an HP mini PC with a **Radeon 780M** iGPU; the goal is to compare many hardw
 > **Authors:** project by **Alcides A. Benitez** together with **Claude Pro (Opus 5.5, medium effort)** by Anthropic.
 > **Date:** October 23, 2026.
 >
-> Commands, parameters and the hub API are in English; script messages, the model list comments and the detailed guide ([GUIDE.es.md](GUIDE.es.md)) are in Spanish.
+> The detailed guide is in [GUIDE.md](GUIDE.md) (also [in Spanish](GUIDE.es.md)).
 > The results page has a language selector (English, Spanish, Portuguese, German, French, Hindi and Chinese).
 
 ---
@@ -77,14 +77,13 @@ with the Radeon 780M iGPU. The following was brought over:
 | `LICENSE` / `LICENSE-DATA` | Licenses: MIT for the code, CC BY 4.0 for the data |
 | `index.html` | Page with tables and charts from `data/` (GitHub Pages) |
 | `server/` | Everyday server with every model and a model picker in the chat (`models.ini`, `run.bat`, `download-models.bat` and their `.sh` versions) |
-| `GUIDE.es.md` | Detailed guide (in Spanish): installation, usage, options and NVLink |
+| `GUIDE.md` / `GUIDE.es.md` | Detailed guide (English / Spanish): installation, usage, options and NVLink |
 | `docs/ideas.md` | Features and charts to explore later (time to first token, concurrency, VRAM, power draw…) |
 
 ## Usage
 
 All commands run from the repo folder. The tools only need **Python 3.8+** (no extra packages) and
 **llama.cpp** with `llama-bench` in the `PATH` (or pass its path with `--bench`).
-The scripts print their messages in Spanish; parameters and the API are in English.
 
 ### 1. Measure your machine: `tools/measure.py`
 
@@ -195,7 +194,7 @@ On Linux or macOS use `server/download-models.sh` and `server/run.sh`.
 With two GPUs of the same backend, `measure.py` and `quick_bench` measure each model in the `1gpu`, `2gpu-layer`
 and (CUDA only) `2gpu-tensor` modes, and each mode is saved as a separate machine ending in `-NVLink` or `-PCIe`.
 To compare with and without NVLink, run twice: with the bridge and without it. The step-by-step is in section 3 of
-[GUIDE.es.md](GUIDE.es.md) (in Spanish).
+[GUIDE.md](GUIDE.md).
 
 ### 7. Tests
 

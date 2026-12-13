@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
-"""Local LLM Bench - medidor multiplataforma (Windows, Linux y macOS).
+"""Local LLM Bench - cross-platform benchmark (Windows, Linux and macOS).
 
-Mide modelos con llama-bench, siempre con el mismo comando, y guarda los
-resultados en data/machines/<equipo>.json (ficha + mediciones). Despues
-regenera data/index.json, que es lo que lee la pagina index.html.
+Measures models with llama-bench, always with the same command, and saves the
+results in data/machines/<machine>.json (card + measurements). Then it rebuilds
+data/index.json, which is what the index.html page reads.
 
-Funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm y Vulkan
-(AMD, Intel, NVIDIA), Metal (Apple) o solo CPU. Detecta las GPUs con
-"llama-bench --list-devices", asi que no depende de herramientas del fabricante
-(nvidia-smi solo se usa, si esta, para el driver y NVLink).
+Works with any llama.cpp backend: CUDA (NVIDIA), ROCm and Vulkan (AMD, Intel,
+NVIDIA), Metal (Apple) or CPU only. It detects the GPUs with
+"llama-bench --list-devices", so it does not depend on vendor tools
+(nvidia-smi is only used, if present, for the driver and NVLink).
 
-Ejemplos:
-  python tools/measure.py                                 # los modelos de la HP, en la primera GPU
+Examples:
+  python tools/measure.py                                 # the HP models, on the first GPU
   python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4
-  python tools/measure.py --all                           # toda la lista de models.txt
-  python tools/measure.py --device Vulkan1                # otra GPU (ver --list)
-  python tools/measure.py --list                          # muestra GPUs, equipo y modelos, sin medir
+  python tools/measure.py --all                           # the whole models.txt list
+  python tools/measure.py --device Vulkan1                # another GPU (see --list)
+  python tools/measure.py --list                          # shows GPUs, machine and models, without measuring
   python tools/measure.py --modes "1gpu 2gpu-layer"
-  python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # manda a una central (hub.py)
+  python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
 
-Solo usa la biblioteca estandar de Python 3.8+.
+Only uses the Python 3.8+ standard library.
 """
 import argparse
 import datetime as dt
@@ -85,7 +85,7 @@ def log(m):
 
 
 def aviso(m):
-    print(f"[{_hora()}] AVISO: {m}", flush=True)
+    print(f"[{_hora()}] WARNING: {m}", flush=True)
 
 
 def error(m):
@@ -141,7 +141,7 @@ def args_bench(extra):
         elif a in ("--no-mmproj", "--jinja"):
             i += 1
         else:
-            aviso(f"Flag '{a}' no aplica a llama-bench; se ignora.")
+            aviso(f"Flag '{a}' does not apply to llama-bench; ignored.")
             i += 1
     return out
 
@@ -521,7 +521,7 @@ def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, p
             pp = next((r for r in sel if int(r.get("n_prompt", 0)) > 0 and int(r.get("n_gen", 0)) == 0), None)
             tg = next((r for r in sel if int(r.get("n_gen", 0)) > 0 and int(r.get("n_prompt", 0)) == 0), None)
             if not pp and not tg:
-                aviso(f"Sin datos para fa={fa} depth={d}")
+                aviso(f"No data for fa={fa} depth={d}")
                 continue
             run = 1 + sum(1 for f in previas + filas if f["equipo"] == equipo and f["model"] == visible
                           and str(f["flash_attn"]) == fa and int(f["depth"]) == d)
@@ -547,7 +547,7 @@ def leer_docs(dir_equipos):
         try:
             docs[f.stem] = json.loads(f.read_text(encoding="utf-8-sig"))
         except (OSError, ValueError) as e:
-            aviso(f"No se pudo leer {f.name}: {e}")
+            aviso(f"Could not read {f.name}: {e}")
     return docs
 
 
@@ -560,7 +560,7 @@ def actualizar_indice(datos, mostrar):
     r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(datos)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        aviso("build_index.py fallo:")
+        aviso("build_index.py failed:")
         print(r.stdout + r.stderr)
     elif mostrar:
         for l in r.stdout.splitlines():
@@ -586,38 +586,38 @@ def main():
             flujo.reconfigure(errors="replace")
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(description="Local LLM Bench: medidor multiplataforma con llama-bench.",
-                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Ejemplos:")[1])
-    ap.add_argument("--only", default="", help="modelos de models.txt separados por coma (por defecto, los de la HP)")
-    ap.add_argument("--all", action="store_true", help="toda la lista de models.txt")
-    ap.add_argument("--models", default=str(RAIZ / "models.txt"), help="archivo con la lista de modelos")
-    ap.add_argument("--machine", default="", help="id del equipo (por defecto CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090)")
-    ap.add_argument("--device", default="", help="GPU a usar en el modo 1gpu, ej. CUDA0, Vulkan1, MTL0 o 'none' (solo CPU)")
-    ap.add_argument("--modes", default="", help='modos de GPU, ej. "1gpu 2gpu-layer 2gpu-tensor" (por defecto segun las GPUs)')
-    ap.add_argument("--nvlink", choices=["auto", "yes", "no"], default="auto")
-    ap.add_argument("--no-p2p", action="store_true", help="no exportar GGML_CUDA_P2P=1 en los modos de 2 GPUs")
-    ap.add_argument("--depth", default="0,4096,16384")
-    ap.add_argument("--pp", type=int, default=512)
-    ap.add_argument("--tg", type=int, default=128)
-    ap.add_argument("--reps", type=int, default=5)
-    ap.add_argument("--fa", default="on", help='"on", "off" u "on,off"')
-    ap.add_argument("--bench", default="", help="ruta a llama-bench (tambien LLAMA_BENCH o LLAMA_DIR)")
-    ap.add_argument("--data", default=str(RAIZ / "data"))
-    ap.add_argument("--no-save", action="store_true", help="mide sin tocar data/")
-    ap.add_argument("--list", action="store_true", help="muestra GPUs, equipo y modelos, y sale sin medir")
-    ap.add_argument("--upload", default="", help="al terminar, manda los resultados a una central (tools/hub.py), ej. http://192.168.0.10:8000")
-    ap.add_argument("--token", default=None, help="token de la central (lo muestra 'hub.py serve --lan')")
+    ap = argparse.ArgumentParser(description="Local LLM Bench: cross-platform benchmark with llama-bench.",
+                                 formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Examples:")[1])
+    ap.add_argument("--only", default="", help="comma-separated models from models.txt (default: the HP models)")
+    ap.add_argument("--all", action="store_true", help="the whole models.txt list")
+    ap.add_argument("--models", default=str(RAIZ / "models.txt"), help="file with the model list")
+    ap.add_argument("--machine", default="", help="machine id (default CPU-RAM-GPU, e.g. 7800X3D-32GB-RTX3090)")
+    ap.add_argument("--device", default="", help="GPU for the 1gpu mode, e.g. CUDA0, Vulkan1, MTL0 or 'none' (CPU only)")
+    ap.add_argument("--modes", default="", help='GPU modes, e.g. "1gpu 2gpu-layer 2gpu-tensor" (default: depends on the GPUs)')
+    ap.add_argument("--nvlink", choices=["auto", "yes", "no"], default="auto", help="force the NVLink state if detection fails")
+    ap.add_argument("--no-p2p", action="store_true", help="do not set GGML_CUDA_P2P=1 in 2-GPU modes")
+    ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
+    ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
+    ap.add_argument("--tg", type=int, default=128, help="generated tokens")
+    ap.add_argument("--reps", type=int, default=5, help="repetitions")
+    ap.add_argument("--fa", default="on", help='flash attention: "on", "off" or "on,off"')
+    ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
+    ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
+    ap.add_argument("--no-save", action="store_true", help="measures without touching data/")
+    ap.add_argument("--list", action="store_true", help="shows GPUs, machine and models, and exits without measuring")
+    ap.add_argument("--upload", default="", help="when done, sends the results to a hub (tools/hub.py), e.g. http://192.168.0.10:8000")
+    ap.add_argument("--token", default=None, help="hub token (shown by 'hub.py serve --lan')")
     a = ap.parse_args()
 
     fas = [x.strip().lower() for x in a.fa.split(",") if x.strip()]
     if any(f not in ("on", "off") for f in fas):
-        error(f"--fa acepta on, off u on,off (recibido: {a.fa})")
+        error(f"--fa accepts on, off or on,off (got: {a.fa})")
         return 1
     depths = [int(x) for x in re.split(r"[,\s]+", a.depth) if x]
 
     bench = buscar_bench(a.bench)
     if not bench:
-        error("No se encontro llama-bench. Pasar --bench, o definir LLAMA_BENCH o LLAMA_DIR, o agregarlo al PATH.")
+        error("llama-bench not found. Pass --bench, set LLAMA_BENCH or LLAMA_DIR, or add it to the PATH.")
         return 1
 
     # --- Hardware
@@ -632,7 +632,7 @@ def main():
     elif a.device:
         d0 = next((d for d in devs if d["id"].lower() == a.device.lower()), None)
         if d0 is None:
-            error(f"No existe el dispositivo {a.device}. Disponibles: {', '.join(d['id'] for d in devs) or 'ninguno'}")
+            error(f"Device {a.device} does not exist. Available: {', '.join(d['id'] for d in devs) or 'none'}")
             return 1
     else:
         d0 = devs[0] if devs else None
@@ -648,10 +648,10 @@ def main():
         modos = ["1gpu"]
     for mo in modos:
         if mo not in MODOS_VALIDOS:
-            error(f"Modo de GPU desconocido: {mo}")
+            error(f"Unknown GPU mode: {mo}")
             return 1
     if any(mo != "1gpu" for mo in modos) and len(mismos) < 2:
-        aviso("No hay 2 GPUs del mismo backend: se omiten los modos de 2 GPUs.")
+        aviso("There are no 2 GPUs of the same backend: 2-GPU modes are skipped.")
         modos = ["1gpu"]
     d1 = None
     if len(mismos) >= 2:
@@ -669,23 +669,23 @@ def main():
         ([x.strip() for x in a.only.split(",") if x.strip()] if a.only else GRUPO_HP)
     for p in pedidos:
         if p not in [m["nombre"] for m in lista]:
-            aviso(f"'{p}' no esta en {a.models}; se ignora.")
+            aviso(f"'{p}' is not in {a.models}; ignored.")
     lista = [m for m in lista if m["nombre"] in pedidos]
 
-    log(f"Equipo:      {base}")
-    log(f"Sistema:     {cpu} - {so} - {ram_inst} GB RAM" + (f" @ {ram_mts} MT/s" if ram_mts else ""))
-    log("GPUs:        " + ("; ".join(f"{d['id']} {d['desc']} ({round(d['mem_mib'] / 1024)} GB)" for d in devs) or "ninguna (solo CPU)"))
-    log(f"Usa:         {d0['id'] if d0 else 'CPU'}" + (f" y {d1['id']}" if d1 and modos != ['1gpu'] else "") + f" - backend {backend}")
+    log(f"Machine:     {base}")
+    log(f"System:      {cpu} - {so} - {ram_inst} GB RAM" + (f" @ {ram_mts} MT/s" if ram_mts else ""))
+    log("GPUs:        " + ("; ".join(f"{d['id']} {d['desc']} ({round(d['mem_mib'] / 1024)} GB)" for d in devs) or "none (CPU only)"))
+    log(f"Uses:        {d0['id'] if d0 else 'CPU'}" + (f" and {d1['id']}" if d1 and modos != ['1gpu'] else "") + f" - backend {backend}")
     if nvlink != "no aplica":
-        log(f"Enlace:      NVLink={nvlink} - topologia={topo}")
-    log(f"Modos:       {' '.join(modos)}")
+        log(f"Link:        NVLink={nvlink} - topology={topo}")
+    log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
-    log(f"Parametros:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
-    log(f"Modelos:     {', '.join(m['nombre'] for m in lista) or 'ninguno'}")
+    log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
+    log(f"Models:      {', '.join(m['nombre'] for m in lista) or 'none'}")
     if a.list:
         return 0
     if not lista:
-        error("No hay modelos para medir.")
+        error("No models to measure.")
         return 1
 
     datos = Path(a.data)
@@ -716,19 +716,19 @@ def main():
         log(f"===================== {m['nombre']} =====================")
         modos_m = [mo for mo in modos if mo != "1gpu" or m["gpus_min"] <= 1]
         if not modos_m:
-            aviso(f"Requiere {m['gpus_min']} GPUs y solo se pidio el modo 1gpu. Se salta.")
+            aviso(f"Needs {m['gpus_min']} GPUs and only the 1gpu mode was requested. Skipped.")
             saltados += 1
             continue
         if ram_util and ram_util < m["ram_min"] * 0.9:
-            aviso(f"Requiere {m['ram_min']:g} GB de RAM y hay {ram_util} GB. Se salta.")
+            aviso(f"Needs {m['ram_min']:g} GB of RAM and there are {ram_util} GB. Skipped.")
             saltados += 1
             continue
         if not ya_descargado(m["repo"]):
-            log(f"No esta en la cache: descargando {m['repo']} ...")
+            log(f"Not in the cache: downloading {m['repo']} ...")
             r = subprocess.run([bench, "-hf", m["repo"], "-ngl", "0", "-p", "16", "-n", "0", "-r", "1", "--no-warmup"],
                                stdout=subprocess.DEVNULL)
             if r.returncode != 0:
-                error(f"Fallo la descarga de {m['repo']}.")
+                error(f"Download of {m['repo']} failed.")
                 fallos += 1
                 continue
 
@@ -752,17 +752,17 @@ def main():
             log("llama-bench " + " ".join(cmd[1:]))
             t0 = time.time()
             codigo = correr_bench(cmd, crudo, ruta_log, env_m)
-            log(f"Terminado en {time.time() - t0:.0f} s (codigo {codigo})")
+            log(f"Finished in {time.time() - t0:.0f} s (exit code {codigo})")
             try:
                 res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
             except ValueError:
                 res = []
             if codigo != 0 or not res:
-                error(f"Fallo la medicion de {ident}. Ultimas lineas de {ruta_log}:")
+                error(f"Measurement of {ident} failed. Last lines of {ruta_log}:")
                 for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
                     print("    " + l)
                 if modo == "2gpu-tensor":
-                    aviso("El modo tensor es experimental y no admite muchas arquitecturas MoE; es normal que algunos fallen.")
+                    aviso("Tensor mode is experimental and does not support many MoE architectures; some failures are expected.")
                 fallos += 1
                 continue
 
@@ -774,7 +774,7 @@ def main():
             nuevas += filas
             ult = [f for f in filas if f["flash_attn"] == fas[0]]
             log(f"OK {visible} [{cuant}, {ult[0]['size_gib']} GiB, {modo}]  tg: " + " / ".join(str(f["tg_tps"]) for f in ult)
-                + " tok/s  pp: " + " / ".join(str(f["pp_tps"]) for f in ult) + " tok/s  (contexto "
+                + " tok/s  pp: " + " / ".join(str(f["pp_tps"]) for f in ult) + " tok/s  (context "
                 + " / ".join(f"{f['depth'] // 1024}k" if f["depth"] else "0" for f in ult) + ")")
             ok += 1
 
@@ -794,7 +794,7 @@ def main():
     print()
     if not a.no_save and nuevas:
         actualizar_indice(datos, True)
-    log(f"Terminado: {ok} ok, {fallos} con error, {saltados} saltados.")
+    log(f"Done: {ok} ok, {fallos} failed, {saltados} skipped.")
     if a.upload and nuevas:
         import hub as central
         for eq in sorted({f["equipo"] for f in nuevas}):
@@ -802,13 +802,13 @@ def main():
             codigo, res = central.subir_doc(doc, a.upload, a.token)
             if not central.informar(eq, codigo, res):
                 fallos += 1
-    log(f"Resultados crudos en: {salida}")
+    log(f"Raw results in: {salida}")
     if not a.no_save and nuevas:
-        log(f"Guardados en: {dir_eq}  (abrir index.html con un servidor local, ver GUIDE.es.md)")
+        log(f"Saved in: {dir_eq}  (open index.html through a local web server, see the README)")
         print()
-        log("Para compartir los resultados en GitHub sin usar git: abrir")
+        log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")
-        log("y pegar el contenido completo de:")
+        log("and paste the whole content of:")
         for eq in sorted({f["equipo"] for f in nuevas}):
             log(f"  {dir_eq / (eq + '.json')}")
     return 0 if fallos == 0 else 2

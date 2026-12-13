@@ -1,8 +1,8 @@
-# Valida los archivos de data/machines/ contra data/schema.json, comprueba que
-# data/index.json (lo que lee la pagina) este al dia y prueba el medidor
-# (tools/measure.py) en Linux, macOS y Windows.
-# Si falla la validacion, correr localmente: python tools/build_index.py
-name: Validar datos
+# Validates the files in data/machines/ against data/schema.json, checks that
+# data/index.json (what the page reads) is up to date and tests the tools
+# on Linux, macOS and Windows.
+# If validation fails, run locally: python tools/build_index.py
+name: Validate data
 
 on:
   push:
@@ -22,19 +22,19 @@ permissions:
   contents: read
 
 jobs:
-  validar:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar jsonschema
+      - name: Install jsonschema
         run: pip install "jsonschema>=4.18"
-      - name: Validar equipos y comprobar el indice
+      - name: Validate machines and check the index
         run: python tools/build_index.py --check
 
-  medidor:
+  tests:
     strategy:
       fail-fast: false
       matrix:
@@ -45,9 +45,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pruebas de measure.py
+      - name: Tool tests
         run: python -m unittest discover -s tools -v
-      - name: Deteccion de CPU, RAM y sistema en este runner
+      - name: Detect CPU, RAM and OS on this runner
         shell: bash
         run: |
           python - <<'EOF'
@@ -58,11 +58,11 @@ jobs:
           inst, util, mts, _ = medir.info_ram()
           so = medir.info_so()
           print("CPU:", cpu, "->", medir.cpu_corto(cpu))
-          print("RAM:", inst, "GB instalada,", util, "GB utilizable,", mts, "MT/s")
-          print("SO: ", so)
-          print("Equipo sin GPU:", medir.equipo_base(cpu, inst, None))
-          assert cpu and so and inst, "no se detecto CPU, sistema o RAM"
+          print("RAM:", inst, "GB installed,", util, "GB usable,", mts, "MT/s")
+          print("OS: ", so)
+          print("Machine id without GPU:", medir.equipo_base(cpu, inst, None))
+          assert cpu and so and inst, "CPU, OS or RAM not detected"
           EOF
-      - name: Lista de modelos
+      - name: Model list
         shell: bash
-        run: python -c "import sys; sys.path.insert(0,'tools'); import measure as medir; print(len(medir.leer_modelos('models.txt')), 'modelos')"
+        run: python -c "import sys; sys.path.insert(0,'tools'); import measure as medir; print(len(medir.leer_modelos('models.txt')), 'models')"

@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Valida los archivos de data/machines/ y genera data/index.json.
+"""Validates the files in data/machines/ and builds data/index.json.
 
-Cada equipo tiene su propio archivo (data/machines/<id>.json) con su ficha y
-sus mediciones, asi que varias personas pueden agregar equipos sin pisarse.
-La pagina (index.html) lee un solo archivo, data/index.json, que este script
-arma juntando todos los equipos.
+Each machine has its own file (data/machines/<id>.json) with its card and its
+measurements, so several people can add machines without stepping on each other.
+The page (index.html) reads a single file, data/index.json, which this script
+builds by joining every machine.
 
-Uso:
-  python tools/build_index.py              # valida y escribe el indice
-  python tools/build_index.py --check  # valida y falla si el indice no esta al dia (CI)
-  python tools/build_index.py --format  # ademas reescribe cada equipo con el formato canonico
+Usage:
+  python tools/build_index.py             # validates and writes the index
+  python tools/build_index.py --check     # validates and fails if the index is out of date (CI)
+  python tools/build_index.py --format    # also rewrites each machine file in the canonical format
 
-Si esta instalado el paquete jsonschema, valida contra data/schema.json.
-Sin el, hace las comprobaciones basicas (campos obligatorios, tipos, ids).
-Solo usa la biblioteca estandar de Python 3.8+.
+If the jsonschema package is installed, it validates against data/schema.json.
+Without it, it runs the basic checks (required fields, types, ids).
+Only uses the Python 3.8+ standard library.
 """
 import argparse
 import json
@@ -45,30 +45,30 @@ def volcar_indice(ind):
 def validar_basico(doc, errores, donde):
     def tipo(v, tipos, campo, w):
         if isinstance(v, bool) or not isinstance(v, tipos):
-            errores.append(f"{w}: '{campo}' tiene un tipo invalido ({type(v).__name__})")
+            errores.append(f"{w}: '{campo}' has an invalid type ({type(v).__name__})")
     if doc.get("version_esquema") != VERSION:
-        errores.append(f"{donde}: version_esquema tiene que ser {VERSION}")
+        errores.append(f"{donde}: version_esquema must be {VERSION}")
     eq = doc.get("equipo")
     if not isinstance(eq, dict):
-        errores.append(f"{donde}: falta el objeto 'equipo'")
+        errores.append(f"{donde}: the 'equipo' object is missing")
         return
     for c in ("id", "nombre", "chips", "comando", "notas"):
         if c not in eq:
-            errores.append(f"{donde}: a la ficha le falta '{c}'")
+            errores.append(f"{donde}: the machine card is missing '{c}'")
     for c in ("chips", "notas"):
         if c in eq and not (isinstance(eq[c], list) and all(isinstance(x, str) for x in eq[c])):
-            errores.append(f"{donde}: '{c}' tiene que ser una lista de textos")
+            errores.append(f"{donde}: '{c}' must be a list of strings")
     meds = doc.get("mediciones")
     if not isinstance(meds, list):
-        errores.append(f"{donde}: 'mediciones' tiene que ser una lista")
+        errores.append(f"{donde}: 'mediciones' must be a list")
         return
     for i, m in enumerate(meds):
-        w = f"{donde}, medicion {i + 1}"
+        w = f"{donde}, measurement {i + 1}"
         for c in ("id", "equipo", "model", "quant", "flash_attn", "depth", "run", "pp_tps", "tg_tps", "date"):
             if c not in m:
-                errores.append(f"{w}: falta '{c}'")
+                errores.append(f"{w}: '{c}' is missing")
         if m.get("flash_attn") not in ("on", "off"):
-            errores.append(f"{w}: flash_attn tiene que ser 'on' u 'off'")
+            errores.append(f"{w}: flash_attn must be 'on' or 'off'")
         for c in ("depth", "run"):
             if c in m:
                 tipo(m[c], int, c, w)
@@ -91,22 +91,22 @@ def cargar(errores):
         try:
             doc = json.loads(ruta.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as e:
-            errores.append(f"{donde}: JSON invalido ({e})")
+            errores.append(f"{donde}: invalid JSON ({e})")
             continue
         if validador:
             for e in validador.iter_errors(doc):
-                camino = "/".join(str(p) for p in e.absolute_path) or "(raiz)"
+                camino = "/".join(str(p) for p in e.absolute_path) or "(root)"
                 errores.append(f"{donde}: {camino}: {e.message}")
         else:
             validar_basico(doc, errores, donde)
         eq = doc.get("equipo") or {}
         if eq.get("id") != ruta.stem:
-            errores.append(f"{donde}: equipo.id ('{eq.get('id')}') tiene que coincidir con el nombre del archivo")
+            errores.append(f"{donde}: equipo.id ('{eq.get('id')}') must match the file name")
         for m in doc.get("mediciones") or []:
             if m.get("equipo") != eq.get("id"):
-                errores.append(f"{donde}: la medicion {m.get('id')} dice equipo '{m.get('equipo')}'")
+                errores.append(f"{donde}: measurement {m.get('id')} says machine '{m.get('equipo')}'")
             if m.get("id") in ids_med:
-                errores.append(f"{donde}: id de medicion repetido {m.get('id')} (tambien en {ids_med[m.get('id')]})")
+                errores.append(f"{donde}: duplicate measurement id {m.get('id')} (also in {ids_med[m.get('id')]})")
             ids_med[m.get("id")] = donde
         docs.append((ruta, doc))
     return docs, validador is not None
@@ -120,7 +120,7 @@ def armar_indice(docs):
     ordenados = sorted((d for _, d in docs), key=clave)
     return {
         "version_esquema": VERSION,
-        "aviso": "Archivo generado por tools/build_index.py a partir de data/machines/. No editar a mano.",
+        "aviso": "Generated by tools/build_index.py from data/machines/. Do not edit by hand.",
         "equipos": [d["equipo"] for d in ordenados],
         "mediciones": [m for d in ordenados for m in d["mediciones"]],
     }
@@ -128,9 +128,9 @@ def armar_indice(docs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="no escribe; falla si el indice no coincide")
-    ap.add_argument("--format", action="store_true", help="reescribe cada equipo con el formato canonico")
-    ap.add_argument("--data", default=str(DATOS), help="carpeta de datos (por defecto data/ del repo)")
+    ap.add_argument("--check", action="store_true", help="writes nothing; fails if the index is out of date")
+    ap.add_argument("--format", action="store_true", help="rewrites each machine file in the canonical format")
+    ap.add_argument("--data", default=str(DATOS), help="data folder (default: the repo's data/)")
     a = ap.parse_args()
     global EQUIPOS, INDICE
     EQUIPOS = Path(a.data) / "machines"
@@ -139,31 +139,31 @@ def main():
     errores = []
     docs, con_esquema = cargar(errores)
     if not docs and not errores:
-        errores.append(f"no hay archivos en {EQUIPOS}")
+        errores.append(f"no files in {EQUIPOS}")
     if errores:
-        print("Errores en los datos:", file=sys.stderr)
+        print("Errors in the data:", file=sys.stderr)
         for e in errores:
             print("  - " + e, file=sys.stderr)
         sys.exit(1)
 
     indice = armar_indice(docs)
     n_med = len(indice["mediciones"])
-    modo = "esquema completo (jsonschema)" if con_esquema else "comprobaciones basicas (sin jsonschema)"
-    print(f"OK: {len(docs)} equipos y {n_med} mediciones validos; {modo}.")
+    modo = "full schema (jsonschema)" if con_esquema else "basic checks (no jsonschema)"
+    print(f"OK: {len(docs)} machines and {n_med} measurements are valid; {modo}.")
 
     if a.check:
         actual = json.loads(INDICE.read_text(encoding="utf-8-sig")) if INDICE.exists() else None
         if actual != indice:
-            print("data/index.json no esta al dia. Corre: python tools/build_index.py", file=sys.stderr)
+            print("data/index.json is out of date. Run: python tools/build_index.py", file=sys.stderr)
             sys.exit(1)
-        print("data/index.json esta al dia.")
+        print("data/index.json is up to date.")
         return
 
     if a.format:
         for ruta, doc in docs:
             ruta.write_text(volcar_equipo(doc), encoding="utf-8", newline="\n")
     INDICE.write_text(volcar_indice(indice), encoding="utf-8", newline="\n")
-    print(f"Escrito {INDICE}")
+    print(f"Written {INDICE}")
 
 
 if __name__ == "__main__":

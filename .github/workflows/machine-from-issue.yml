@@ -1,16 +1,16 @@
-# Cuando alguien completa el formulario "Add my machine / Agregar mi equipo"
-# (.github/ISSUE_TEMPLATE/new-machine.yml), valida el archivo pegado y abre
-# un pull request con data/machines/<id>.json y data/index.json.
-# Si hay errores, los explica en un comentario; al editar el issue se revisa de nuevo.
+# When someone fills in the "Add my machine / Agregar mi equipo" form
+# (.github/ISSUE_TEMPLATE/new-machine.yml), it validates the pasted file and opens
+# a pull request with data/machines/<id>.json and data/index.json.
+# If there are errors, it explains them in a comment; editing the issue checks it again.
 #
-# Seguridad: el cuerpo del issue lo escribe cualquiera. Nunca se interpola en
-# comandos (${{ github.event.issue.body }} no aparece en ningun "run"): lo lee
-# tools/machine_from_issue.py desde el archivo del evento y lo trata
-# solo como JSON. El nombre del archivo y de la rama salen de valores validados.
+# Security: anyone can write the issue body. It is never interpolated into
+# commands (${{ github.event.issue.body }} does not appear in any "run"): it is read by
+# tools/machine_from_issue.py from the event file and handled only as JSON.
+# The file and branch names come from validated values.
 #
-# Requiere en el repo: Settings > Actions > General > Workflow permissions >
+# Requires in the repo: Settings > Actions > General > Workflow permissions >
 # "Allow GitHub Actions to create and approve pull requests".
-name: Equipo desde issue
+name: Machine from issue
 
 on:
   issues:
@@ -22,15 +22,15 @@ permissions:
   issues: write
 
 concurrency:
-  group: equipo-issue-${{ github.event.issue.number }}
+  group: machine-issue-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
-  procesar:
-    # Solo issues del formulario: tienen la etiqueta o el titulo de su campo principal
+  process:
+    # Only issues from the form: they have the label or the title of its main field
     if: >-
       github.event.issue.state == 'open' &&
-      (contains(github.event.issue.labels.*.name, 'nuevo-equipo') ||
+      (contains(github.event.issue.labels.*.name, 'new-machine') ||
        contains(github.event.issue.body, '### Machine file / Archivo del equipo'))
     runs-on: ubuntu-latest
     steps:
@@ -40,14 +40,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Instalar jsonschema
+      - name: Install jsonschema
         run: pip install "jsonschema>=4.18"
 
-      - name: Validar y preparar los datos
+      - name: Validate and prepare the data
         id: datos
         run: python tools/machine_from_issue.py --output "$RUNNER_TEMP"
 
-      - name: Abrir o actualizar el pull request
+      - name: Open or update the pull request
         id: pr
         if: steps.datos.outputs.ok == 'true'
         env:
@@ -56,22 +56,22 @@ jobs:
           EQUIPO: ${{ steps.datos.outputs.machine }}
         run: |
           set -euo pipefail
-          rama="equipo/issue-$ISSUE"
+          rama="machine/issue-$ISSUE"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$rama"
           git add "data/machines/$EQUIPO.json" data/index.json
-          git commit -m "Equipo $EQUIPO (issue #$ISSUE)"
+          git commit -m "Machine $EQUIPO (issue #$ISSUE)"
           git push --force origin "$rama"
           url="$(gh pr list --head "$rama" --state open --json url --jq '.[0].url // empty')"
           if [ -z "$url" ]; then
-            url="$(gh pr create --base main --head "$rama" --title "Equipo / Machine: $EQUIPO" --body-file "$RUNNER_TEMP/pr.md")"
+            url="$(gh pr create --base main --head "$rama" --title "Machine: $EQUIPO" --body-file "$RUNNER_TEMP/pr.md")"
           else
             gh pr edit "$url" --body-file "$RUNNER_TEMP/pr.md"
           fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
-      - name: Comentar en el issue
+      - name: Comment on the issue
         if: always() && steps.datos.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -79,12 +79,12 @@ jobs:
           PR_URL: ${{ steps.pr.outputs.url }}
           RESULTADO: ${{ steps.pr.outcome }}
         run: |
-          f="$RUNNER_TEMP/comentario.md"
+          f="$RUNNER_TEMP/comment.md"
           if [ ! -s "$f" ]; then
-            printf '%s\n' "### ❌ Error interno al procesar el issue / Internal error" "" "Ver / See: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$f"
+            printf '%s\n' "### ❌ Internal error while processing the issue" "" "See: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > "$f"
           elif [ -n "$PR_URL" ]; then
             printf '\n\nPull request: %s\n' "$PR_URL" >> "$f"
           elif [ "$RESULTADO" = "failure" ]; then
-            printf '\n\n⚠️ Los datos son válidos pero no se pudo abrir el pull request (ver la configuración de Actions). / Data is valid but the pull request could not be opened.\n%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$f"
+            printf '\n\n⚠️ The data is valid but the pull request could not be opened (check the Actions settings).\n%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$f"
           fi
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file "$f"

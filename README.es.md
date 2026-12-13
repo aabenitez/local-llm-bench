@@ -10,7 +10,7 @@ y una mini PC HP con la iGPU **Radeon 780M**; el objetivo es comparar muchas con
 > **Autoría:** proyecto realizado por **Alcides A. Benitez** junto con **Claude Pro (Opus 5.5, esfuerzo medio)** de Anthropic.
 > **Fecha:** 23 de octubre de 2026.
 >
-> Los comandos, los parámetros y la API de la central están en inglés; los mensajes de los scripts, los comentarios de la lista de modelos y la guía detallada ([GUIDE.es.md](GUIDE.es.md)), en español.
+> Los comandos, los parámetros, la API de la central y los mensajes de los scripts están en inglés. La guía detallada está en [GUIDE.es.md](GUIDE.es.md) (y [en inglés](GUIDE.md)).
 
 ---
 
@@ -76,14 +76,13 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `LICENSE` / `LICENSE-DATA` | Licencias: MIT para el código, CC BY 4.0 para los datos |
 | `index.html` | Página con tablas y gráficos de `data/` (GitHub Pages) |
 | `server/` | Servidor diario con todos los modelos y selector en el chat (`models.ini`, `run.bat`, `download-models.bat` y sus versiones `.sh`) |
-| `GUIDE.es.md` | Guía detallada de instalación, uso, opciones y NVLink |
+| `GUIDE.es.md` / `GUIDE.md` | Guía detallada (español / inglés): instalación, uso, opciones y NVLink |
 | `docs/ideas.md` | Funciones y gráficos para explorar más adelante (tiempo hasta el primer token, concurrencia, VRAM, consumo…) |
 
 ## Uso
 
 Todos los comandos se corren desde la carpeta del repo. Las herramientas solo necesitan **Python 3.8+** (sin paquetes
 extra) y **llama.cpp** con `llama-bench` en el `PATH` (o su ruta con `--bench`).
-Los parámetros y la API están en inglés; los mensajes que muestran los scripts, en español.
 
 ### 1. Medir tu equipo: `tools/measure.py`
 

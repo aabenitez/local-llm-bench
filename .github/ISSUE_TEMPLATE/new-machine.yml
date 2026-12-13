@@ -1,7 +1,7 @@
 name: "Add my machine / Agregar mi equipo"
 description: "Share your benchmark results without using git. / Compartí tus resultados sin usar git."
 title: "Machine / Equipo: "
-labels: ["nuevo-equipo"]
+labels: ["new-machine"]
 body:
   - type: markdown
     attributes:
