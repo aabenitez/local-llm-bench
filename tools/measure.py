@@ -11,11 +11,11 @@ Funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm y Vulkan
 (nvidia-smi solo se usa, si esta, para el driver y NVLink).
 
 Ejemplos:
-  python tools/measure.py                         # los modelos de la HP, en la primera GPU
+  python tools/measure.py                                 # los modelos de la HP, en la primera GPU
   python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4
-  python tools/measure.py --all                 # toda la lista de models.txt
-  python tools/measure.py --device Vulkan1   # otra GPU (ver --list)
-  python tools/measure.py --list                # muestra GPUs, equipo y modelos, sin medir
+  python tools/measure.py --all                           # toda la lista de models.txt
+  python tools/measure.py --device Vulkan1                # otra GPU (ver --list)
+  python tools/measure.py --list                          # muestra GPUs, equipo y modelos, sin medir
   python tools/measure.py --modes "1gpu 2gpu-layer"
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # manda a una central (hub.py)
 

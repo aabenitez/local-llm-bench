@@ -9,6 +9,8 @@ y una mini PC HP con la iGPU **Radeon 780M**; el objetivo es comparar muchas con
 
 > **Autoría:** proyecto realizado por **Alcides A. Benitez** junto con **Claude Pro (Opus 5.5, esfuerzo medio)** de Anthropic.
 > **Fecha:** 23 de octubre de 2026.
+>
+> Los comandos, los parámetros y la API de la central están en inglés; los mensajes de los scripts, los comentarios de la lista de modelos y la guía detallada ([GUIDE.es.md](GUIDE.es.md)), en español.
 
 ---
 
@@ -69,55 +71,154 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
+| `tools/test_*.py` | Pruebas de las herramientas, con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
 | `CONTRIBUTING.md` | Cómo compartir resultados y contribuir |
 | `LICENSE` / `LICENSE-DATA` | Licencias: MIT para el código, CC BY 4.0 para los datos |
-| `tools/test_measure.py` | Pruebas de `measure.py` con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
 | `index.html` | Página con tablas y gráficos de `data/` (GitHub Pages) |
 | `server/` | Servidor diario con todos los modelos y selector en el chat (`models.ini`, `run.bat`, `download-models.bat` y sus versiones `.sh`) |
 | `GUIDE.es.md` | Guía detallada de instalación, uso, opciones y NVLink |
 | `docs/ideas.md` | Funciones y gráficos para explorar más adelante (tiempo hasta el primer token, concurrencia, VRAM, consumo…) |
 
-## Uso rápido
+## Uso
 
-Medición, comparable entre todos los equipos (cualquier sistema; necesita Python 3.8+ y `llama-bench` de llama.cpp):
+Todos los comandos se corren desde la carpeta del repo. Las herramientas solo necesitan **Python 3.8+** (sin paquetes
+extra) y **llama.cpp** con `llama-bench` en el `PATH` (o su ruta con `--bench`).
+Los parámetros y la API están en inglés; los mensajes que muestran los scripts, en español.
+
+### 1. Medir tu equipo: `tools/measure.py`
+
+Funciona en Windows, Linux y macOS, con cualquier backend de llama.cpp (CUDA, ROCm, Vulkan, Metal, SYCL) o solo CPU.
+
 ```bash
-python tools/measure.py --list     # muestra las GPUs detectadas, el id del equipo y los modelos, sin medir
-python tools/measure.py              # mide los modelos de la HP en la primera GPU
-python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4 --device Vulkan0
+python tools/measure.py --list                            # GPUs detectadas, id del equipo y modelos; no mide
+python tools/measure.py                                   # los 11 modelos de la HP en la primera GPU
+python tools/measure.py --only gpt-oss-20b,lfm2.5-8b-q4   # solo esos modelos (nombres de models.txt)
+python tools/measure.py --all                             # toda la lista de models.txt
+python tools/measure.py --device Vulkan1                  # otra GPU (los nombres salen en --list)
+python tools/measure.py --device none                     # solo CPU
+python tools/measure.py --modes "1gpu 2gpu-layer"         # con 2 GPUs
 ```
 
-En Windows con NVIDIA, `quick_bench.bat` hace lo mismo.
+La primera vez, cada modelo se descarga de Hugging Face. Los resultados se guardan en `data/machines/<equipo>.json`
+y `data/index.json` se regenera solo.
 
-¿Varias PCs en tu red? Una puede ser la **central**: sirve la página y recibe los resultados de todas:
-```bash
-python tools/hub.py serve --lan                                   # en la PC central: muestra su dirección y un token
-python tools/measure.py --upload http://192.168.0.14:8000 --token <token>  # en las otras PCs: mide y sube
-```
+| Opción | Por defecto | Qué hace |
+|---|---|---|
+| `--list` | | Muestra GPUs, id del equipo y modelos, y sale sin medir |
+| `--only a,b` | los modelos de la HP | Mide solo esos modelos (primera columna de `models.txt`) |
+| `--all` | | Mide todos los modelos de `models.txt` |
+| `--device X` | primera GPU | GPU del modo `1gpu`, por ejemplo `CUDA0`, `Vulkan1`, `MTL0`, o `none` para solo CPU |
+| `--modes "..."` | según las GPUs | `1gpu`, `2gpu-layer`, `2gpu-tensor`, `2gpu-row` (los de 2 GPUs necesitan 2 GPUs del mismo backend) |
+| `--machine ID` | `CPU-RAM-GPU` | Id del equipo, por ejemplo `7800X3D-32GB-RTX3090` (también es el nombre del archivo) |
+| `--nvlink auto\|yes\|no` | `auto` | Fuerza el estado de NVLink si la detección falla (NVIDIA, 2 GPUs) |
+| `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
+| `--no-save` | | Mide sin tocar `data/` |
+| `--upload URL` | | Al terminar, manda los resultados a una central local (sección 3) |
+| `--token T` | | Token de la central; hace falta con `--upload` si la central corre con `--lan` |
+| `--bench RUTA` | se busca solo | Ruta a `llama-bench` (también `LLAMA_BENCH` o `LLAMA_DIR`) |
+| `--models ARCHIVO` | `models.txt` | Otra lista de modelos |
+| `--data CARPETA` | `data/` | Otra carpeta de datos |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
 
-Servidor para el uso diario, con el chat en `http://127.0.0.1:8080`:
+En **Windows con NVIDIA** también está `quick_bench.bat`, la versión original en PowerShell. Genera los mismos archivos
+y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
+`-NvLink`, `-NoP2P`, `-NoSave`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps` (`-Only all` = todos los modelos).
+
 ```bat
-server\run.bat
+quick_bench.bat
+quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"
+quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"
 ```
 
-Con dos GPUs prueba los modos `1gpu`, `2gpu-layer` y `2gpu-tensor` y detecta NVLink automáticamente.
-Para comparar con y sin NVLink hay que hacer dos corridas; el paso a paso está en la sección 3 de [GUIDE.es.md](GUIDE.es.md).
+### 2. Ver la página de resultados
+
+`index.html` lee `data/index.json`, así que hay que abrirla desde un servidor web (con doble clic, el navegador lo bloquea):
+
+```bash
+python -m http.server 8000        # y abrir http://localhost:8000
+```
+
+La versión publicada está en <https://aabenitez.github.io/local-llm-bench/> y se actualiza sola después de cada merge.
+
+### 3. Juntar resultados de varias PCs: `tools/hub.py`
+
+Una PC hace de **central**: sirve la página y recibe los resultados de las demás PCs de la red local.
+
+```bash
+python tools/hub.py serve                 # solo esta PC: http://127.0.0.1:8000
+python tools/hub.py serve --lan           # toda la red local: muestra su dirección y un token
+```
+
+En las otras PCs:
+
+```bash
+python tools/measure.py --upload http://192.168.0.14:8000 --token <token>                         # mide y sube
+python tools/hub.py upload data/machines/<equipo>.json --to http://192.168.0.14:8000 --token <token>   # sube un archivo ya medido
+```
+
+| Opción de `serve` | Por defecto | Qué hace |
+|---|---|---|
+| `--lan` | apagado | Escucha en la red local y exige un token para subir (lo genera si no se pasa) |
+| `--token T` | | Elige el token en lugar de generarlo |
+| `--port N` | `8000` | Puerto |
+| `--data CARPETA` | `data/` | Dónde guarda los resultados, con el mismo formato del repo |
+
+La central valida cada envío contra el esquema, suma solo las mediciones nuevas y no expone otros archivos del repo.
+API: `GET /api/status`, `GET /api/machines`, `POST /api/machines` (cuerpo: el archivo de un equipo; encabezado `X-Token`).
+Está pensada para una red de confianza, no para internet. En Windows, permití Python en **redes privadas** cuando lo pregunte.
+
+### 4. Validar los datos: `tools/build_index.py`
+
+```bash
+python tools/build_index.py            # valida data/machines/ y regenera data/index.json
+python tools/build_index.py --check    # solo comprueba (lo que corre GitHub en cada push y pull request)
+python tools/build_index.py --format   # además reescribe cada archivo de equipo con el formato canónico
+```
+
+Hay que correrlo después de editar a mano un archivo de equipo. Con el paquete `jsonschema` instalado valida contra
+`data/schema.json` completo; sin él, hace las comprobaciones básicas.
+
+### 5. Servidor para el uso diario: `server/`
+
+`llama-server` en modo router, con todos los modelos de `server/models.ini` en un selector dentro del chat:
+
+```bat
+server\download-models.bat      :: opcional: descarga los modelos por adelantado
+server\run.bat                  :: chat en http://127.0.0.1:8080
+```
+
+En Linux o macOS: `server/download-models.sh` y `server/run.sh`.
+
+### 6. Dos GPUs y NVLink
+
+Con dos GPUs del mismo backend, `measure.py` y `quick_bench` miden cada modelo en los modos `1gpu`, `2gpu-layer`
+y (solo CUDA) `2gpu-tensor`, y cada modo se guarda como un equipo aparte terminado en `-NVLink` o `-PCIe`.
+Para comparar con y sin NVLink hay que correr dos veces: con el puente y sin él. El paso a paso está en la sección 3 de
+[GUIDE.es.md](GUIDE.es.md).
+
+### 7. Pruebas
+
+```bash
+python -m unittest discover -s tools -v
+```
+
+Usan salidas de ejemplo de cada backend, así que corren sin GPU. GitHub las corre en Linux, macOS y Windows.
 
 ## Agregar un equipo
 
 1. Correr `python tools/measure.py` en tu PC (o `quick_bench.bat` en Windows + NVIDIA). Crea o actualiza `data/machines/<equipo>.json` y regenera `data/index.json`.
-2. Revisar la página localmente (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
+2. Revisar la página localmente (ver [Uso, sección 2](#2-ver-la-página-de-resultados)).
 3. Compartirlo:
    - **Sin git:** pegar el archivo del equipo en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
      Un bot lo valida y abre el pull request.
    - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `data/schema.json`.
-   - **Solo en tu red:** subirlo a una central local con `--upload` (sección 4 de [GUIDE.es.md](GUIDE.es.md)).
+   - **Solo en tu red:** subirlo a una central local con `--upload` (ver [Uso, sección 3](#3-juntar-resultados-de-varias-pcs-toolshubpy)).
 
 Detalles en [CONTRIBUTING.md](CONTRIBUTING.md#español).
 
-Si editás a mano el archivo de un equipo, corré `python tools/build_index.py` antes de commitear.
-`measure.py` funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm o Vulkan (AMD, Intel, NVIDIA), Metal (Apple) o solo CPU.
-Detecta las GPUs con `llama-bench --list-devices`, así que no depende de herramientas del fabricante.
-En Linux, la velocidad de la RAM necesita `dmidecode` con permisos de root; sin eso, queda en blanco.
+`measure.py` detecta las GPUs con `llama-bench --list-devices`, así que no depende de herramientas del fabricante.
+En Linux, la velocidad de la RAM necesita `dmidecode` con permisos de root; sin eso queda en blanco, y se puede agregar a mano
+en `hardware.ram_mts` del archivo del equipo (se conserva en las corridas siguientes).
 
 ## Qué mide y qué genera
 
