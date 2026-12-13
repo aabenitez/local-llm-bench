@@ -4,14 +4,14 @@
 Una PC hace de "central": sirve la pagina con todos los equipos y recibe los
 resultados que le mandan las demas PCs de la red. No hace falta git ni GitHub.
 
-  python herramientas/central.py servir                 # solo en esta PC: http://127.0.0.1:8000
-  python herramientas/central.py servir --red           # para toda la red local (genera un token)
-  python herramientas/central.py subir datos/equipos/MI-PC.json --a http://192.168.0.10:8000 --token XXXX
+  python tools/hub.py servir                 # solo en esta PC: http://127.0.0.1:8000
+  python tools/hub.py servir --red           # para toda la red local (genera un token)
+  python tools/hub.py subir data/machines/MI-PC.json --a http://192.168.0.10:8000 --token XXXX
 
 Desde las otras PCs tambien se puede medir y subir en un solo paso:
-  python herramientas/medir.py --subir http://192.168.0.10:8000 --token XXXX
+  python tools/measure.py --subir http://192.168.0.10:8000 --token XXXX
 
-La central guarda los resultados en datos/ (o en --datos), con el mismo formato
+La central guarda los resultados en data/ (o en --datos), con el mismo formato
 que el repo, asi que despues se pueden commitear o mandar con el formulario de issue.
 
 Seguridad: por defecto solo escucha en esta PC (127.0.0.1). Con --red escucha en
@@ -36,8 +36,8 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
-import equipo_desde_issue as edi  # noqa: E402
-import generar_indice as gi  # noqa: E402
+import machine_from_issue as edi  # noqa: E402
+import build_index as gi  # noqa: E402
 
 MAX_ENVIO = 4 * 1024 * 1024   # 4 MB por envio
 VACIO = {"version_esquema": gi.VERSION, "aviso": "Todavia no hay equipos en esta central.", "equipos": [], "mediciones": []}
@@ -67,14 +67,14 @@ class Central(ThreadingHTTPServer):
         self.token = token
         self.silencioso = silencioso
         self.cerrojo = threading.Lock()
-        (self.datos / "equipos").mkdir(parents=True, exist_ok=True)
-        self.regenerar_indice()
+        (self.datos / "machines").mkdir(parents=True, exist_ok=True)
+        self.rebuild_index()
 
-    def regenerar_indice(self):
-        """Arma datos/indice.json con los equipos que haya (por ejemplo si se copiaron archivos a mano)."""
-        if not any((self.datos / "equipos").glob("*.json")):
+    def rebuild_index(self):
+        """Arma data/index.json con los equipos que haya (por ejemplo si se copiaron archivos a mano)."""
+        if not any((self.datos / "machines").glob("*.json")):
             return True
-        r = subprocess.run([sys.executable, str(AQUI / "generar_indice.py"), "--datos", str(self.datos)],
+        r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--datos", str(self.datos)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0 and not self.silencioso:
             print(f"[{_hora()}] AVISO: hay archivos de equipo con errores; la pagina puede quedar desactualizada:")
@@ -118,25 +118,25 @@ class Manejador(BaseHTTPRequestHandler):
         datos = self.server.datos
         if ruta in ("/", "/index.html"):
             return self._archivo(RAIZ / "index.html", "text/html; charset=utf-8")
-        if ruta == "/datos/indice.json":
-            ind = datos / "indice.json"
+        if ruta == "/data/index.json":
+            ind = datos / "index.json"
             if ind.is_file():
                 return self._archivo(ind, "application/json; charset=utf-8")
             return self._json(200, VACIO)
-        if ruta == "/datos/traducciones.json":
-            propia = datos / "traducciones.json"
-            return self._archivo(propia if propia.is_file() else RAIZ / "datos" / "traducciones.json",
+        if ruta == "/data/translations.json":
+            propia = datos / "translations.json"
+            return self._archivo(propia if propia.is_file() else RAIZ / "data" / "translations.json",
                                  "application/json; charset=utf-8")
-        m = re.match(r"^/datos/equipos/([A-Za-z0-9._-]{1,80})\.json$", ruta)
+        m = re.match(r"^/data/machines/([A-Za-z0-9._-]{1,80})\.json$", ruta)
         if m and ".." not in m.group(1):
-            return self._archivo(datos / "equipos" / f"{m.group(1)}.json", "application/json; charset=utf-8")
+            return self._archivo(datos / "machines" / f"{m.group(1)}.json", "application/json; charset=utf-8")
         if ruta == "/api/estado":
-            n = len(list((datos / "equipos").glob("*.json")))
+            n = len(list((datos / "machines").glob("*.json")))
             return self._json(200, {"ok": True, "version_esquema": gi.VERSION, "equipos": n,
                                     "pide_token": bool(self.server.token)})
         if ruta == "/api/equipos":
             lista = []
-            for f in sorted((datos / "equipos").glob("*.json")):
+            for f in sorted((datos / "machines").glob("*.json")):
                 try:
                     d = json.loads(f.read_text(encoding="utf-8-sig"))
                     lista.append({"id": f.stem, "nombre": d["equipo"].get("nombre", f.stem),
@@ -182,7 +182,7 @@ class Manejador(BaseHTTPRequestHandler):
 
 
 def servir(puerto=8000, red=False, token=None, datos=None):
-    datos = Path(datos or RAIZ / "datos")
+    datos = Path(datos or RAIZ / "data")
     host = "0.0.0.0" if red else "127.0.0.1"
     if red and not token:
         token = secrets.token_urlsafe(9)
@@ -194,8 +194,8 @@ def servir(puerto=8000, red=False, token=None, datos=None):
     if red:
         print(f"[{_hora()}] Token para subir resultados: {token}")
         print(f"[{_hora()}] Desde otra PC de la red:")
-        print(f"             python herramientas/medir.py --subir {url} --token {token}")
-        print(f"             python herramientas/central.py subir datos/equipos/<equipo>.json --a {url} --token {token}")
+        print(f"             python tools/measure.py --subir {url} --token {token}")
+        print(f"             python tools/hub.py subir data/machines/<equipo>.json --a {url} --token {token}")
         print(f"[{_hora()}] Si no conecta, permitir Python en el firewall para redes privadas.")
     else:
         print(f"[{_hora()}] Solo accesible desde esta PC. Para la red local: --red")
@@ -267,9 +267,9 @@ def main():
     s.add_argument("--puerto", type=int, default=8000)
     s.add_argument("--red", action="store_true", help="escuchar en la red local (por defecto, solo esta PC)")
     s.add_argument("--token", default=None, help="token para subir datos (con --red se genera uno si falta)")
-    s.add_argument("--datos", default=None, help="carpeta de datos (por defecto datos/ del repo)")
+    s.add_argument("--datos", default=None, help="carpeta de datos (por defecto data/ del repo)")
     u = sub.add_parser("subir", help="manda archivos de equipo a una central")
-    u.add_argument("archivos", nargs="+", help="archivos datos/equipos/<equipo>.json")
+    u.add_argument("archivos", nargs="+", help="archivos data/machines/<equipo>.json")
     u.add_argument("--a", dest="url", required=True, help="direccion de la central, ej. http://192.168.0.10:8000")
     u.add_argument("--token", default=None)
     a = ap.parse_args()

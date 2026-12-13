@@ -1,13 +1,13 @@
 @echo off
 rem Levanta llama-server en modo router: todos los modelos de la cache quedan
 rem disponibles en el selector del chat y se cargan de a uno.
-rem Los ajustes de cada modelo estan en modelos.ini, que se busca en la misma
+rem Los ajustes de cada modelo estan en models.ini, que se busca en la misma
 rem carpeta donde esta este archivo.
-rem Uso: doble clic, o desde una terminal:  modelos.bat
+rem Uso: doble clic, o desde una terminal:  run.bat
 setlocal
 
 set "SCRIPT_DIR=%~dp0"
-if not defined PRESET set "PRESET=%SCRIPT_DIR%modelos.ini"
+if not defined PRESET set "PRESET=%SCRIPT_DIR%models.ini"
 if not defined PORT set "PORT=8080"
 
 rem --- Ubicar llama-server.exe ---------------------------------------------
@@ -35,7 +35,7 @@ if not errorlevel 1 (
 echo ^>^> Modo router ^| presets: %PRESET% ^| http://127.0.0.1:%PORT%
 
 rem Importante: device, contexto, etc. NO van aca. Lo que se pasa por linea de
-rem comandos pisa a los presets, asi que todo eso vive en modelos.ini.
+rem comandos pisa a los presets, asi que todo eso vive en models.ini.
 "%SERVER%" --models-preset "%PRESET%" --models-max 1 --host 127.0.0.1 --port %PORT%
 goto :fin
 
@@ -43,7 +43,7 @@ goto :fin
 echo Error: no encuentro llama-server.exe
 echo        Indica la carpeta donde esta, por ejemplo:
 echo        set LLAMA_DIR=C:\llama.cpp
-echo        modelos.bat
+echo        run.bat
 goto :fin
 
 :no_preset

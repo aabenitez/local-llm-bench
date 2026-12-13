@@ -1,22 +1,22 @@
-# Valida los archivos de datos/equipos/ contra datos/esquema.json, comprueba que
-# datos/indice.json (lo que lee la pagina) este al dia y prueba el medidor
-# (herramientas/medir.py) en Linux, macOS y Windows.
-# Si falla la validacion, correr localmente: python herramientas/generar_indice.py
+# Valida los archivos de data/machines/ contra data/schema.json, comprueba que
+# data/index.json (lo que lee la pagina) este al dia y prueba el medidor
+# (tools/measure.py) en Linux, macOS y Windows.
+# Si falla la validacion, correr localmente: python tools/build_index.py
 name: Validar datos
 
 on:
   push:
     paths:
-      - "datos/**"
-      - "herramientas/**"
-      - "modelos.txt"
-      - ".github/workflows/validar-datos.yml"
+      - "data/**"
+      - "tools/**"
+      - "models.txt"
+      - ".github/workflows/validate-data.yml"
   pull_request:
     paths:
-      - "datos/**"
-      - "herramientas/**"
-      - "modelos.txt"
-      - ".github/workflows/validar-datos.yml"
+      - "data/**"
+      - "tools/**"
+      - "models.txt"
+      - ".github/workflows/validate-data.yml"
 
 permissions:
   contents: read
@@ -32,7 +32,7 @@ jobs:
       - name: Instalar jsonschema
         run: pip install "jsonschema>=4.18"
       - name: Validar equipos y comprobar el indice
-        run: python herramientas/generar_indice.py --comprobar
+        run: python tools/build_index.py --comprobar
 
   medidor:
     strategy:
@@ -45,15 +45,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Pruebas de medir.py
-        run: python -m unittest discover -s herramientas -v
+      - name: Pruebas de measure.py
+        run: python -m unittest discover -s tools -v
       - name: Deteccion de CPU, RAM y sistema en este runner
         shell: bash
         run: |
           python - <<'EOF'
           import sys
-          sys.path.insert(0, "herramientas")
-          import medir
+          sys.path.insert(0, "tools")
+          import measure as medir
           cpu = medir.info_cpu()
           inst, util, mts, _ = medir.info_ram()
           so = medir.info_so()
@@ -65,4 +65,4 @@ jobs:
           EOF
       - name: Lista de modelos
         shell: bash
-        run: python -c "import sys; sys.path.insert(0,'herramientas'); import medir; print(len(medir.leer_modelos('modelos.txt')), 'modelos')"
+        run: python -c "import sys; sys.path.insert(0,'tools'); import measure as medir; print(len(medir.leer_modelos('models.txt')), 'modelos')"

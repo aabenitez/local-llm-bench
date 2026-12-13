@@ -2,10 +2,10 @@
 # Descarga a la caché todos los modelos de la lista, uno tras otro, mostrando
 # la barra de progreso. Los que ya están descargados se saltean.
 # Usa llama.cpp para bajar, así quedan en la misma caché y con los mismos
-# nombres que usa el servidor (modelos.sh / modelos.ini).
+# nombres que usa el servidor (run.sh / models.ini).
 #
-# Uso: ./descargar-modelos.sh
-#      ./descargar-modelos.sh usuario/repo:CUANT [otro/repo:CUANT ...]   # solo esos
+# Uso: ./download-models.sh
+#      ./download-models.sh usuario/repo:CUANT [otro/repo:CUANT ...]   # solo esos
 
 set -uo pipefail
 

@@ -1,22 +1,22 @@
 <#
 =============================================================================
- bench_rapido.ps1 - Medicion rapida con llama-bench, comparable con la HP 805 G9
+ quick_bench.ps1 - Medicion rapida con llama-bench, comparable con la HP 805 G9
 
  Repite exactamente la medicion que se hizo en la HP Elite SFF 805 G9
  (llama-bench -fa on -p 512 -n 128 -d 0,4096,16384) pero en la GPU de esta PC,
- y guarda los resultados en datos\equipos\<equipo>.json (un archivo por equipo,
- con su ficha y sus mediciones). Despues regenera datos\indice.json con
- herramientas\generar_indice.py, que es lo que lee la pagina index.html.
+ y guarda los resultados en data\machines\<equipo>.json (un archivo por equipo,
+ con su ficha y sus mediciones). Despues regenera data\index.json con
+ tools\build_index.py, que es lo que lee la pagina index.html.
 
  No levanta servidor: mide el motor directo con llama-bench, igual que en la HP.
- herramientas\medir.py hace la misma medicion en Windows, Linux y macOS.
+ tools\measure.py hace la misma medicion en Windows, Linux y macOS.
 
  Por defecto mide los modelos de la HP (los mismos repos y cuantizaciones).
- Los toma de modelos.txt, asi que respeta la RAM minima y los flags de cada uno
+ Los toma de models.txt, asi que respeta la RAM minima y los flags de cada uno
  (--n-cpu-moe, -ctk/-ctv, y args_2gpu en los modos de 2 GPUs). Si un modelo no
  esta descargado, primero lo baja mostrando la barra de progreso.
 
- Modos de GPU (-ModosGpu), los mismos que en herramientas\medir.py:
+ Modos de GPU (-ModosGpu), los mismos que en tools\measure.py:
    1gpu         una sola GPU (referencia)
    2gpu-layer   2 GPUs, reparto por capas (-sm layer -ts 1/1)
    2gpu-tensor  2 GPUs, paralelismo de tensores (-sm tensor, experimental).
@@ -24,15 +24,15 @@
    2gpu-row     2 GPUs, reparto por filas (obsoleto, opcional)
  Cada modo se guarda como un equipo aparte (ej. 9950X3D-96GB-RTX3090-2gpu-layer-NVLink)
  para que la pagina los compare entre si y con la HP. NVLink se detecta solo;
- para medir "sin NVLink" hay que desactivarlo antes (ver LEEME.md, seccion 3).
+ para medir "sin NVLink" hay que desactivarlo antes (ver GUIDE.es.md, seccion 3).
 
  Ejemplos:
-   .\bench_rapido.ps1                              # modelos de la HP; con 2 GPUs, todos los modos
-   .\bench_rapido.ps1 -Solo "gpt-oss-20b,lfm2.5-8b-q4"
-   .\bench_rapido.ps1 -Solo todos                  # toda la lista de modelos.txt
-   .\bench_rapido.ps1 -FlashAttn "on,off"          # mide tambien sin flash attention
-   .\bench_rapido.ps1 -ModosGpu "2gpu-layer 2gpu-tensor"
-   .\bench_rapido.ps1 -Equipo 7800X3D-32GB-6000-RTX3090
+   .\quick_bench.ps1                              # modelos de la HP; con 2 GPUs, todos los modos
+   .\quick_bench.ps1 -Solo "gpt-oss-20b,lfm2.5-8b-q4"
+   .\quick_bench.ps1 -Solo todos                  # toda la lista de models.txt
+   .\quick_bench.ps1 -FlashAttn "on,off"          # mide tambien sin flash attention
+   .\quick_bench.ps1 -ModosGpu "2gpu-layer 2gpu-tensor"
+   .\quick_bench.ps1 -Equipo 7800X3D-32GB-6000-RTX3090
 
  Requisitos: llama-bench.exe (llama.cpp build CUDA) y nvidia-smi.
  Compatible con Windows PowerShell 5.1 y PowerShell 7.
@@ -41,7 +41,7 @@
 [CmdletBinding()]
 param(
     [string]$Equipo      = "",                  # vacio = CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090
-    [string]$Modelos     = "",                  # vacio = modelos.txt junto al script
+    [string]$Modelos     = "",                  # vacio = models.txt junto al script
     [string]$Solo        = "",                  # vacio = modelos de la HP; "todos" = toda la lista
     [string]$Dispositivo = "",                  # solo modo 1gpu; vacio = CUDA<primera GPU>. Ver: llama-bench --list-devices
     [string]$Gpus        = "",                  # indices de nvidia-smi, ej. "0,1" (vacio = las 2 primeras)
@@ -55,14 +55,14 @@ param(
     [int]   $Reps        = 5,
     [string]$FlashAttn   = "on",                # "on", "off" u "on,off"
     [string]$Bench       = $(if ($env:LLAMA_BENCH) { $env:LLAMA_BENCH } else { "" }),
-    [string]$Datos       = "",                  # vacio = carpeta datos junto al script
-    [switch]$SinGuardar                         # no modifica nada en datos\
+    [string]$Datos       = "",                  # vacio = carpeta data junto al script
+    [switch]$SinGuardar                         # no modifica nada en data\
 )
 
 # En PowerShell 5.1, con [CmdletBinding()] y "powershell -File" (como lo llama
 # el .bat), $PSScriptRoot esta vacio dentro de param(). En el cuerpo si anda.
-if (-not $Modelos) { $Modelos = Join-Path $PSScriptRoot "modelos.txt" }
-if (-not $Datos)   { $Datos   = Join-Path $PSScriptRoot "datos" }
+if (-not $Modelos) { $Modelos = Join-Path $PSScriptRoot "models.txt" }
+if (-not $Datos)   { $Datos   = Join-Path $PSScriptRoot "data" }
 
 $ErrorActionPreference = "Continue"
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -71,7 +71,7 @@ function Log  ($m) { Write-Host ("[{0}] {1}" -f (Get-Date -Format HH:mm:ss), $m)
 function Warn ($m) { Write-Host ("[{0}] AVISO: {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Yellow }
 function Err  ($m) { Write-Host ("[{0}] ERROR: {1}" -f (Get-Date -Format HH:mm:ss), $m) -ForegroundColor Red }
 
-# Modelos medidos en la HP (nombres de modelos.txt)
+# Modelos medidos en la HP (nombres de models.txt)
 $GrupoHP = @("gpt-oss-20b", "qwen3-coder-30b-q4", "qwen3.6-35b-iq4", "gemma4-26b-q4", "glm-4.7-flash-q4",
              "lfm2.5-8b-q4", "nemotron-nano-9b-q4", "qwen2.5-coder-7b-q4", "nemotron-9b-opencode-q4",
              "nemotron3.5-lightning-q4", "gemma4-e4b-q4")
@@ -95,7 +95,7 @@ $NombreVisible = @{
     "qwen3-vl-32b-thinking-q4" = "Qwen3-VL-32B-Thinking"
 }
 
-# --- JSON: ficha con sangria y una medicion por linea (mismo formato que generar_indice.py)
+# --- JSON: ficha con sangria y una medicion por linea (mismo formato que build_index.py)
 function JStr ([string]$s) {
     $b = New-Object Text.StringBuilder
     [void]$b.Append('"')
@@ -147,7 +147,7 @@ function JPretty ($v, [string]$sangria) {
     if (-not $props.Count) { return '{}' }
     return "{`n" + (($props | ForEach-Object { $s2 + (JStr $_[0]) + ': ' + (JPretty $_[1] $s2) }) -join ",`n") + "`n$sangria}"
 }
-# Lee todos los datos\equipos\*.json -> @{ id = documento }
+# Lee todos los data\machines\*.json -> @{ id = documento }
 function LeerDocs {
     $docs = @{}
     if (Test-Path $DirEquipos) {
@@ -164,21 +164,21 @@ function GuardarEquipoArchivo ($ficha, $filasEq) {
     $txt = "{`n `"version_esquema`": 1,`n `"equipo`": " + (JPretty $ficha " ") + ",`n `"mediciones`": " + $filasTxt + "`n}`n"
     [IO.File]::WriteAllText($ruta, $txt, $Utf8)
 }
-# Regenera datos\indice.json (lo que lee la pagina) con herramientas\generar_indice.py
+# Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
 function ActualizarIndice ([bool]$mostrar) {
     if ($SinGuardar) { return }
-    $gen = Join-Path $PSScriptRoot "herramientas\generar_indice.py"
+    $gen = Join-Path $PSScriptRoot "tools\build_index.py"
     $py = $null
     foreach ($c in @("python", "python3", "py")) {
         $g = Get-Command $c -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($g) { $py = $g.Source; break }
     }
     if (-not $py) {
-        if ($mostrar) { Warn "No se encontro Python: datos\indice.json no se actualizo. Correr: python herramientas\generar_indice.py" }
+        if ($mostrar) { Warn "No se encontro Python: data\index.json no se actualizo. Correr: python tools\build_index.py" }
         return
     }
     $out = & $py $gen --datos $Datos 2>&1
-    if ($LASTEXITCODE -ne 0) { Warn "generar_indice.py fallo:"; $out | ForEach-Object { Write-Host "    $_" } }
+    if ($LASTEXITCODE -ne 0) { Warn "build_index.py fallo:"; $out | ForEach-Object { Write-Host "    $_" } }
     elseif ($mostrar) { $out | ForEach-Object { Log "$_" } }
 }
 
@@ -216,7 +216,7 @@ function YaDescargado ($repoCuant) {
     return [bool]$g
 }
 
-# --- Traduce los flags de llama-server de modelos.txt a los de llama-bench
+# --- Traduce los flags de llama-server de models.txt a los de llama-bench
 function ArgsBench ([string]$extra) {
     $t = @($extra -split '\s+' | Where-Object { $_ -and $_ -ne "-" })
     $out = @(); $i = 0
@@ -372,7 +372,7 @@ if (-not $Equipo) {
 }
 $Equipo = $Equipo -replace '\s', '_'
 
-# Cada modo de GPU es un "equipo" aparte (su propio archivo en datos\equipos) y en la pagina
+# Cada modo de GPU es un "equipo" aparte (su propio archivo en data\machines) y en la pagina
 $nvTxt = if ($nvlinkEstado -eq "si") { "NVLink" } else { "PCIe" }
 function EquipoDe ($modo) {
     if ($modo -eq "1gpu") { return $Equipo }
@@ -390,7 +390,7 @@ function ArgsModo ($modo) {
 }
 
 $sello = Get-Date -Format yyyyMMdd_HHmmss
-$Salida = Join-Path $PSScriptRoot ("resultados\rapido\{0}_{1}" -f $sello, $Equipo)
+$Salida = Join-Path $PSScriptRoot ("results\quick\{0}_{1}" -f $sello, $Equipo)
 New-Item -ItemType Directory -Force $Salida | Out-Null
 
 Log "Equipo:      $Equipo"
@@ -436,7 +436,7 @@ function FichaDe ($modo) {
         $nombre = "$cpuNombre + $gpuSinMarca"
         $corto  = ("{0} {1}" -f $cpuCorto, $gpuNum).Trim()
         $chipsGpu = @("$gpuNombre $gpuVram GB")
-        $notas = @("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.")
+        $notas = @("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.")
         $gpusHw = @([pscustomobject][ordered]@{ nombre = $gpuNombre; vram_gb = $gpuVram })
     } else {
         $gpusTxt = if ($mismaGpu) { "2x $gpuSinMarca" } else { "$gpuSinMarca + $($infoGpu[$G1].nombre -replace '^NVIDIA (GeForce )?', '')" }
@@ -446,7 +446,7 @@ function FichaDe ($modo) {
                       $(if ($nvlinkEstado -eq "si") { "NVLink ($topo)" } else { "sin NVLink: PCIe ($topo)" }),
                       $(if ($SinP2P) { "GGML_CUDA_P2P desactivado" } else { "GGML_CUDA_P2P=1" }))
         $notas = @("Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).",
-                   "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe.")
+                   "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.")
         $gpusHw = @([pscustomobject][ordered]@{ nombre = $gpuNombre; vram_gb = $gpuVram },
                     [pscustomobject][ordered]@{ nombre = $infoGpu[$G1].nombre; vram_gb = $infoGpu[$G1].vram })
     }
@@ -494,7 +494,7 @@ function GuardarModo ($modo) {
 }
 
 # ----------------------------- Bucle de modelos ------------------------------
-$DirEquipos = Join-Path $Datos "equipos"
+$DirEquipos = Join-Path $Datos "machines"
 if (-not $SinGuardar) { New-Item -ItemType Directory -Force $DirEquipos | Out-Null }
 $docs = LeerDocs
 $filas = @($docs.Values | ForEach-Object { @($_.mediciones) } | Where-Object { $_ })
@@ -611,4 +611,4 @@ if (-not $SinGuardar -and $nuevas.Count) { ActualizarIndice $true }
 Write-Host ""
 Log "Terminado: $ok ok, $fallos con error, $saltados saltados."
 Log "Resultados crudos en: $Salida"
-if (-not $SinGuardar) { Log "Guardados en: $DirEquipos  (abrir index.html con un servidor local, ver LEEME.md)" }
+if (-not $SinGuardar) { Log "Guardados en: $DirEquipos  (abrir index.html con un servidor local, ver GUIDE.es.md)" }

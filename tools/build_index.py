@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Valida los archivos de datos/equipos/ y genera datos/indice.json.
+"""Valida los archivos de data/machines/ y genera data/index.json.
 
-Cada equipo tiene su propio archivo (datos/equipos/<id>.json) con su ficha y
+Cada equipo tiene su propio archivo (data/machines/<id>.json) con su ficha y
 sus mediciones, asi que varias personas pueden agregar equipos sin pisarse.
-La pagina (index.html) lee un solo archivo, datos/indice.json, que este script
+La pagina (index.html) lee un solo archivo, data/index.json, que este script
 arma juntando todos los equipos.
 
 Uso:
-  python herramientas/generar_indice.py              # valida y escribe el indice
-  python herramientas/generar_indice.py --comprobar  # valida y falla si el indice no esta al dia (CI)
-  python herramientas/generar_indice.py --formatear  # ademas reescribe cada equipo con el formato canonico
+  python tools/build_index.py              # valida y escribe el indice
+  python tools/build_index.py --comprobar  # valida y falla si el indice no esta al dia (CI)
+  python tools/build_index.py --formatear  # ademas reescribe cada equipo con el formato canonico
 
-Si esta instalado el paquete jsonschema, valida contra datos/esquema.json.
+Si esta instalado el paquete jsonschema, valida contra data/schema.json.
 Sin el, hace las comprobaciones basicas (campos obligatorios, tipos, ids).
 Solo usa la biblioteca estandar de Python 3.8+.
 """
@@ -21,8 +21,8 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-DATOS = RAIZ / "datos"
-ESQUEMA = RAIZ / "datos" / "esquema.json"
+DATOS = RAIZ / "data"
+ESQUEMA = RAIZ / "data" / "schema.json"
 VERSION = 1
 
 
@@ -87,7 +87,7 @@ def cargar(errores):
     docs = []
     ids_med = {}
     for ruta in sorted(EQUIPOS.glob("*.json")):
-        donde = f"equipos/{ruta.name}"
+        donde = f"machines/{ruta.name}"
         try:
             doc = json.loads(ruta.read_text(encoding="utf-8-sig"))
         except json.JSONDecodeError as e:
@@ -120,7 +120,7 @@ def armar_indice(docs):
     ordenados = sorted((d for _, d in docs), key=clave)
     return {
         "version_esquema": VERSION,
-        "aviso": "Archivo generado por herramientas/generar_indice.py a partir de datos/equipos/. No editar a mano.",
+        "aviso": "Archivo generado por tools/build_index.py a partir de data/machines/. No editar a mano.",
         "equipos": [d["equipo"] for d in ordenados],
         "mediciones": [m for d in ordenados for m in d["mediciones"]],
     }
@@ -130,11 +130,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--comprobar", action="store_true", help="no escribe; falla si el indice no coincide")
     ap.add_argument("--formatear", action="store_true", help="reescribe cada equipo con el formato canonico")
-    ap.add_argument("--datos", default=str(DATOS), help="carpeta de datos (por defecto datos/ del repo)")
+    ap.add_argument("--datos", default=str(DATOS), help="carpeta de datos (por defecto data/ del repo)")
     a = ap.parse_args()
     global EQUIPOS, INDICE
-    EQUIPOS = Path(a.datos) / "equipos"
-    INDICE = Path(a.datos) / "indice.json"
+    EQUIPOS = Path(a.datos) / "machines"
+    INDICE = Path(a.datos) / "index.json"
 
     errores = []
     docs, con_esquema = cargar(errores)
@@ -154,9 +154,9 @@ def main():
     if a.comprobar:
         actual = json.loads(INDICE.read_text(encoding="utf-8-sig")) if INDICE.exists() else None
         if actual != indice:
-            print("datos/indice.json no esta al dia. Corre: python herramientas/generar_indice.py", file=sys.stderr)
+            print("data/index.json no esta al dia. Corre: python tools/build_index.py", file=sys.stderr)
             sys.exit(1)
-        print("datos/indice.json esta al dia.")
+        print("data/index.json esta al dia.")
         return
 
     if a.formatear:

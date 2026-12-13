@@ -2,8 +2,8 @@
 """Local LLM Bench - medidor multiplataforma (Windows, Linux y macOS).
 
 Mide modelos con llama-bench, siempre con el mismo comando, y guarda los
-resultados en datos/equipos/<equipo>.json (ficha + mediciones). Despues
-regenera datos/indice.json, que es lo que lee la pagina index.html.
+resultados en data/machines/<equipo>.json (ficha + mediciones). Despues
+regenera data/index.json, que es lo que lee la pagina index.html.
 
 Funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm y Vulkan
 (AMD, Intel, NVIDIA), Metal (Apple) o solo CPU. Detecta las GPUs con
@@ -11,13 +11,13 @@ Funciona con cualquier backend de llama.cpp: CUDA (NVIDIA), ROCm y Vulkan
 (nvidia-smi solo se usa, si esta, para el driver y NVLink).
 
 Ejemplos:
-  python herramientas/medir.py                         # los modelos de la HP, en la primera GPU
-  python herramientas/medir.py --solo gpt-oss-20b,lfm2.5-8b-q4
-  python herramientas/medir.py --todos                 # toda la lista de modelos.txt
-  python herramientas/medir.py --dispositivo Vulkan1   # otra GPU (ver --listar)
-  python herramientas/medir.py --listar                # muestra GPUs, equipo y modelos, sin medir
-  python herramientas/medir.py --modos "1gpu 2gpu-layer"
-  python herramientas/medir.py --subir http://192.168.0.10:8000 --token XXXX   # manda a una central (central.py)
+  python tools/measure.py                         # los modelos de la HP, en la primera GPU
+  python tools/measure.py --solo gpt-oss-20b,lfm2.5-8b-q4
+  python tools/measure.py --todos                 # toda la lista de models.txt
+  python tools/measure.py --dispositivo Vulkan1   # otra GPU (ver --listar)
+  python tools/measure.py --listar                # muestra GPUs, equipo y modelos, sin medir
+  python tools/measure.py --modos "1gpu 2gpu-layer"
+  python tools/measure.py --subir http://192.168.0.10:8000 --token XXXX   # manda a una central (hub.py)
 
 Solo usa la biblioteca estandar de Python 3.8+.
 """
@@ -37,9 +37,9 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
-import generar_indice as gi  # noqa: E402
+import build_index as gi  # noqa: E402
 
-# Modelos medidos en la HP (nombres de modelos.txt): el grupo por defecto
+# Modelos medidos en la HP (nombres de models.txt): el grupo por defecto
 GRUPO_HP = ["gpt-oss-20b", "qwen3-coder-30b-q4", "qwen3.6-35b-iq4", "gemma4-26b-q4", "glm-4.7-flash-q4",
             "lfm2.5-8b-q4", "nemotron-nano-9b-q4", "qwen2.5-coder-7b-q4", "nemotron-9b-opencode-q4",
             "nemotron3.5-lightning-q4", "gemma4-e4b-q4"]
@@ -62,17 +62,17 @@ NOMBRE_VISIBLE = {
     "qwen3-vl-32b-thinking-q4": "Qwen3-VL-32B-Thinking",
 }
 
-NOTA_VRAM = ("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: "
+NOTA_VRAM = ("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: "
              "esos dejan parte de los expertos MoE en la CPU y la RAM.")
 NOTAS_2GPU = ["Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va "
               "siempre en f16 (no admite -ctk/-ctv).",
-              "Los flags por modelo salen de la columna args_2gpu de modelos.txt cuando existe."]
+              "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe."]
 MODOS_VALIDOS = ("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")
 MODO_TXT = {"1gpu": "1 GPU", "2gpu-layer": "reparto por capas", "2gpu-tensor": "paralelismo de tensores",
             "2gpu-row": "reparto por filas"}
 MODO_CORTO = {"2gpu-layer": "capas", "2gpu-tensor": "tensores", "2gpu-row": "filas"}
 REPO = "https://github.com/aabenitez/local-llm-bench"
-FORMULARIO = REPO + "/issues/new?template=nuevo-equipo.yml"
+FORMULARIO = REPO + "/issues/new?template=new-machine.yml"
 
 
 # ----------------------------------------------------------------- mensajes
@@ -106,7 +106,7 @@ def powershell(script):
     return correr(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
 
 
-# ----------------------------------------------------------------- modelos.txt
+# ----------------------------------------------------------------- models.txt
 def leer_modelos(ruta):
     """nombre | repo:cuant | tokenizer | ctx | ram_min | args | gpus_min | args_2gpu"""
     lista = []
@@ -128,7 +128,7 @@ def leer_modelos(ruta):
 
 
 def args_bench(extra):
-    """Traduce los flags de llama-server de modelos.txt a los de llama-bench."""
+    """Traduce los flags de llama-server de models.txt a los de llama-bench."""
     t = [x for x in (extra or "").split() if x and x != "-"]
     out, i = [], 0
     pares = {"--n-cpu-moe": "-ncmoe", "-ncmoe": "-ncmoe", "-ctk": "-ctk", "--cache-type-k": "-ctk",
@@ -507,7 +507,7 @@ def armar_ficha(ctx, modo, build, previo):
 
 
 def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, previas, args_txt, modo, nvlink):
-    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que bench_rapido.ps1."""
+    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que quick_bench.ps1."""
     r0 = res[0]
     cuant = cuantizacion(r0.get("model_filename"), repo)
     build = f"{r0.get('build_commit', '?')} ({r0.get('build_number', '?')})"
@@ -557,10 +557,10 @@ def guardar_equipo(dir_equipos, ficha, filas):
 
 
 def actualizar_indice(datos, mostrar):
-    r = subprocess.run([sys.executable, str(AQUI / "generar_indice.py"), "--datos", str(datos)],
+    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--datos", str(datos)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
-        aviso("generar_indice.py fallo:")
+        aviso("build_index.py fallo:")
         print(r.stdout + r.stderr)
     elif mostrar:
         for l in r.stdout.splitlines():
@@ -588,9 +588,9 @@ def main():
             pass
     ap = argparse.ArgumentParser(description="Local LLM Bench: medidor multiplataforma con llama-bench.",
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__.split("Ejemplos:")[1])
-    ap.add_argument("--solo", default="", help="modelos de modelos.txt separados por coma (por defecto, los de la HP)")
-    ap.add_argument("--todos", action="store_true", help="toda la lista de modelos.txt")
-    ap.add_argument("--modelos", default=str(RAIZ / "modelos.txt"), help="archivo con la lista de modelos")
+    ap.add_argument("--solo", default="", help="modelos de models.txt separados por coma (por defecto, los de la HP)")
+    ap.add_argument("--todos", action="store_true", help="toda la lista de models.txt")
+    ap.add_argument("--modelos", default=str(RAIZ / "models.txt"), help="archivo con la lista de modelos")
     ap.add_argument("--equipo", default="", help="id del equipo (por defecto CPU-RAM-GPU, ej. 7800X3D-32GB-RTX3090)")
     ap.add_argument("--dispositivo", default="", help="GPU a usar en el modo 1gpu, ej. CUDA0, Vulkan1, MTL0 o 'none' (solo CPU)")
     ap.add_argument("--modos", default="", help='modos de GPU, ej. "1gpu 2gpu-layer 2gpu-tensor" (por defecto segun las GPUs)')
@@ -602,11 +602,11 @@ def main():
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--fa", default="on", help='"on", "off" u "on,off"')
     ap.add_argument("--bench", default="", help="ruta a llama-bench (tambien LLAMA_BENCH o LLAMA_DIR)")
-    ap.add_argument("--datos", default=str(RAIZ / "datos"))
-    ap.add_argument("--sin-guardar", action="store_true", help="mide sin tocar datos/")
+    ap.add_argument("--datos", default=str(RAIZ / "data"))
+    ap.add_argument("--sin-guardar", action="store_true", help="mide sin tocar data/")
     ap.add_argument("--listar", action="store_true", help="muestra GPUs, equipo y modelos, y sale sin medir")
-    ap.add_argument("--subir", default="", help="al terminar, manda los resultados a una central (herramientas/central.py), ej. http://192.168.0.10:8000")
-    ap.add_argument("--token", default=None, help="token de la central (lo muestra 'central.py servir --red')")
+    ap.add_argument("--subir", default="", help="al terminar, manda los resultados a una central (tools/hub.py), ej. http://192.168.0.10:8000")
+    ap.add_argument("--token", default=None, help="token de la central (lo muestra 'hub.py servir --red')")
     a = ap.parse_args()
 
     fas = [x.strip().lower() for x in a.fa.split(",") if x.strip()]
@@ -689,13 +689,13 @@ def main():
         return 1
 
     datos = Path(a.datos)
-    dir_eq = datos / "equipos"
+    dir_eq = datos / "machines"
     if not a.sin_guardar:
         dir_eq.mkdir(parents=True, exist_ok=True)
     docs = leer_docs(dir_eq)
     previas = [m for d in docs.values() for m in d.get("mediciones", [])]
     nuevas = []
-    salida = RAIZ / "resultados" / "rapido" / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{base}"
+    salida = RAIZ / "results" / "quick" / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{base}"
     salida.mkdir(parents=True, exist_ok=True)
     ok = fallos = saltados = 0
     build = "?"
@@ -796,7 +796,7 @@ def main():
         actualizar_indice(datos, True)
     log(f"Terminado: {ok} ok, {fallos} con error, {saltados} saltados.")
     if a.subir and nuevas:
-        import central
+        import hub as central
         for eq in sorted({f["equipo"] for f in nuevas}):
             doc = {"version_esquema": gi.VERSION, "equipo": docs[eq]["equipo"], "mediciones": docs[eq]["mediciones"]}
             codigo, res = central.subir_doc(doc, a.subir, a.token)
@@ -804,7 +804,7 @@ def main():
                 fallos += 1
     log(f"Resultados crudos en: {salida}")
     if not a.sin_guardar and nuevas:
-        log(f"Guardados en: {dir_eq}  (abrir index.html con un servidor local, ver LEEME.md)")
+        log(f"Guardados en: {dir_eq}  (abrir index.html con un servidor local, ver GUIDE.es.md)")
         print()
         log("Para compartir los resultados en GitHub sin usar git: abrir")
         log(f"  {FORMULARIO}")

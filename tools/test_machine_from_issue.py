@@ -1,6 +1,6 @@
-"""Pruebas de herramientas/equipo_desde_issue.py (formulario de issue -> archivo de equipo).
+"""Pruebas de tools/machine_from_issue.py (formulario de issue -> archivo de equipo).
 
-Correr:  python -m unittest discover -s herramientas -v
+Correr:  python -m unittest discover -s tools -v
 """
 import copy
 import json
@@ -12,9 +12,9 @@ from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
-import equipo_desde_issue as edi  # noqa: E402
+import machine_from_issue as edi  # noqa: E402
 
-DATOS = AQUI.parent / "datos"
+DATOS = AQUI.parent / "data"
 
 
 def equipo_ejemplo(eq="prueba-PC", run=1, tg=100.0):
@@ -102,16 +102,16 @@ class Fusionar(unittest.TestCase):
 class Procesar(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
-        shutil.copytree(DATOS, self.tmp / "datos")
+        shutil.copytree(DATOS, self.tmp / "data")
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_equipo_nuevo_y_mensajes(self):
-        res = edi.procesar(cuerpo_issue(equipo_ejemplo()), self.tmp / "datos")
+        res = edi.procesar(cuerpo_issue(equipo_ejemplo()), self.tmp / "data")
         self.assertTrue(res["ok"], res["errores"])
-        self.assertTrue((self.tmp / "datos" / "equipos" / "prueba-PC.json").exists())
-        indice = json.loads((self.tmp / "datos" / "indice.json").read_text(encoding="utf-8"))
+        self.assertTrue((self.tmp / "data" / "machines" / "prueba-PC.json").exists())
+        indice = json.loads((self.tmp / "data" / "index.json").read_text(encoding="utf-8"))
         self.assertIn("prueba-PC", [e["id"] for e in indice["equipos"]])
         issue, pr = edi.mensajes(res, "7")
         self.assertIn("✅", issue)
@@ -119,27 +119,27 @@ class Procesar(unittest.TestCase):
 
     def test_reenvio_igual_no_cambia_nada(self):
         cuerpo = cuerpo_issue(equipo_ejemplo())
-        self.assertTrue(edi.procesar(cuerpo, self.tmp / "datos")["ok"])
-        res = edi.procesar(cuerpo, self.tmp / "datos")
+        self.assertTrue(edi.procesar(cuerpo, self.tmp / "data")["ok"])
+        res = edi.procesar(cuerpo, self.tmp / "data")
         self.assertFalse(res["ok"])
 
     def test_error_explica_y_no_escribe(self):
         doc = equipo_ejemplo()
         doc["mediciones"][0]["flash_attn"] = "si"
-        res = edi.procesar(cuerpo_issue(doc), self.tmp / "datos")
+        res = edi.procesar(cuerpo_issue(doc), self.tmp / "data")
         self.assertFalse(res["ok"])
-        self.assertFalse((self.tmp / "datos" / "equipos" / "prueba-PC.json").exists())
+        self.assertFalse((self.tmp / "data" / "machines" / "prueba-PC.json").exists())
         issue, pr = edi.mensajes(res, "7")
         self.assertIn("❌", issue)
         self.assertEqual(pr, "")
 
     def test_equipo_existente_suma_mediciones(self):
-        actual = json.loads((DATOS / "equipos" / "7800X3D-32GB-RTX3090.json").read_text(encoding="utf-8"))
+        actual = json.loads((DATOS / "machines" / "7800X3D-32GB-RTX3090.json").read_text(encoding="utf-8"))
         nuevo = copy.deepcopy(actual)
         extra = copy.deepcopy(actual["mediciones"][0])
         extra["tg_tps"] = 999.0
         nuevo["mediciones"].append(extra)        # mismo id que una existente, otro valor
-        res = edi.procesar(cuerpo_issue(nuevo), self.tmp / "datos")
+        res = edi.procesar(cuerpo_issue(nuevo), self.tmp / "data")
         self.assertTrue(res["ok"], res["errores"])
         self.assertEqual((res["agregadas"], res["repetidas"], res["nuevo"]), (1, len(actual["mediciones"]), False))
 

@@ -1,6 +1,6 @@
 {
  "version_esquema": 1,
- "aviso": "Archivo generado por herramientas/generar_indice.py a partir de datos/equipos/. No editar a mano.",
+ "aviso": "Archivo generado por tools/build_index.py a partir de data/machines/. No editar a mano.",
  "equipos": [
   {
    "id": "HP-805G9-780M",
@@ -54,7 +54,7 @@
    ],
    "comando": "llama-bench -hf <repo:cuant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384 -r 5",
    "notas": [
-    "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de datos/equipos/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM."
+    "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM."
    ],
    "repo": "https://github.com/aabenitez/local-llm-bench",
    "hardware": {

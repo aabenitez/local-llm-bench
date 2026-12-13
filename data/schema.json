@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/aabenitez/local-llm-bench/datos/esquema.json",
+  "$id": "https://github.com/aabenitez/local-llm-bench/data/schema.json",
   "title": "Local LLM Bench - archivo de un equipo",
-  "description": "Un archivo por equipo en datos/equipos/<id>.json: la ficha del equipo y todas sus mediciones. Version 1.",
+  "description": "Un archivo por equipo en data/machines/<id>.json: la ficha del equipo y todas sus mediciones. Version 1.",
   "type": "object",
   "required": ["version_esquema", "equipo", "mediciones"],
   "additionalProperties": false,
