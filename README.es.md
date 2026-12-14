@@ -172,10 +172,16 @@ Está pensada para una red de confianza, no para internet. En Windows, permití 
 python tools/build_index.py            # valida data/machines/ y regenera data/index.json
 python tools/build_index.py --check    # solo comprueba (lo que corre GitHub en cada push y pull request)
 python tools/build_index.py --format   # además reescribe cada archivo de equipo con el formato canónico
+python tools/build_index.py --migrate  # convierte los archivos de equipo del formato v1 al v2
 ```
 
 Hay que correrlo después de editar a mano un archivo de equipo. Con el paquete `jsonschema` instalado valida contra
 `data/schema.json` completo; sin él, hace las comprobaciones básicas.
+
+El formato de los datos va por la versión 2, con claves en inglés (`schema_version`, `machine`, `measurements`, `name`,
+`notes`…). La versión 1 tenía la misma estructura con claves en español (`version_esquema`, `equipo`, `mediciones`,
+`nombre`, `notas`…). Los archivos v1 se siguen aceptando: `measure.py`, `quick_bench.ps1`, la central y el formulario de
+GitHub los convierten solos, y `--migrate` convierte los que estén en `data/machines/`.
 
 ### 5. Servidor para el uso diario: `server/`
 

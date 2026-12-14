@@ -155,11 +155,11 @@ What it does with each model:
    it removes `-ctk`/`-ctv` because that mode does not support a quantized KV cache.
    Models with `gpus_min = 2` are only measured in 2-GPU modes.
 3. It measures once per GPU mode and saves the results in `data/machines/<machine>.json`: one file per machine,
-   with its card and one row per context depth (same format as the HP's plus `modo_gpu` and `nvlink`).
+   with its card and one row per context depth (same format as the HP's plus `gpu_mode` and `nvlink`).
    If measured twice, the second one is stored as `run` 2 and the page shows the average.
 4. The file's card has the CPU, GPU, driver, RAM and its speed, OS and llama.cpp version
    (as text in `chips` and structured in `hardware`), and on 2 GPUs the mode and the link.
-   If you edit `nombre`, `corto`, `notas` by hand, or any `hardware` field the script does not detect (for example `ram_canales`), they are kept.
+   If you edit `name`, `short_name`, `notes` by hand, or any `hardware` field the script does not detect (for example `ram_channels`), they are kept.
 5. At the end it runs `tools/build_index.py`, which validates every machine and builds `data/index.json`.
    If you change a file in `data/machines/` by hand, run `python tools/build_index.py` before committing;
    GitHub checks it on every push and pull request (format in `data/schema.json`).

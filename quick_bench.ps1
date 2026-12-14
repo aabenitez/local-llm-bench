@@ -147,12 +147,42 @@ function JPretty ($v, [string]$sangria) {
     if (-not $props.Count) { return '{}' }
     return "{`n" + (($props | ForEach-Object { $s2 + (JStr $_[0]) + ': ' + (JPretty $_[1] $s2) }) -join ",`n") + "`n$sangria}"
 }
+# Format v1 used Spanish keys; v2 uses the same structure with English keys
+$MapaV1 = @{
+    Ficha   = @{ nombre = "name"; corto = "short_name"; comando = "command"; notas = "notes" }
+    Hw      = @{ so = "os"; ram_canales = "ram_channels"; modo_gpu = "gpu_mode"; enlace_gpus = "gpu_link" }
+    Gpu     = @{ nombre = "name"; integrada = "integrated" }
+    Medida  = @{ equipo = "machine"; modo_gpu = "gpu_mode" }
+}
+function RenombrarClaves ($o, $mapa) {
+    $h = [ordered]@{}
+    foreach ($p in $o.PSObject.Properties) { $h[$(if ($mapa.ContainsKey($p.Name)) { $mapa[$p.Name] } else { $p.Name })] = $p.Value }
+    return [pscustomobject]$h
+}
+# Converts a machine file read in format v1 to v2 (a v2 file is returned as is)
+function MigrarV1 ($d) {
+    $nombres = @($d.PSObject.Properties.Name)
+    if ($nombres -notcontains "version_esquema" -and $nombres -notcontains "equipo") { return $d }
+    $eq = RenombrarClaves $d.equipo $MapaV1.Ficha
+    if ($eq.hardware) {
+        $hw = RenombrarClaves $eq.hardware $MapaV1.Hw
+        if ($hw.gpus) { $hw.gpus = @($hw.gpus | ForEach-Object { RenombrarClaves $_ $MapaV1.Gpu }) }
+        if ($hw.backend -eq "otro") { $hw.backend = "other" }
+        $eq.hardware = $hw
+    }
+    $meds = @($d.mediciones | Where-Object { $_ } | ForEach-Object {
+        $m = RenombrarClaves $_ $MapaV1.Medida
+        if ($m.nvlink -eq "si") { $m.nvlink = "yes" } elseif ($m.nvlink -eq "no aplica") { $m.nvlink = "n/a" }
+        $m
+    })
+    return [pscustomobject][ordered]@{ schema_version = 2; machine = $eq; measurements = $meds }
+}
 # Lee todos los data\machines\*.json -> @{ id = documento }
 function LeerDocs {
     $docs = @{}
     if (Test-Path $DirEquipos) {
         foreach ($f in Get-ChildItem $DirEquipos -Filter *.json) {
-            try { $docs[$f.BaseName] = [IO.File]::ReadAllText($f.FullName, $Utf8) | ConvertFrom-Json }
+            try { $docs[$f.BaseName] = MigrarV1 ([IO.File]::ReadAllText($f.FullName, $Utf8) | ConvertFrom-Json) }
             catch { Warn "Could not read $($f.Name): $_" }
         }
     }
@@ -161,7 +191,7 @@ function LeerDocs {
 function GuardarEquipoArchivo ($ficha, $filasEq) {
     $ruta = Join-Path $DirEquipos ($ficha.id + ".json")
     $filasTxt = if ($filasEq.Count) { "[`n" + (($filasEq | ForEach-Object { "  " + (JObj $_) }) -join ",`n") + "`n ]" } else { "[]" }
-    $txt = "{`n `"version_esquema`": 1,`n `"equipo`": " + (JPretty $ficha " ") + ",`n `"mediciones`": " + $filasTxt + "`n}`n"
+    $txt = "{`n `"schema_version`": 2,`n `"machine`": " + (JPretty $ficha " ") + ",`n `"measurements`": " + $filasTxt + "`n}`n"
     [IO.File]::WriteAllText($ruta, $txt, $Utf8)
 }
 # Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
@@ -177,7 +207,7 @@ function ActualizarIndice ([bool]$mostrar) {
         if ($mostrar) { Warn "Python not found: data\index.json was not updated. Run: python tools\build_index.py" }
         return
     }
-    $out = & $py $gen --data $Data 2>&1
+    $out = & $py $gen --migrate --data $Data 2>&1
     if ($LASTEXITCODE -ne 0) { Warn "build_index.py failed:"; $out | ForEach-Object { Write-Host "    $_" } }
     elseif ($mostrar) { $out | ForEach-Object { Log "$_" } }
 }
@@ -345,16 +375,15 @@ foreach ($mo in $modos) {
     if ($mo -notin @("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")) { Err "Unknown GPU mode: $mo"; exit 1 }
 }
 if (-not $Device) { $Device = "CUDA$G0" }
-$topo = "-"; $p2pEstado = "-"; $nvlinkEstado = "no aplica"
+$topo = "-"; $p2pEstado = "-"; $nvlinkEstado = "n/a"
 if ($nGpus -ge 2) {
     $topo = CeldaTopo @("-m") $G0 $G1
     $p2pEstado = CeldaTopo @("-p2p", "r") $G0 $G1
-    # En los datos se guarda "si"/"no" (formato historico); el parametro acepta yes/no
     if ($NvLink -eq "auto") {
         $nvs = (& nvidia-smi nvlink -s -i $G0 2>$null | Out-String)
-        $nvlinkEstado = if ($topo -like "NV*" -or $nvs -match 'GB/s') { "si" } else { "no" }
+        $nvlinkEstado = if ($topo -like "NV*" -or $nvs -match 'GB/s') { "yes" } else { "no" }
     } else {
-        $nvlinkEstado = if ($NvLink -eq "yes") { "si" } else { "no" }
+        $nvlinkEstado = if ($NvLink -eq "yes") { "yes" } else { "no" }
     }
     if ($Device -notmatch '^CUDA\d+$' -and ($modos | Where-Object { $_ -like "2gpu*" })) {
         Err "2-GPU modes use CUDA devices; -Device $Device only applies to 1gpu."; exit 1
@@ -375,7 +404,7 @@ if (-not $Machine) {
 $Machine = $Machine -replace '\s', '_'
 
 # Cada modo de GPU es un "equipo" aparte (su propio archivo en data\machines) y en la pagina
-$nvTxt = if ($nvlinkEstado -eq "si") { "NVLink" } else { "PCIe" }
+$nvTxt = if ($nvlinkEstado -eq "yes") { "NVLink" } else { "PCIe" }
 function EquipoDe ($modo) {
     if ($modo -eq "1gpu") { return $Machine }
     return "{0}-{1}-{2}" -f $Machine, $modo, $nvTxt
@@ -433,29 +462,29 @@ $mismaGpu = ($nGpus -lt 2) -or ($infoGpu[$G1].nombre -eq $gpuNombre)
 $soTxt = $osInfo.Caption -replace '^Microsoft ', ''
 function FichaDe ($modo) {
     $eqModo = EquipoDe $modo
-    $previo = if ($docs.ContainsKey($eqModo)) { $docs[$eqModo].equipo } else { $null }
+    $previo = if ($docs.ContainsKey($eqModo)) { $docs[$eqModo].machine } else { $null }
     if ($modo -eq "1gpu") {
         $nombre = "$cpuNombre + $gpuSinMarca"
         $corto  = ("{0} {1}" -f $cpuCorto, $gpuNum).Trim()
         $chipsGpu = @("$gpuNombre $gpuVram GB")
         $notas = @("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.")
-        $gpusHw = @([pscustomobject][ordered]@{ nombre = $gpuNombre; vram_gb = $gpuVram })
+        $gpusHw = @([pscustomobject][ordered]@{ name = $gpuNombre; vram_gb = $gpuVram })
     } else {
         $gpusTxt = if ($mismaGpu) { "2x $gpuSinMarca" } else { "$gpuSinMarca + $($infoGpu[$G1].nombre -replace '^NVIDIA (GeForce )?', '')" }
         $nombre = "$cpuNombre + $gpusTxt ($($ModoTxt[$modo]), $nvTxt)"
-        $corto  = ("{0} 2x{1} {2} {3}" -f $cpuCorto, $gpuNum, $ModoCorto[$modo], $(if ($nvlinkEstado -eq "si") { "NVL" } else { "PCIe" })).Trim()
+        $corto  = ("{0} 2x{1} {2} {3}" -f $cpuCorto, $gpuNum, $ModoCorto[$modo], $(if ($nvlinkEstado -eq "yes") { "NVL" } else { "PCIe" })).Trim()
         $chipsGpu = @("$gpusTxt ($gpuVram + $($infoGpu[$G1].vram) GB)", "$($ModoTxt[$modo]) (-sm $($modo -replace '^2gpu-', ''))",
-                      $(if ($nvlinkEstado -eq "si") { "NVLink ($topo)" } else { "sin NVLink: PCIe ($topo)" }),
+                      $(if ($nvlinkEstado -eq "yes") { "NVLink ($topo)" } else { "sin NVLink: PCIe ($topo)" }),
                       $(if ($NoP2P) { "GGML_CUDA_P2P desactivado" } else { "GGML_CUDA_P2P=1" }))
         $notas = @("Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).",
                    "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.")
-        $gpusHw = @([pscustomobject][ordered]@{ nombre = $gpuNombre; vram_gb = $gpuVram },
-                    [pscustomobject][ordered]@{ nombre = $infoGpu[$G1].nombre; vram_gb = $infoGpu[$G1].vram })
+        $gpusHw = @([pscustomobject][ordered]@{ name = $gpuNombre; vram_gb = $gpuVram },
+                    [pscustomobject][ordered]@{ name = $infoGpu[$G1].nombre; vram_gb = $infoGpu[$G1].vram })
     }
-    if ($previo -and $previo.nombre) { $nombre = $previo.nombre }
-    if ($previo -and $previo.corto)  { $corto = $previo.corto }
+    if ($previo -and $previo.name) { $nombre = $previo.name }
+    if ($previo -and $previo.short_name) { $corto = $previo.short_name }
     # Ojo: @() afuera para que una sola nota siga siendo una lista (un $() la convertiria en texto).
-    if ($previo -and $previo.notas) { $notas = @($previo.notas) }
+    if ($previo -and $previo.notes) { $notas = @($previo.notes) }
     $chips = @($cpuNombre) + $chipsGpu + @(
         "driver NVIDIA $gpuDriver"
         "$ramInst GB RAM @ $ramVel MT/s"
@@ -467,39 +496,39 @@ function FichaDe ($modo) {
         gpus      = $gpusHw
         ram_gb    = [double]$ramInst
         ram_mts   = [int]$ramVel
-        so        = $soTxt
+        os        = $soTxt
         backend   = "CUDA"
         driver    = "$gpuDriver"
         llama_cpp = "$build"
-        modo_gpu  = $modo
+        gpu_mode  = $modo
     }
-    if ($modo -ne "1gpu") { $hw.enlace_gpus = $(if ($nvlinkEstado -eq "si") { "NVLink ($topo)" } else { "PCIe ($topo)" }) }
-    # Datos de hardware cargados a mano que el script no detecta (ej. ram_canales) se conservan
+    if ($modo -ne "1gpu") { $hw.gpu_link = $(if ($nvlinkEstado -eq "yes") { "NVLink ($topo)" } else { "PCIe ($topo)" }) }
+    # Datos de hardware cargados a mano que el script no detecta (ej. ram_channels) se conservan
     if ($previo -and $previo.hardware) {
         foreach ($pr in $previo.hardware.PSObject.Properties) { if (-not $hw.Contains($pr.Name)) { $hw[$pr.Name] = $pr.Value } }
     }
     return [pscustomobject][ordered]@{
-        id       = $eqModo
-        nombre   = $nombre
-        corto    = $corto
-        chips    = @($chips)
-        comando  = "llama-bench -hf <repo:cuant> $((ArgsModo $modo) -join ' ') -ngl 99 -fa $($fas -join ',') -p $PP -n $TG -d $($depths -join ',') -r $Reps"
-        notas    = @($notas)
-        repo     = "https://github.com/aabenitez/local-llm-bench"
-        hardware = [pscustomobject]$hw
+        id         = $eqModo
+        name       = $nombre
+        short_name = $corto
+        chips      = @($chips)
+        command    = "llama-bench -hf <repo:cuant> $((ArgsModo $modo) -join ' ') -ngl 99 -fa $($fas -join ',') -p $PP -n $TG -d $($depths -join ',') -r $Reps"
+        notes      = @($notas)
+        repo       = "https://github.com/aabenitez/local-llm-bench"
+        hardware   = [pscustomobject]$hw
     }
 }
 # Guarda el archivo del equipo de un modo: su ficha y todas sus mediciones
 function GuardarModo ($modo) {
     $eqModo = EquipoDe $modo
-    GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.equipo -eq $eqModo })
+    GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.machine -eq $eqModo })
 }
 
 # ----------------------------- Bucle de modelos ------------------------------
 $DirEquipos = Join-Path $Data "machines"
 if (-not $NoSave) { New-Item -ItemType Directory -Force $DirEquipos | Out-Null }
 $docs = LeerDocs
-$filas = @($docs.Values | ForEach-Object { @($_.mediciones) } | Where-Object { $_ })
+$filas = @($docs.Values | ForEach-Object { @($_.measurements) } | Where-Object { $_ })
 $nuevas = @(); $ok = 0; $fallos = 0; $saltados = 0; $build = ""
 $modosMedidos = @()
 
@@ -564,13 +593,13 @@ foreach ($m in $lista) {
                 $ppR = $sel | Where-Object { [int]$_.n_prompt -gt 0 -and [int]$_.n_gen -eq 0 } | Select-Object -First 1
                 $tgR = $sel | Where-Object { [int]$_.n_gen -gt 0 -and [int]$_.n_prompt -eq 0 } | Select-Object -First 1
                 if (-not $ppR -and -not $tgR) { Warn "No data for fa=$fa depth=$d"; continue }
-                $previas = @($filas + $nuevas | Where-Object { $_.equipo -eq $eqModo -and $_.model -eq $visible -and
+                $previas = @($filas + $nuevas | Where-Object { $_.machine -eq $eqModo -and $_.model -eq $visible -and
                                                               "$($_.flash_attn)" -eq $fa -and [int]$_.depth -eq $d })
                 $run = $previas.Count + 1
                 $fecha = if ("$($r0.test_time)" -match '^\d{4}-\d{2}-\d{2}') { $Matches[0] } else { Get-Date -Format yyyy-MM-dd }
                 $nuevas += [pscustomobject][ordered]@{
                     id         = "${eqModo}:$($m.nombre)-$fa-$d-$run"
-                    equipo     = $eqModo
+                    machine    = $eqModo
                     model      = $visible
                     quant      = $cuant
                     size_gib   = [math]::Round([double]$r0.model_size / 1GB, 2)
@@ -585,13 +614,13 @@ foreach ($m in $lista) {
                     date       = $fecha
                     build      = $build
                     args       = ($extra -join ' ')
-                    modo_gpu   = $modo
-                    nvlink     = $(if ($modo -eq "1gpu") { "no aplica" } else { $nvlinkEstado })
+                    gpu_mode   = $modo
+                    nvlink     = $(if ($modo -eq "1gpu") { "n/a" } else { $nvlinkEstado })
                 }
             }
         }
         if ($modosMedidos -notcontains $modo) { $modosMedidos += $modo }
-        $ultimas = @($nuevas | Where-Object { $_.equipo -eq $eqModo -and $_.model -eq $visible -and $_.flash_attn -eq $fas[0] } | Select-Object -Last $depths.Count)
+        $ultimas = @($nuevas | Where-Object { $_.machine -eq $eqModo -and $_.model -eq $visible -and $_.flash_attn -eq $fas[0] } | Select-Object -Last $depths.Count)
         Log ("OK {0} [{1}, {2} GiB, {3}]  tg: {4} tok/s  pp: {5} tok/s  (context {6})" -f $visible, $cuant, $ultimas[0].size_gib, $modo,
              (($ultimas | ForEach-Object { $_.tg_tps }) -join ' / '), (($ultimas | ForEach-Object { $_.pp_tps }) -join ' / '),
              (($ultimas | ForEach-Object { if ($_.depth) { "$($_.depth / 1024)k" } else { "0" } }) -join ' / '))

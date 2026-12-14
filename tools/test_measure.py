@@ -33,7 +33,7 @@ LISTAS = {
 
 def ctx_base(devs, **extra):
     c = {"cpu": "AMD Ryzen 7 7800X3D", "so": "Windows 11 Pro", "nvidia": {}, "ram_inst": 32, "ram_mts": 6000,
-         "devs_modo": devs, "nvlink": "no aplica", "topo": "-", "sin_p2p": False, "equipo_modo": "X",
+         "devs_modo": devs, "nvlink": "n/a", "topo": "-", "sin_p2p": False, "equipo_modo": "X",
          "args_modo": ["-dev", devs[0]["id"] if devs[0] else "none"], "fas": ["on"], "pp": 512, "tg": 128,
          "depths": [0, 4096, 16384], "reps": 5}
     c.update(extra)
@@ -80,9 +80,9 @@ class Equipo(unittest.TestCase):
 
     def test_modos(self):
         self.assertEqual(medir.equipo_de("B", "1gpu", "CUDA", "no"), "B")
-        self.assertEqual(medir.equipo_de("B", "2gpu-layer", "CUDA", "si"), "B-2gpu-layer-NVLink")
+        self.assertEqual(medir.equipo_de("B", "2gpu-layer", "CUDA", "yes"), "B-2gpu-layer-NVLink")
         self.assertEqual(medir.equipo_de("B", "2gpu-tensor", "CUDA", "no"), "B-2gpu-tensor-PCIe")
-        self.assertEqual(medir.equipo_de("B", "2gpu-layer", "Vulkan", "no aplica"), "B-2gpu-layer-Vulkan")
+        self.assertEqual(medir.equipo_de("B", "2gpu-layer", "Vulkan", "n/a"), "B-2gpu-layer-Vulkan")
 
     def test_limpiar_cpu(self):
         self.assertEqual(medir.limpiar_cpu("AMD Ryzen 7 7800X3D 8-Core Processor"), "AMD Ryzen 7 7800X3D")
@@ -127,23 +127,23 @@ class Resultados(unittest.TestCase):
     ]
 
     def test_filas(self):
-        previas = [{"equipo": "E", "model": "LFM2.5-8B-A1B", "flash_attn": "on", "depth": 0}]
+        previas = [{"machine": "E", "model": "LFM2.5-8B-A1B", "flash_attn": "on", "depth": 0}]
         filas, build, cuant = medir.filas_de_resultado(self.RES, "E", "lfm2.5-8b-q4", "LFM2.5-8B-A1B", "x:Q4_K_M",
-                                                       ["on"], [0], previas, "", "1gpu", "no aplica")
+                                                       ["on"], [0], previas, "", "1gpu", "n/a")
         self.assertEqual(len(filas), 1)
         f = filas[0]
         self.assertEqual(f["id"], "E:lfm2.5-8b-q4-on-0-2")
         self.assertEqual((f["run"], f["pp_tps"], f["tg_tps"], f["date"]), (2, 15000.12, 420.46, "2026-12-11"))
         self.assertEqual((build, cuant, f["size_gib"]), ("756aea708 (13132)", "Q4_K_M", 4.79))
         # mismo orden de campos que quick_bench.ps1
-        self.assertEqual(list(f), ["id", "equipo", "model", "quant", "size_gib", "params_b", "flash_attn", "depth", "run",
-                                   "pp_tps", "pp_sd", "tg_tps", "tg_sd", "date", "build", "args", "modo_gpu", "nvlink"])
+        self.assertEqual(list(f), ["id", "machine", "model", "quant", "size_gib", "params_b", "flash_attn", "depth", "run",
+                                   "pp_tps", "pp_sd", "tg_tps", "tg_sd", "date", "build", "args", "gpu_mode", "nvlink"])
 
 
 class Fichas(unittest.TestCase):
     def valida(self, ficha):
         errores = []
-        gi.validar_basico({"version_esquema": 1, "equipo": ficha, "mediciones": []}, errores, "prueba")
+        gi.validar_basico({"schema_version": 2, "machine": ficha, "measurements": []}, errores, "prueba")
         self.assertEqual(errores, [])
 
     def test_reproduce_la_ficha_de_la_3090(self):
@@ -151,7 +151,7 @@ class Fichas(unittest.TestCase):
         archivo = AQUI.parent / "data" / "machines" / "7800X3D-32GB-RTX3090.json"
         if not archivo.exists():
             self.skipTest("no esta el archivo de la 3090")
-        actual = json.loads(archivo.read_text(encoding="utf-8"))["equipo"]
+        actual = json.loads(archivo.read_text(encoding="utf-8"))["machine"]
         dev = medir.parsear_dispositivos(LISTAS["cuda2"])[0]
         ctx = ctx_base([dev], equipo_modo=actual["id"],
                        nvidia={0: {"nombre": "NVIDIA GeForce RTX 3090", "vram_gb": 24, "driver": actual["hardware"]["driver"]}})
@@ -159,7 +159,7 @@ class Fichas(unittest.TestCase):
         self.assertEqual(nueva, actual)
         sin_previo = medir.armar_ficha(ctx, "1gpu", actual["hardware"]["llama_cpp"], None)
         self.assertEqual(sin_previo["chips"], actual["chips"])
-        self.assertEqual(sin_previo["nombre"], actual["nombre"])
+        self.assertEqual(sin_previo["name"], actual["name"])
         self.valida(sin_previo)
 
     def test_igpu_vulkan(self):
@@ -168,7 +168,7 @@ class Fichas(unittest.TestCase):
                                        equipo_modo="8700G-32GB-780M"), "1gpu", "abc (1)", None)
         self.assertIn("iGPU AMD Radeon 780M Graphics · Vulkan", f["chips"])
         self.assertIn("Vulkan (RADV PHOENIX)", f["chips"])
-        self.assertEqual(f["hardware"]["gpus"], [{"nombre": "AMD Radeon 780M Graphics", "vram_gb": None, "integrada": True}])
+        self.assertEqual(f["hardware"]["gpus"], [{"name": "AMD Radeon 780M Graphics", "vram_gb": None, "integrated": True}])
         self.assertEqual(f["hardware"]["backend"], "Vulkan")
         self.valida(f)
 
@@ -176,25 +176,25 @@ class Fichas(unittest.TestCase):
         dev = medir.parsear_dispositivos(LISTAS["metal"])[0]
         f = medir.armar_ficha(ctx_base([dev], cpu="Apple M2 Max", so="macOS 15.1", ram_mts=None, ram_inst=64,
                                        equipo_modo="M2Max-64GB-Metal"), "1gpu", "abc (1)", None)
-        self.assertEqual(f["nombre"], "Apple M2 Max (Metal)")
+        self.assertEqual(f["name"], "Apple M2 Max (Metal)")
         self.assertIn("64 GB RAM", f["chips"])
         self.assertNotIn("ram_mts", f["hardware"])
         self.valida(f)
         c = medir.armar_ficha(ctx_base([None], equipo_modo="5600X-16GB-CPU"), "1gpu", "abc (1)", None)
         self.assertEqual(c["hardware"]["backend"], "CPU")
-        self.assertEqual(c["hardware"]["modo_gpu"], "cpu")
+        self.assertEqual(c["hardware"]["gpu_mode"], "cpu")
         self.assertIn("solo CPU", c["chips"])
         self.valida(c)
 
     def test_dos_gpus_nvlink(self):
         d = medir.parsear_dispositivos(LISTAS["cuda2"])
-        f = medir.armar_ficha(ctx_base(d, nvlink="si", topo="NV4", equipo_modo="B-2gpu-layer-NVLink",
+        f = medir.armar_ficha(ctx_base(d, nvlink="yes", topo="NV4", equipo_modo="B-2gpu-layer-NVLink",
                                        args_modo=["-dev", "CUDA0/CUDA1", "-sm", "layer", "-ts", "1/1"]),
                               "2gpu-layer", "abc (1)", None)
         self.assertIn("NVLink (NV4)", f["chips"])
-        self.assertEqual(f["hardware"]["enlace_gpus"], "NVLink (NV4)")
+        self.assertEqual(f["hardware"]["gpu_link"], "NVLink (NV4)")
         self.assertEqual(len(f["hardware"]["gpus"]), 2)
-        self.assertIn("-sm layer", f["comando"])
+        self.assertIn("-sm layer", f["command"])
         self.valida(f)
 
 

@@ -154,11 +154,11 @@ Qué hace con cada modelo:
    quita `-ctk`/`-ctv` porque ese modo no admite caché KV cuantizada.
    Los modelos con `gpus_min = 2` solo se miden en los modos de 2 GPUs.
 3. Mide una vez por cada modo de GPU y guarda los resultados en `data/machines/<equipo>.json`: un archivo por equipo,
-   con su ficha y una fila por profundidad de contexto (mismo formato que las de la HP más `modo_gpu` y `nvlink`).
+   con su ficha y una fila por profundidad de contexto (mismo formato que las de la HP más `gpu_mode` y `nvlink`).
    Si se mide dos veces, la segunda queda como `run` 2 y la página muestra el promedio.
 4. La ficha del archivo tiene la CPU, la GPU, el driver, la RAM y su velocidad, el sistema y la versión de llama.cpp
    (como texto en `chips` y estructurada en `hardware`), y en 2 GPUs el modo y el enlace.
-   Si editás a mano `nombre`, `corto`, `notas` o algún dato de `hardware` que el script no detecta (por ejemplo `ram_canales`), se conservan.
+   Si editás a mano `name`, `short_name`, `notes` o algún dato de `hardware` que el script no detecta (por ejemplo `ram_channels`), se conservan.
 5. Al final corre `tools/build_index.py`, que valida todos los equipos y arma `data/index.json`.
    Si cambiás un archivo de `data/machines/` a mano, corré `python tools/build_index.py` antes de commitear;
    GitHub lo comprueba en cada push y en cada pull request (formato en `data/schema.json`).

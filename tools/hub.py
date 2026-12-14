@@ -40,7 +40,7 @@ import machine_from_issue as edi  # noqa: E402
 import build_index as gi  # noqa: E402
 
 MAX_ENVIO = 4 * 1024 * 1024   # 4 MB por envio
-VACIO = {"version_esquema": gi.VERSION, "aviso": "This hub has no machines yet.", "equipos": [], "mediciones": []}
+VACIO = {"schema_version": gi.VERSION, "notice": "This hub has no machines yet.", "machines": [], "measurements": []}
 
 
 def _hora():
@@ -74,7 +74,7 @@ class Central(ThreadingHTTPServer):
         """Arma data/index.json con los equipos que haya (por ejemplo si se copiaron archivos a mano)."""
         if not any((self.datos / "machines").glob("*.json")):
             return True
-        r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(self.datos)],
+        r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--migrate", "--data", str(self.datos)],
                            capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0 and not self.silencioso:
             print(f"[{_hora()}] WARNING: some machine files have errors; the page may be out of date:")
@@ -138,9 +138,9 @@ class Manejador(BaseHTTPRequestHandler):
             lista = []
             for f in sorted((datos / "machines").glob("*.json")):
                 try:
-                    d = json.loads(f.read_text(encoding="utf-8-sig"))
-                    lista.append({"id": f.stem, "name": d["equipo"].get("nombre", f.stem),
-                                  "measurements": len(d.get("mediciones", []))})
+                    d = gi.migrar_v1(json.loads(f.read_text(encoding="utf-8-sig")))
+                    lista.append({"id": f.stem, "name": d["machine"].get("name", f.stem),
+                                  "measurements": len(d.get("measurements", []))})
                 except (ValueError, KeyError, OSError):
                     lista.append({"id": f.stem, "error": "invalid file"})
             return self._json(200, {"ok": True, "machines": lista})
