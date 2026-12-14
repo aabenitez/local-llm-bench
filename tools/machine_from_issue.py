@@ -2,8 +2,10 @@
 """Turns an "Add my machine" issue into a file in data/machines/.
 
 It is run by the GitHub Action .github/workflows/machine-from-issue.yml when
-someone fills in the issue form and pastes their machine file (the one created
-by tools/measure.py or quick_bench). The script:
+someone fills in the issue form and pastes their machine file: usually the
+<machine>.share.json that tools/measure.py or quick_bench write for each run
+(only that run's measurements), or the whole data/machines/<machine>.json while
+it fits in an issue. The script:
 
   1. extracts the JSON from the issue body (the form's ```json block),
   2. converts it from format v1 (Spanish keys) if needed and validates it against data/schema.json,
@@ -43,7 +45,8 @@ class ErrorDatos(Exception):
 def extraer_json(cuerpo):
     """Saca el JSON del cuerpo del issue: el primer bloque ```json, o de la primera { a la ultima }."""
     if len(cuerpo) > MAX_CUERPO:
-        raise ErrorDatos("The issue is too long.")
+        raise ErrorDatos("The issue is too long. Paste the <machine>.share.json file that measure.py writes in "
+                         "results/quick/<date>_<machine>/: it has only the latest run. To send more, use a pull request.")
     m = re.search(r"```(?:json)?[ \t]*\r?\n(.*?)\r?\n[ \t]*```", cuerpo, re.S)
     txt = m.group(1) if m else ""
     if not txt.strip():

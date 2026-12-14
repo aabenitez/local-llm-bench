@@ -189,14 +189,16 @@ function LeerDocs {
     return $docs
 }
 # $srvEq: las mediciones de llama-server (measure.py --suite server) que ya tenia el archivo; se conservan
-function GuardarEquipoArchivo ($ficha, $filasEq, $srvEq) {
-    $ruta = Join-Path $DirEquipos ($ficha.id + ".json")
+# $ruta: por defecto data\machines\<id>.json
+function GuardarEquipoArchivo ($ficha, $filasEq, $srvEq, $ruta) {
+    if (-not $ruta) { $ruta = Join-Path $DirEquipos ($ficha.id + ".json") }
     $filasTxt = if ($filasEq.Count) { "[`n" + (($filasEq | ForEach-Object { "  " + (JObj $_) }) -join ",`n") + "`n ]" } else { "[]" }
     $txt = "{`n `"schema_version`": 2,`n `"machine`": " + (JPretty $ficha " ") + ",`n `"measurements`": " + $filasTxt
     $srvEq = @($srvEq | Where-Object { $_ })
     if ($srvEq.Count) { $txt += ",`n `"server_measurements`": [`n" + (($srvEq | ForEach-Object { "  " + (JObj $_) }) -join ",`n") + "`n ]" }
     $txt += "`n}`n"
     [IO.File]::WriteAllText($ruta, $txt, $Utf8)
+    return $txt.Length
 }
 # Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
 function ActualizarIndice ([bool]$mostrar) {
@@ -526,7 +528,7 @@ function FichaDe ($modo) {
 function GuardarModo ($modo) {
     $eqModo = EquipoDe $modo
     $srv = if ($docs.ContainsKey($eqModo) -and $docs[$eqModo].server_measurements) { @($docs[$eqModo].server_measurements) } else { @() }
-    GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.machine -eq $eqModo }) $srv
+    $null = GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.machine -eq $eqModo }) $srv
 }
 
 # ----------------------------- Bucle de modelos ------------------------------
@@ -648,3 +650,23 @@ Write-Host ""
 Log "Done: $ok ok, $fallos failed, $saltados skipped."
 Log "Raw results in: $Salida"
 if (-not $NoSave) { Log "Saved in: $DirEquipos  (open index.html through a local web server, see the README)" }
+
+# Archivo para compartir: la ficha y solo las mediciones de esta corrida. Es lo que se pega en el
+# formulario de GitHub; el archivo completo de data\machines crece con cada corrida y no entra en un issue.
+if (-not $NoSave -and $nuevas.Count) {
+    Write-Host ""
+    Log "To share the results on GitHub without git, open"
+    Log "  https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml"
+    Log "and paste the whole content of this file (only this run's measurements):"
+    foreach ($modo in $modosMedidos) {
+        $eqModo = EquipoDe $modo
+        $ruta = Join-Path $Salida ($eqModo + ".share.json")
+        $largo = GuardarEquipoArchivo (FichaDe $modo) @($nuevas | Where-Object { $_.machine -eq $eqModo }) @() $ruta
+        Log "  $ruta"
+        if ($largo -gt 63536) {
+            $msg = "{0}.share.json has {1} characters and GitHub issues allow 65536: it does not fit in the form. " -f $eqModo, $largo
+            Warn ($msg + "Send it with a pull request (the files in data\machines and data\index.json) or measure fewer models per run.")
+        }
+    }
+    Log "The full history of the machine stays in $DirEquipos."
+}

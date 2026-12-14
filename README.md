@@ -218,8 +218,9 @@ They use sample outputs from every backend, so they run without a GPU. GitHub ru
 1. Run `python tools/measure.py` on your PC (or `quick_bench.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
 2. Check the page locally (see [Usage, section 2](#2-see-the-results-page)).
 3. Share it:
-   - **Without git:** paste the machine file in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
-     A bot validates it and opens the pull request.
+   - **Without git:** paste `<machine>.share.json` in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
+     `measure.py` and `quick_bench` write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
+     only that run's measurements, so it fits in an issue (GitHub allows 65,536 characters). A bot validates it and opens the pull request.
    - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
    - **Only on your network:** upload it to a local hub with `--upload` (see [Usage, section 3](#3-collect-results-from-several-pcs-toolshubpy)).
 
