@@ -35,6 +35,7 @@
    .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
    .\quick_bench.ps1 -Suite all                     # also load time, time to first token and concurrency
    .\quick_bench.ps1 -NoLive                        # without the live status line (temperature, power, VRAM)
+   .\quick_bench.ps1 -Strict                        # stops if a check before measuring gives a warning
 
  While llama-bench runs it samples the GPU with nvidia-smi (about 10 times per
  second) and saves, per row, the peak VRAM, the average power while reading and
@@ -67,6 +68,8 @@ param(
     [switch]$NoSave,                            # changes nothing in data\
     [switch]$NoTelemetry,                       # do not sample peak VRAM, power and temperature with nvidia-smi
     [switch]$NoLive,                            # do not show the live status line (temperature, power, VRAM)
+    [switch]$NoChecks,                          # skip the machine checks before measuring (tools\checks.py)
+    [switch]$Strict,                            # stop if a check before measuring gives a warning
     [ValidateSet("bench", "server", "all")]
     [string]$Suite       = "bench"              # server/all: also load time, time to first token and concurrency
                                                 # through llama-server (runs tools\measure.py --suite server; needs Python)
@@ -595,6 +598,41 @@ Log "Modes:       $($modos -join ' ')"
 Log "llama-bench: $benchExe"
 Log "Parameters:  -fa $($fas -join ',') -p $PP -n $TG -d $($depths -join ',') -r $Reps"
 Log "Output:      $Salida"
+
+# ----------------------------- Controles antes de medir ----------------------
+# RAM mas lenta que en los resultados guardados (EXPO/XMP), bateria, plan de
+# energia, CPU ocupada, otros programas de LLM y estado de la GPU (temperatura,
+# VRAM en uso, limite de potencia, ancho PCIe). Los hace tools\checks.py.
+if (-not $NoChecks) {
+    $py = BuscarPython
+    if (-not $py) {
+        Warn "Python not found: the checks before measuring are skipped (tools\checks.py)."
+    } else {
+        Write-Host ""
+        $txt = (& $py (Join-Path $PSScriptRoot "tools\checks.py") --json --gpus ($listaGpus -join ',') --machine $Machine --data $Data 2>$null) -join "`n"
+        $controles = @()
+        # En PowerShell 5.1 un arreglo JSON llega como un solo objeto: ForEach-Object lo abre
+        try { $controles = @(($txt | ConvertFrom-Json) | ForEach-Object { $_ }) } catch { Warn "tools\checks.py did not answer; checks skipped." }
+        if ($controles.Count) {
+            [IO.File]::WriteAllText((Join-Path $Salida "checks.json"), $txt + "`n", $Utf8)
+            Log "Checks before measuring:"
+            $nAvisos = 0
+            foreach ($c in $controles) {
+                if ($c.level -eq "warning") { Warn $c.text; $nAvisos++ } else { Log ("  ok  " + $c.text) }
+            }
+            if ($nAvisos) {
+                Warn "$nAvisos check(s) with warnings: the results may be lower than this machine can do."
+                if ($Strict) {
+                    Err "Stopped by -Strict: fix the warnings above, or run without -Strict."
+                    foreach ($k in $envOriginal.Keys) {
+                        if ($null -eq $envOriginal[$k]) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue } else { Set-Item "Env:$k" $envOriginal[$k] }
+                    }
+                    exit 1
+                }
+            }
+        }
+    }
+}
 
 # ----------------------------- Lista de modelos ------------------------------
 $lista = @()

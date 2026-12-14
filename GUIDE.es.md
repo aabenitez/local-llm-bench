@@ -114,6 +114,10 @@ y al generar (`pp_power_w`, `tg_power_w`) y la temperatura máxima (`temp_max_c`
 **Memoria y consumo**. `--no-telemetry` la desactiva. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
+Antes de medir, `tools/checks.py` busca lo que hace que una corrida dé menos de lo que el equipo puede, y avisa:
+RAM más lenta que en los resultados guardados del equipo (EXPO/XMP apagado, por ejemplo después de actualizar la BIOS), notebook con batería o plan de ahorro de energía, CPU ocupada o poca RAM libre, otros programas de LLM abiertos (`llama-server`, Ollama, LM Studio…) y, con NVIDIA, una GPU todavía caliente, VRAM ya ocupada, GPU en uso, límite de potencia por debajo del de fábrica o enlace PCIe más angosto que la ranura.
+Los resultados quedan en `checks.json` dentro de la carpeta de la corrida (`results/quick/…`). La medición sigue igual; `--strict` la detiene y `--no-checks` los saltea. `python tools/checks.py` hace solo los controles.
+
 Con `--suite server` (o `--suite all`) también mide a través de `llama-server`, como lo usaría un chat
 (`tools/server_bench.py`). Para cada modelo levanta `llama-server` con los mismos flags, `-np 8` y caché KV unificada,
 y mide:
@@ -161,6 +165,8 @@ quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos m
 | `-NoSave` | no | Mide sin tocar `data/`. |
 | `-NoTelemetry` | no | No muestrea VRAM máxima, consumo y temperatura con `nvidia-smi`. |
 | `-NoLive` | no | No muestra la línea de estado en vivo (temperatura, potencia, VRAM y fase, cada un segundo). |
+| `-NoChecks` | no | No hace los controles del equipo antes de medir (`tools/checks.py`, necesita Python; ver `measure.py` arriba). |
+| `-Strict` | no | Se detiene si un control antes de medir da una advertencia. |
 | `-Suite` | `bench` | `server` o `all`: también tiempo de carga, primer token y concurrencia con `llama-server` (corre `tools/measure.py --suite server`, necesita Python). |
 
 Qué hace con cada modelo:

@@ -41,6 +41,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
+import checks as chk  # noqa: E402
 import server_bench as sb  # noqa: E402
 
 # Modelos medidos en la HP (nombres de models.txt): el grupo por defecto
@@ -853,6 +854,9 @@ def main():
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
                          "through llama-server; all: both")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
+    ap.add_argument("--no-checks", action="store_true",
+                    help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
+    ap.add_argument("--strict", action="store_true", help="stop if a check before measuring gives a warning")
     ap.add_argument("--no-share", action="store_true",
                     help="do not write <machine>.share.json nor print the form instructions (quick_bench does it)")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
@@ -951,6 +955,16 @@ def main():
         log(f"Server tests: TTFT with {', '.join(map(str, sb.PROMPTS_TTFT))} tokens; "
             f"{', '.join(map(str, sb.USUARIOS))} users ({sb.PROMPT_CONC} + {sb.GEN_CONC} tokens each)")
     log(f"Models:      {', '.join(m['nombre'] for m in lista) or 'none'}")
+    controles = []
+    if not a.no_checks:
+        indices = [int(re.sub(r"\D", "", d["id"]) or 0) for d in ([d0, d1] if d1 and modos != ["1gpu"] else [d0])
+                   if d] if backend == "CUDA" else []
+        print()
+        controles = chk.controlar(ram_mts, Path(a.data) / "machines", base, indices)
+        n_avisos = chk.mostrar(controles, log, aviso)
+        if n_avisos and a.strict and not a.list:
+            error("Stopped by --strict: fix the warnings above, or run without --strict.")
+            return 1
     if a.list:
         return 0
     if not lista:
@@ -967,6 +981,8 @@ def main():
     nuevas, nuevas_srv = [], []
     salida = RAIZ / "results" / "quick" / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{base}"
     salida.mkdir(parents=True, exist_ok=True)
+    if controles:
+        chk.guardar(controles, salida / "checks.json")
     ok = fallos = saltados = 0
     build = "?"
 
