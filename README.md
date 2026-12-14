@@ -114,6 +114,7 @@ and `data/index.json` is rebuilt automatically.
 | `--nvlink auto\|yes\|no` | `auto` | Forces the NVLink state if detection fails (NVIDIA, 2 GPUs) |
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature with `nvidia-smi` (NVIDIA only) |
+| `--no-live` | | Does not show the live status line (time, temperature, power, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
 | `--suite bench\|server\|all` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both |
 | `--server PATH` | next to `llama-bench` | Path to `llama-server` (also `LLAMA_SERVER`) |
 | `--no-save` | | Measures without touching `data/` |
@@ -126,7 +127,7 @@ and `data/index.json` is rebuilt automatically.
 
 On **Windows with NVIDIA** there is also `quick_bench.bat`, the original PowerShell version. It produces the same files
 and accepts the same options with PowerShell names: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
+`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
 (`-Only all` = every model). Like `measure.py`, it samples the GPU (VRAM, power, temperature) while measuring; `-Suite server`
 runs `tools/measure.py --suite server` with the same machine, models and modes (needs Python).
 

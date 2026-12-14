@@ -161,6 +161,7 @@ quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: with 2 GPUs, only those
 | `-Bench` | searched | Path to `llama-bench.exe`. It is also searched in `LLAMA_DIR`, in the PATH and next to `llama-server.exe`. |
 | `-NoSave` | off | Measures without touching `data/`. |
 | `-NoTelemetry` | off | Does not sample peak VRAM, power and temperature with `nvidia-smi`. |
+| `-NoLive` | off | Does not show the live status line (temperature, power, VRAM and phase, every second). |
 | `-Suite` | `bench` | `server` or `all`: also load time, time to first token and concurrency through `llama-server` (runs `tools/measure.py --suite server`, needs Python). |
 
 What it does with each model:
