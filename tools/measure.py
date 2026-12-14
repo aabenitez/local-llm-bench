@@ -563,6 +563,25 @@ def leer_docs(dir_equipos):
     return docs
 
 
+LIMITE_ISSUE = 65536    # caracteres que admite GitHub en el cuerpo de un issue
+MARGEN_ISSUE = 2000     # lo que ocupan los titulos y el resto del formulario
+
+
+def archivo_para_compartir(carpeta, ficha, filas, filas_srv):
+    """Escribe <equipo>.share.json en la carpeta de la corrida: la ficha y solo las mediciones nuevas.
+
+    Es lo que se pega en el formulario de GitHub: el archivo completo de data/machines/ crece con cada
+    corrida y termina pasando el limite de un issue. Del otro lado se suman sin repetir (machine_from_issue).
+    Devuelve (ruta, cantidad de caracteres)."""
+    doc = {"schema_version": gi.VERSION, "machine": ficha, "measurements": list(filas)}
+    if filas_srv:
+        doc["server_measurements"] = list(filas_srv)
+    txt = gi.volcar_equipo(doc)
+    ruta = Path(carpeta) / f"{ficha['id']}.share.json"
+    ruta.write_text(txt, encoding="utf-8", newline="\n")
+    return ruta, len(txt)
+
+
 def guardar_equipo(dir_equipos, ficha, filas, filas_srv=None):
     doc = {"schema_version": gi.VERSION, "machine": ficha, "measurements": filas}
     if filas_srv:
@@ -1040,9 +1059,20 @@ def main():
         print()
         log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")
-        log("and paste the whole content of:")
+        log("and paste the whole content of this file (only this run's measurements):")
+        grandes = []
         for eq in medidos:
-            log(f"  {dir_eq / (eq + '.json')}")
+            ruta, largo = archivo_para_compartir(salida, docs[eq]["machine"],
+                                                 [f for f in nuevas if f["machine"] == eq],
+                                                 [f for f in nuevas_srv if f["machine"] == eq])
+            log(f"  {ruta}")
+            if largo > LIMITE_ISSUE - MARGEN_ISSUE:
+                grandes.append((ruta.name, largo))
+        for nombre, largo in grandes:
+            aviso(f"{nombre} has {largo:,} characters and GitHub issues allow {LIMITE_ISSUE:,}: it does not fit in the form. "
+                  "Send it with a pull request (the files in data/machines/ and data/index.json) or with a hub "
+                  "(--upload), or measure fewer models per run.")
+        log(f"The full history of the machine stays in {dir_eq}.")
     return 0 if fallos == 0 else 2
 
 

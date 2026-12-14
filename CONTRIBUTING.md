@@ -14,11 +14,15 @@ Every machine adds value: desktops, laptops, mini PCs, Macs, servers, any GPU or
    python tools/measure.py            # measure (the first run downloads the models)
    ```
 
-3. Share the file it creates, `data/machines/<your-machine>.json`, in one of two ways:
+3. Share the results in one of two ways:
    - **Without git:** open the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
-     form and paste the whole file. A bot validates it and opens the pull request for you.
+     form and paste the whole content of `<your-machine>.share.json`. At the end, `measure.py` prints its path
+     (`results/quick/<date>_<machine>/`): it has your machine card and only that run's measurements, so it fits in an issue
+     even after many runs. A bot validates it and opens the pull request for you.
      If something is wrong, it explains what in a comment; edit the issue to retry.
-   - **With git:** open a pull request with that file and `data/index.json`
+     If a single run is too big for an issue (more than 65,536 characters, for example many models with `--suite all`),
+     `measure.py` warns you: use a pull request or measure fewer models per run.
+   - **With git:** open a pull request with `data/machines/<your-machine>.json` and `data/index.json`
      (run `python tools/build_index.py` first).
 
 By sharing results you agree to publish them under [CC BY 4.0](LICENSE-DATA); code contributions are accepted under the [MIT License](LICENSE).
@@ -53,11 +57,15 @@ Cada equipo suma: PCs de escritorio, notebooks, mini PCs, Macs, servidores, cual
    python tools/measure.py            # mide (la primera vez descarga los modelos)
    ```
 
-3. Compartí el archivo que crea, `data/machines/<tu-equipo>.json`, de una de estas dos formas:
+3. Compartí los resultados de una de estas dos formas:
    - **Sin git:** abrí el formulario [Add my machine / Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
-     y pegá el archivo completo. Un bot lo valida y abre el pull request por vos.
+     y pegá todo el contenido de `<tu-equipo>.share.json`. Al terminar, `measure.py` muestra dónde está
+     (`results/quick/<fecha>_<equipo>/`): tiene la ficha del equipo y solo las mediciones de esa corrida, así que entra en
+     un issue aunque hayas medido muchas veces. Un bot lo valida y abre el pull request por vos.
      Si algo está mal, lo explica en un comentario; editá el issue para reintentar.
-   - **Con git:** abrí un pull request con ese archivo y `data/index.json`
+     Si una sola corrida no entra en un issue (más de 65.536 caracteres, por ejemplo muchos modelos con `--suite all`),
+     `measure.py` te avisa: usá un pull request o medí menos modelos por corrida.
+   - **Con git:** abrí un pull request con `data/machines/<tu-equipo>.json` y `data/index.json`
      (antes corré `python tools/build_index.py`).
 
 Al compartir resultados aceptás publicarlos bajo [CC BY 4.0](LICENSE-DATA); las contribuciones de código se aceptan bajo la [licencia MIT](LICENSE).

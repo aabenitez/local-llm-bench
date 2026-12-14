@@ -183,6 +183,57 @@ class Telemetria(unittest.TestCase):
         self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0), (2, "generation", 4000.0, None, 60.0)])
 
 
+class Compartir(unittest.TestCase):
+    """El archivo <equipo>.share.json: solo la ultima corrida, para pegar en el formulario de GitHub."""
+
+    def setUp(self):
+        import shutil
+        import tempfile
+        self.tmp = Path(tempfile.mkdtemp())
+        shutil.copytree(AQUI.parent / "data", self.tmp / "data")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.real = json.loads((AQUI.parent / "data" / "machines" / "7800X3D-32GB-RTX3090.json").read_text(encoding="utf-8"))
+
+    def ultima_corrida(self):
+        """Las filas de la ultima corrida del archivo real: la de mayor 'run' de llama-bench y todas las del servidor."""
+        ult = max(m["run"] for m in self.real["measurements"])
+        return ([m for m in self.real["measurements"] if m["run"] == ult],
+                [m for m in self.real.get("server_measurements", []) if m["run"] == 1])
+
+    def test_solo_las_filas_nuevas(self):
+        filas, srv = self.ultima_corrida()
+        ruta, largo = medir.archivo_para_compartir(self.tmp, self.real["machine"], filas, srv)
+        self.assertEqual(ruta.name, "7800X3D-32GB-RTX3090.share.json")
+        doc = json.loads(ruta.read_text(encoding="utf-8"))
+        self.assertEqual((len(doc["measurements"]), len(doc["server_measurements"])), (len(filas), len(srv)))
+        self.assertEqual(largo, len(ruta.read_text(encoding="utf-8")))
+        # Una corrida de 14 modelos con el servidor entra en un issue; el archivo completo ya no
+        self.assertLess(largo, medir.LIMITE_ISSUE - medir.MARGEN_ISSUE)
+        self.assertGreater(len(gi.volcar_equipo(self.real)), medir.LIMITE_ISSUE)
+        sin_srv = json.loads(medir.archivo_para_compartir(self.tmp, self.real["machine"], filas, [])[0].read_text(encoding="utf-8"))
+        self.assertNotIn("server_measurements", sin_srv)
+
+    def test_el_formulario_lo_suma(self):
+        import machine_from_issue as edi
+        from test_machine_from_issue import cuerpo_issue
+        filas, srv = self.ultima_corrida()
+        # El repo todavia no tiene esa corrida: se la saca del archivo de la copia
+        ruta_eq = self.tmp / "data" / "machines" / "7800X3D-32GB-RTX3090.json"
+        viejo = json.loads(ruta_eq.read_text(encoding="utf-8"))
+        ids = {m["id"] for m in filas + srv}
+        viejo["measurements"] = [m for m in viejo["measurements"] if m["id"] not in ids]
+        viejo["server_measurements"] = [m for m in viejo.get("server_measurements", []) if m["id"] not in ids]
+        ruta_eq.write_text(gi.volcar_equipo(viejo), encoding="utf-8", newline="\n")
+        ruta, _ = medir.archivo_para_compartir(self.tmp, self.real["machine"], filas, srv)
+        cuerpo = cuerpo_issue(json.loads(ruta.read_text(encoding="utf-8")))
+        self.assertLess(len(cuerpo), medir.LIMITE_ISSUE)
+        res = edi.procesar(cuerpo, self.tmp / "data")
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["added"], res["duplicates"]), (len(filas) + len(srv), 0))
+        # Volver a mandarlo no agrega nada
+        self.assertFalse(edi.procesar(cuerpo, self.tmp / "data")["ok"])
+
+
 class Fichas(unittest.TestCase):
     def valida(self, ficha):
         errores = []

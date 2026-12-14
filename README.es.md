@@ -217,8 +217,9 @@ Usan salidas de ejemplo de cada backend, así que corren sin GPU. GitHub las cor
 1. Correr `python tools/measure.py` en tu PC (o `quick_bench.bat` en Windows + NVIDIA). Crea o actualiza `data/machines/<equipo>.json` y regenera `data/index.json`.
 2. Revisar la página localmente (ver [Uso, sección 2](#2-ver-la-página-de-resultados)).
 3. Compartirlo:
-   - **Sin git:** pegar el archivo del equipo en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
-     Un bot lo valida y abre el pull request.
+   - **Sin git:** pegar `<equipo>.share.json` en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
+     `measure.py` y `quick_bench` lo escriben en cada corrida en `results/quick/<fecha>_<equipo>/` y muestran dónde está: tiene
+     solo las mediciones de esa corrida, así que entra en un issue (GitHub admite 65.536 caracteres). Un bot lo valida y abre el pull request.
    - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `data/schema.json`.
    - **Solo en tu red:** subirlo a una central local con `--upload` (ver [Uso, sección 3](#3-juntar-resultados-de-varias-pcs-toolshubpy)).
 
