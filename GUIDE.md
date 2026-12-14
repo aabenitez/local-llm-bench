@@ -114,6 +114,17 @@ and the highest temperature (`temp_max_c`). The page shows them in **Memory and 
 On Linux, RAM speed comes from `dmidecode`, which needs root: otherwise it is left blank and can be added by hand
 to `hardware.ram_mts` in the machine file (it is kept).
 
+With `--suite server` (or `--suite all`) it also measures through `llama-server`, the way a chat would use it
+(`tools/server_bench.py`). For each model it starts `llama-server` with the same flags, `-np 8` and a unified KV cache,
+and measures:
+- **load time**: seconds until `/health` answers (the model file is usually already in the OS cache);
+- **time to first token**: a new prompt of exactly 512, 4096 and 16384 tokens, without prompt cache, 3 times each;
+- **concurrency**: 1, 2, 4 and 8 requests at once (512 input and 128 output tokens each), twice each:
+  total tokens/s, tokens/s per user and average time to first token.
+
+These numbers include the HTTP server and the sharing between slots, so they are saved apart, in
+`server_measurements` of the machine file, and the page shows them in their own card.
+
 On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `quick_bench`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
 

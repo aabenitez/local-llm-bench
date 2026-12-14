@@ -113,6 +113,8 @@ and `data/index.json` is rebuilt automatically.
 | `--nvlink auto\|yes\|no` | `auto` | Forces the NVLink state if detection fails (NVIDIA, 2 GPUs) |
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature with `nvidia-smi` (NVIDIA only) |
+| `--suite bench\|server\|all` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both |
+| `--server PATH` | next to `llama-bench` | Path to `llama-server` (also `LLAMA_SERVER`) |
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
 | `--token T` | | Hub token, needed with `--upload` when the hub runs with `--lan` |

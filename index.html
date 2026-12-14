@@ -81,6 +81,9 @@
   .lang select { font: inherit; color: var(--fg); background: transparent; border: 0; padding: 2px 2px; cursor: pointer; outline: none; }
   .lang option { color: var(--fg); background: var(--panel); }
   #energia th:nth-child(2), #energia td:nth-child(2) { text-align: right; }
+  #servidor th, #servidor td { text-align: right; }
+  #servidor tr:first-child th:first-child, #servidor td:first-child { text-align: left; }
+  #servidor th.grp { text-align: center; border-bottom: 0; }
   .h2b { margin-top: 24px; }
   .chart .limit { stroke: var(--bad); stroke-dasharray: 5 4; }
   .chart text.limit-txt { fill: var(--bad); }
@@ -168,6 +171,20 @@
     <div class="chart" id="chart-vram"></div>
   </section>
 
+  <section class="card" id="servidor" hidden>
+    <h2 data-i18n="srv_title">Como servidor: carga, primera respuesta y varios usuarios</h2>
+    <p class="sub" data-i18n="srv_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead id="srv-head"></thead>
+        <tbody id="tabla-srv"></tbody>
+      </table>
+    </div>
+    <h2 class="h2b" data-i18n="users_title">Varios usuarios a la vez</h2>
+    <p class="sub" data-i18n="users_sub"></p>
+    <div class="chart" id="chart-users"></div>
+  </section>
+
   <section class="card" id="fa" hidden>
     <h2 data-i18n="fa_title">Efecto de flash attention</h2>
     <p class="note" id="fa-note"></p>
@@ -241,6 +258,18 @@
       vram_sub: 'Cada punto es un modelo: más a la izquierda usa menos memoria con 16k de contexto, y más arriba genera más rápido con contexto vacío. La línea marca la VRAM de la GPU.',
       aria_vram: 'VRAM usada con 16k de contexto frente a la generación con contexto vacío, por modelo',
       vram_limit: '{v} GiB de VRAM',
+      srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
+      srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
+      th_load: 'Carga',
+      g_ttft: 'Primer token',
+      g_users: 'tok/s en total según usuarios',
+      users_title: 'Varios usuarios a la vez',
+      users_sub: 'Tokens por segundo sumando todos los usuarios. Si la línea sube, el modelo aprovecha mejor la GPU al atender a varios; cada usuario ve menos velocidad que si estuviera solo.',
+      aria_users: 'Tokens por segundo en total con 1, 2, 4 y 8 usuarios a la vez',
+      users_n: '{n} usuarios',
+      user_1: '1 usuario',
+      tip_total: '{v} tok/s en total',
+      tip_each: '{v} tok/s cada uno',
       ax_vram: 'VRAM con 16k (GiB)',
       ax_tg: 'tg vacío (tok/s)',
     },
@@ -282,6 +311,18 @@
       vram_sub: 'Each dot is a model: further left uses less memory with 16k of context, and higher up generates faster with an empty context. The line marks the GPU\'s VRAM.',
       aria_vram: 'VRAM used with 16k of context vs. generation with an empty context, by model',
       vram_limit: '{v} GiB of VRAM',
+      srv_title: 'As a server: load time, first response and several users',
+      srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
+      th_load: 'Load',
+      g_ttft: 'First token',
+      g_users: 'Total tok/s by number of users',
+      users_title: 'Several users at once',
+      users_sub: 'Tokens per second adding all users. If the line goes up, the model makes better use of the GPU when serving several; each user sees less speed than if they were alone.',
+      aria_users: 'Total tokens per second with 1, 2, 4 and 8 users at once',
+      users_n: '{n} users',
+      user_1: '1 user',
+      tip_total: '{v} tok/s in total',
+      tip_each: '{v} tok/s each',
       ax_vram: 'VRAM at 16k (GiB)',
       ax_tg: 'tg empty (tok/s)',
     },
@@ -323,6 +364,18 @@
       vram_sub: 'Cada ponto é um modelo: mais à esquerda usa menos memória com 16k de contexto, e mais acima gera mais rápido com contexto vazio. A linha marca a VRAM da GPU.',
       aria_vram: 'VRAM usada com 16k de contexto versus geração com contexto vazio, por modelo',
       vram_limit: '{v} GiB de VRAM',
+      srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
+      srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
+      th_load: 'Carga',
+      g_ttft: 'Primeiro token',
+      g_users: 'tok/s no total por usuários',
+      users_title: 'Vários usuários ao mesmo tempo',
+      users_sub: 'Tokens por segundo somando todos os usuários. Se a linha sobe, o modelo aproveita melhor a GPU ao atender vários; cada usuário vê menos velocidade do que se estivesse sozinho.',
+      aria_users: 'Tokens por segundo no total com 1, 2, 4 e 8 usuários ao mesmo tempo',
+      users_n: '{n} usuários',
+      user_1: '1 usuário',
+      tip_total: '{v} tok/s no total',
+      tip_each: '{v} tok/s cada um',
       ax_vram: 'VRAM com 16k (GiB)',
       ax_tg: 'tg vazio (tok/s)',
     },
@@ -364,6 +417,18 @@
       vram_sub: 'Jeder Punkt ist ein Modell: weiter links braucht es mit 16k Kontext weniger Speicher, weiter oben generiert es mit leerem Kontext schneller. Die Linie zeigt den VRAM der GPU.',
       aria_vram: 'Belegter VRAM mit 16k Kontext im Vergleich zur Generierung mit leerem Kontext, pro Modell',
       vram_limit: '{v} GiB VRAM',
+      srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
+      srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
+      th_load: 'Laden',
+      g_ttft: 'Erstes Token',
+      g_users: 'tok/s gesamt nach Nutzern',
+      users_title: 'Mehrere Nutzer gleichzeitig',
+      users_sub: 'Tokens pro Sekunde, summiert über alle Nutzer. Steigt die Linie, nutzt das Modell die GPU bei mehreren Nutzern besser aus; jeder Einzelne sieht weniger Tempo, als wenn er allein wäre.',
+      aria_users: 'Tokens pro Sekunde gesamt mit 1, 2, 4 und 8 gleichzeitigen Nutzern',
+      users_n: '{n} Nutzer',
+      user_1: '1 Nutzer',
+      tip_total: '{v} tok/s gesamt',
+      tip_each: '{v} tok/s pro Nutzer',
       ax_vram: 'VRAM bei 16k (GiB)',
       ax_tg: 'tg leer (tok/s)',
     },
@@ -405,6 +470,18 @@
       vram_sub: 'Chaque point est un modèle : plus à gauche, il utilise moins de mémoire avec 16k de contexte ; plus haut, il génère plus vite avec un contexte vide. La ligne indique la VRAM du GPU.',
       aria_vram: 'VRAM utilisée avec 16k de contexte face à la génération avec un contexte vide, par modèle',
       vram_limit: '{v} Gio de VRAM',
+      srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
+      srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
+      th_load: 'Chargement',
+      g_ttft: 'Premier token',
+      g_users: 'tok/s au total selon les utilisateurs',
+      users_title: 'Plusieurs utilisateurs à la fois',
+      users_sub: 'Tokens par seconde en additionnant tous les utilisateurs. Si la ligne monte, le modèle exploite mieux le GPU en servant plusieurs personnes ; chacune voit moins de vitesse que si elle était seule.',
+      aria_users: 'Tokens par seconde au total avec 1, 2, 4 et 8 utilisateurs à la fois',
+      users_n: '{n} utilisateurs',
+      user_1: '1 utilisateur',
+      tip_total: '{v} tok/s au total',
+      tip_each: '{v} tok/s chacun',
       ax_vram: 'VRAM à 16k (Gio)',
       ax_tg: 'tg vide (tok/s)',
     },
@@ -446,6 +523,18 @@
       vram_sub: 'हर बिंदु एक मॉडल है: जितना बाईं ओर, 16k कॉन्टेक्स्ट पर उतनी कम मेमोरी; जितना ऊपर, खाली कॉन्टेक्स्ट पर उतना तेज़ जनरेशन। रेखा GPU की VRAM दिखाती है।',
       aria_vram: 'हर मॉडल के लिए 16k कॉन्टेक्स्ट पर इस्तेमाल हुई VRAM बनाम खाली कॉन्टेक्स्ट पर जनरेशन',
       vram_limit: '{v} GiB VRAM',
+      srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
+      srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
+      th_load: 'लोड',
+      g_ttft: 'पहला टोकन',
+      g_users: 'उपयोगकर्ताओं के अनुसार कुल tok/s',
+      users_title: 'एक साथ कई उपयोगकर्ता',
+      users_sub: 'सभी उपयोगकर्ताओं को जोड़कर टोकन प्रति सेकंड। अगर रेखा ऊपर जाती है, तो मॉडल कई लोगों को सेवा देते समय GPU का बेहतर इस्तेमाल करता है; हर उपयोगकर्ता को अकेले होने की तुलना में कम स्पीड मिलती है।',
+      aria_users: 'एक साथ 1, 2, 4 और 8 उपयोगकर्ताओं के साथ कुल टोकन प्रति सेकंड',
+      users_n: '{n} उपयोगकर्ता',
+      user_1: '1 उपयोगकर्ता',
+      tip_total: 'कुल {v} tok/s',
+      tip_each: 'हर एक {v} tok/s',
       ax_vram: '16k पर VRAM (GiB)',
       ax_tg: 'tg खाली (tok/s)',
     },
@@ -487,6 +576,18 @@
       vram_sub: '每个点代表一个模型：越靠左，16k 上下文时占用显存越少；越靠上，空上下文时生成越快。竖线标出 GPU 的显存容量。',
       aria_vram: '各模型在 16k 上下文时的显存占用与空上下文时的生成速度',
       vram_limit: '{v} GiB 显存',
+      srv_title: '作为服务器：加载时间、首次响应和多用户',
+      srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
+      th_load: '加载',
+      g_ttft: '首个 token',
+      g_users: '按用户数的总 tok/s',
+      users_title: '多个用户同时使用',
+      users_sub: '所有用户合计的每秒 token 数。曲线越往上，说明模型在同时服务多人时越能充分利用 GPU；每个用户看到的速度会比单独使用时低。',
+      aria_users: '同时 1、2、4 和 8 个用户时的总每秒 token 数',
+      users_n: '{n} 个用户',
+      user_1: '1 个用户',
+      tip_total: '总计 {v} tok/s',
+      tip_each: '每人 {v} tok/s',
       ax_vram: '16k 时显存 (GiB)',
       ax_tg: 'tg 空 (tok/s)',
     },
@@ -558,6 +659,9 @@
   const depthLabel = (d) => d === 0 ? t('empty') : (d / 1024) + 'k';
 
   let allRows = [];     // todas las mediciones de data/index.json
+  let allSrv = [];      // mediciones con llama-server (server_measurements)
+  let srvModels = [];   // [{name, color, dash, load, ttft:{prompt:ms}, tot:{users:tok/s}, usr:{users:tok/s}}] del equipo actual
+  const PROMPTS = [512, 4096, 16384], USERS = [1, 2, 4, 8];
   let equipos = [];     // [{id, name, chips, command, notes}] solo los que tienen datos
   let current = null;   // id del equipo que se muestra
   let models = [];      // [{name, quant, size, color, dash, tg:{depth:v}, pp:{depth:v}}] del equipo actual
@@ -608,22 +712,45 @@
     return g.length ? g.reduce((s, x) => s + x, 0) : null;
   };
 
-  function setup(rows, meta) {
+  function srvModelsOf(id) {
+    const rs = allSrv.filter((r) => r.machine === id);
+    const names = [];
+    rs.forEach((r) => { if (!names.includes(r.model)) names.push(r.model); });
+    const avg = (sel, f) => { const v = sel.map(f).filter((x) => x != null && isFinite(x)); return v.length ? mean(v) : null; };
+    return names.map((name) => {
+      const ms = rs.filter((r) => r.model === name);
+      const by = (test, key, xs, f) => Object.fromEntries(xs.map((x) => [x, avg(ms.filter((r) => r.test === test && +r[key] === x), f)]));
+      return {
+        name, ...style[name],
+        load: avg(ms.filter((r) => r.test === 'load'), (r) => +r.load_s),
+        ttft: by('ttft', 'prompt_tokens', PROMPTS, (r) => +r.ttft_ms),
+        tot: by('concurrency', 'users', USERS, (r) => +r.total_tps),
+        usr: by('concurrency', 'users', USERS, (r) => r.user_tps == null ? null : +r.user_tps),
+      };
+    });
+  }
+
+  function setup(rows, meta, srv) {
     // Las filas sin "machine" se asignan al primer equipo declarado
     const first = meta.length ? meta[0].id : 'no-machine';
     allRows = rows.map((r) => (r.machine ? r : { ...r, machine: first }));
-    const conDatos = Array.from(new Set(allRows.map((r) => r.machine)));
+    allSrv = (srv || []).filter((r) => r && r.machine);
+    const conDatos = Array.from(new Set(allRows.concat(allSrv).map((r) => r.machine)));
     equipos = meta.filter((e) => conDatos.includes(e.id));
     conDatos.filter((id) => !equipos.some((e) => e.id === id))
       .forEach((id) => equipos.push({ id, name: id, chips: [id], command: '', notes: [] }));
     const names = [];
     allRows.forEach((r) => { if (String(r.flash_attn) === 'on' && !names.includes(r.model)) names.push(r.model); });
+    allSrv.forEach((r) => { if (!names.includes(r.model)) names.push(r.model); });
     names.forEach((n, i) => { style[n] = { color: COLORS[i % COLORS.length], dash: DASHES[Math.floor(i / COLORS.length) % DASHES.length] }; });
     const fromHash = decodeURIComponent((location.hash.match(/(?:machine|equipo)=([^&]+)/) || [])[1] || '');
     current = equipos.some((e) => e.id === fromHash) ? fromHash : (equipos.length ? equipos[equipos.length - 1].id : null);
   }
 
-  function prepare() { models = current ? modelsOf(rowsOf(current)) : []; }
+  function prepare() {
+    models = current ? modelsOf(rowsOf(current)) : [];
+    srvModels = current ? srvModelsOf(current) : [];
+  }
 
   function swatch(m) {
     const s = svg('svg', { width: 22, height: 10, viewBox: '0 0 22 10', 'aria-hidden': 'true' });
@@ -704,10 +831,14 @@
     return out;
   }
 
-  function lineChart(host, field, label, log) {
+  // ej (opcional): otro eje x. { xs, lab: (x) => texto, ctx: (x) => texto del tooltip, list: modelos }
+  function lineChart(host, field, label, log, ej) {
     host.replaceChildren();
-    const shown = models.filter((m) => !hidden.has(m.name));
-    const vals = shown.flatMap((m) => DEPTHS.map((d) => m[field][d]).filter((v) => v != null));
+    const XS = (ej && ej.xs) || DEPTHS;
+    const lab = (ej && ej.lab) || depthLabel;
+    const ctxTxt = (ej && ej.ctx) || ((d) => d === 0 ? t('ctx_empty') : t('ctx_k', { d: depthLabel(d) }));
+    const shown = ((ej && ej.list) || models).filter((m) => !hidden.has(m.name));
+    const vals = shown.flatMap((m) => XS.map((d) => m[field][d]).filter((v) => v != null));
     if (!vals.length) { host.appendChild(el('p', { class: 'sub' }, t('no_sel'))); return; }
     const W = Math.max(280, host.clientWidth), H = 280, mt = 10, mb = 30, mr = 16;
     const lo = Math.min(...vals), hi = Math.max(...vals);
@@ -723,19 +854,19 @@
       y = (v) => H - mb - v / top * (H - mb - mt);
     }
     const ml = 14 + Math.max(...ticks.map((t) => f0(t).length)) * 7.2;
-    const x = (i) => ml + 18 + i * (W - ml - mr - 36) / (DEPTHS.length - 1);
+    const x = (i) => ml + 18 + i * (W - ml - mr - 36) / (XS.length - 1);
     const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t('aria_chart', { label }) });
     ticks.forEach((t) => {
       root.appendChild(svg('line', { class: 'gridline', x1: ml, x2: W - mr, y1: y(t), y2: y(t) }));
       const tx = svg('text', { x: ml - 8, y: y(t) + 4, 'text-anchor': 'end' }); tx.textContent = f0(t); root.appendChild(tx);
     });
-    DEPTHS.forEach((d, i) => {
-      const tx = svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }); tx.textContent = depthLabel(d); root.appendChild(tx);
+    XS.forEach((d, i) => {
+      const tx = svg('text', { x: x(i), y: H - 8, 'text-anchor': 'middle' }); tx.textContent = lab(d); root.appendChild(tx);
     });
     const tip = el('div', { class: 'tip' }); tip.hidden = true;
     const showTip = (m, d, i) => {
       tip.replaceChildren(el('div', null, m.name),
-        el('div', { class: 'm' }, d === 0 ? t('ctx_empty') : t('ctx_k', { d: depthLabel(d) })),
+        el('div', { class: 'm' }, ctxTxt(d)),
         el('div', { class: 'v' }, f2(m[field][d]) + ' tok/s'));
       tip.hidden = false;
       const k = host.clientWidth / W, tw = tip.offsetWidth;
@@ -744,7 +875,7 @@
       tip.style.top = Math.max(0, y(m[field][d]) * k - 24) + 'px';
     };
     shown.forEach((m) => {
-      const pts = DEPTHS.map((d, i) => [d, i, m[field][d]]).filter((p) => p[2] != null);
+      const pts = XS.map((d, i) => [d, i, m[field][d]]).filter((p) => p[2] != null);
       root.appendChild(svg('path', {
         d: pts.map((p, j) => (j ? 'L' : 'M') + x(p[1]).toFixed(1) + ' ' + y(p[2]).toFixed(1)).join(' '),
         fill: 'none', stroke: m.color, 'stroke-width': 2.25, 'stroke-dasharray': m.dash, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
@@ -752,10 +883,10 @@
     });
     // points on top, with a larger invisible hit area for touch
     shown.forEach((m) => {
-      DEPTHS.forEach((d, i) => {
+      XS.forEach((d, i) => {
         const v = m[field][d]; if (v == null) return;
         root.appendChild(svg('circle', { cx: x(i), cy: y(v), r: 4, fill: m.color, stroke: 'var(--panel)', 'stroke-width': 1.5 }));
-        const hit = svg('circle', { cx: x(i), cy: y(v), r: 11, fill: 'transparent', tabindex: 0, 'aria-label': `${m.name}, ${depthLabel(d)}: ${f2(v)} tok/s` });
+        const hit = svg('circle', { cx: x(i), cy: y(v), r: 11, fill: 'transparent', tabindex: 0, 'aria-label': `${m.name}, ${lab(d)}: ${f2(v)} tok/s` });
         hit.addEventListener('pointerenter', () => showTip(m, d, i));
         hit.addEventListener('pointerdown', () => showTip(m, d, i));
         hit.addEventListener('focus', () => showTip(m, d, i));
@@ -848,9 +979,54 @@
     host.append(root, tip);
   }
 
+  // ms -> "42 ms" o "1,19 s"
+  const fmtMs = (v) => v == null ? '—' : v < 1000 ? f0(v) + ' ms' : f2(v / 1000) + ' s';
+
+  function renderServidor() {
+    const card = document.getElementById('servidor');
+    card.hidden = !srvModels.length;
+    if (!srvModels.length) return;
+    const h1 = el('tr'), h2 = el('tr');
+    h1.append(el('th', { rowspan: 2 }, t('th_model')), el('th', { rowspan: 2 }, t('th_load')),
+      el('th', { class: 'grp', colspan: PROMPTS.length }, t('g_ttft')), el('th', { class: 'grp', colspan: USERS.length }, t('g_users')));
+    PROMPTS.forEach((p) => h2.appendChild(el('th', null, p < 1024 ? String(p) : (p / 1024) + 'k')));
+    USERS.forEach((u) => h2.appendChild(el('th', null, String(u))));
+    document.getElementById('srv-head').replaceChildren(h1, h2);
+    // columnas: [valor, formato, menor es mejor]
+    const cols = [[(m) => m.load, (v) => f1(v) + ' s', true]]
+      .concat(PROMPTS.map((p) => [(m) => m.ttft[p], fmtMs, true]))
+      .concat(USERS.map((u) => [(m) => m.tot[u], f0, false]));
+    const best = cols.map(([fn, , low]) => {
+      const v = srvModels.map(fn).filter((x) => x != null);
+      return v.length ? (low ? Math.min(...v) : Math.max(...v)) : null;
+    });
+    const sorted = srvModels.slice().sort((a, b) => (b.tot[USERS[USERS.length - 1]] ?? -1) - (a.tot[USERS[USERS.length - 1]] ?? -1));
+    document.getElementById('tabla-srv').replaceChildren(...sorted.map((m) => {
+      const tr = el('tr');
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name);
+      tr.appendChild(name);
+      cols.forEach(([fn, fmt], i) => {
+        const v = fn(m);
+        const c = el('td', null, v == null ? '—' : fmt(v));
+        if (v != null && v === best[i]) c.className = 'ok';
+        if (i > PROMPTS.length && m.usr[USERS[i - PROMPTS.length - 1]] != null) {
+          c.title = t('tip_each', { v: f0(m.usr[USERS[i - PROMPTS.length - 1]]) });
+        }
+        tr.appendChild(c);
+      });
+      return tr;
+    }));
+  }
+
   function drawCharts() {
     lineChart(document.getElementById('chart-tg'), 'tg', t('aria_tg'), false);
     lineChart(document.getElementById('chart-pp'), 'pp', t('aria_pp'), true);
+    if (!document.getElementById('servidor').hidden) {
+      lineChart(document.getElementById('chart-users'), 'tot', t('aria_users'), false, {
+        xs: USERS, list: srvModels, lab: (u) => String(u),
+        ctx: (u) => u === 1 ? t('user_1') : t('users_n', { n: u }),
+      });
+    }
     if (!document.getElementById('energia').hidden) {
       scatterChart(document.getElementById('chart-vram'), vramTotal(equipos.find((x) => x.id === current)));
     }
@@ -955,7 +1131,7 @@
     const rows = rowsOf(current);
     prepare();
     renderEquipos(); renderChips(e); renderMetodo(e);
-    renderTake(); renderTable(); renderLegend(); renderEnergia(e); renderFlash(rows); renderDates(rows); drawCharts();
+    renderTake(); renderTable(); renderLegend(); renderEnergia(e); renderServidor(); renderFlash(rows); renderDates(rows); drawCharts();
   }
 
   const getJson = (url) => fetch(url, { cache: 'no-cache' })
@@ -978,7 +1154,7 @@
   Promise.all([getJson('data/index.json'), getJson('data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
-      setup(indice.measurements || [], indice.machines || []);
+      setup(indice.measurements || [], indice.machines || [], indice.server_measurements || []);
       if (!current) throw new Error('no hay mediciones');
       loaded = true;
       renderAll();

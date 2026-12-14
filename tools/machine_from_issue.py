@@ -76,11 +76,13 @@ def validar(doc):
     eq = doc["machine"]["id"]
     if not ID_VALIDO.match(eq):
         errores.append(f"machine.id '{eq}' may only contain letters, digits, dot, hyphen and underscore (max. 80).")
-    if len(doc["measurements"]) > MAX_MEDICIONES:
-        errores.append(f"Too many measurements ({len(doc['measurements'])}; maximum {MAX_MEDICIONES}).")
-    if not doc["measurements"]:
+    srv = doc.get("server_measurements") or []
+    total = len(doc["measurements"]) + len(srv)
+    if total > MAX_MEDICIONES:
+        errores.append(f"Too many measurements ({total}; maximum {MAX_MEDICIONES}).")
+    if not total:
         errores.append("There are no measurements.")
-    for m in doc["measurements"]:
+    for m in doc["measurements"] + srv:
         if m["machine"] != eq:
             errores.append(f"Measurement {m['id']} says machine '{m['machine']}' but the card says '{eq}'.")
             break
@@ -91,41 +93,64 @@ def _sin_id(m):
     return {k: v for k, v in m.items() if k not in ("id", "run")}
 
 
-def _nombre_base(m, eq):
-    r = re.match(rf"^{re.escape(eq)}:(.+)-(?:on|off)-\d+-\d+$", m.get("id", ""))
+def _nombre_base(m, eq, sufijo=r"(?:on|off)-\d+"):
+    r = re.match(rf"^{re.escape(eq)}:(.+)-{sufijo}-\d+$", m.get("id", ""))
     return r.group(1) if r else re.sub(r"[^A-Za-z0-9._-]", "-", m["model"])
 
 
-def fusionar(existente, nuevo):
-    """Suma las mediciones de 'nuevo' a 'existente'.
+def _renumerar_bench(m, filas, eq):
+    run = 1 + sum(1 for f in filas if f["model"] == m["model"] and f["flash_attn"] == m["flash_attn"]
+                  and int(f["depth"]) == int(m["depth"]))
+    return run, f"{eq}:{_nombre_base(m, eq)}-{m['flash_attn']}-{m['depth']}-{run}"
 
-    - Si el equipo no existia, se usa el documento nuevo tal cual.
-    - Si existia, se conserva su ficha (puede tener ediciones a mano) y se agregan
-      solo las mediciones que no estaban; las que chocan de id se renumeran (run 2, 3...).
-    Devuelve (documento, agregadas, repetidas).
-    """
-    if existente is None:
-        return nuevo, len(nuevo["measurements"]), 0
-    eq = existente["machine"]["id"]
-    filas = list(existente["measurements"])
+
+def _renumerar_srv(m, filas, eq):
+    clave = {"load": None, "ttft": "prompt_tokens", "concurrency": "users"}.get(m.get("test"))
+    run = 1 + sum(1 for f in filas if f["model"] == m["model"] and f.get("test") == m.get("test")
+                  and (clave is None or f.get(clave) == m.get(clave)))
+    sufijo = {"load": "load", "ttft": f"ttft-{m.get('prompt_tokens')}", "concurrency": f"users-{m.get('users')}"}
+    base = _nombre_base(m, eq, r"(?:load|ttft-\d+|users-\d+)")
+    return run, f"{eq}:{base}-{sufijo.get(m.get('test'), 'srv')}-{run}"
+
+
+def _sumar(filas_existentes, nuevas, eq, renumerar):
+    """Agrega las filas nuevas que no estaban; las que chocan de id se renumeran (run 2, 3...)."""
+    filas = list(filas_existentes)
     ids = {f["id"] for f in filas}
     ya = [_sin_id(f) for f in filas]
-    agregadas = repetidas = 0
-    for m in nuevo["measurements"]:
+    agregadas, repetidas = [], 0
+    for m in nuevas:
         if _sin_id(m) in ya:
             repetidas += 1
             continue
         m = dict(m)
         if m["id"] in ids:
-            run = 1 + sum(1 for f in filas if f["model"] == m["model"] and f["flash_attn"] == m["flash_attn"]
-                          and int(f["depth"]) == int(m["depth"]))
-            m["run"] = run
-            m["id"] = f"{eq}:{_nombre_base(m, eq)}-{m['flash_attn']}-{m['depth']}-{run}"
+            m["run"], m["id"] = renumerar(m, filas, eq)
         filas.append(m)
         ids.add(m["id"])
         ya.append(_sin_id(m))
-        agregadas += 1
-    return {"schema_version": gi.VERSION, "machine": existente["machine"], "measurements": filas}, agregadas, repetidas
+        agregadas.append(m)
+    return filas, agregadas, repetidas
+
+
+def fusionar(existente, nuevo):
+    """Suma las mediciones de 'nuevo' (llama-bench y servidor) a 'existente'.
+
+    - Si el equipo no existia, se usa el documento nuevo tal cual.
+    - Si existia, se conserva su ficha (puede tener ediciones a mano) y se agregan
+      solo las mediciones que no estaban; las que chocan de id se renumeran (run 2, 3...).
+    Devuelve (documento, filas agregadas, repetidas).
+    """
+    if existente is None:
+        return nuevo, list(nuevo["measurements"]) + list(nuevo.get("server_measurements") or []), 0
+    eq = existente["machine"]["id"]
+    filas, ag1, rep1 = _sumar(existente["measurements"], nuevo["measurements"], eq, _renumerar_bench)
+    srv, ag2, rep2 = _sumar(existente.get("server_measurements") or [], nuevo.get("server_measurements") or [],
+                            eq, _renumerar_srv)
+    doc = {"schema_version": gi.VERSION, "machine": existente["machine"], "measurements": filas}
+    if srv:
+        doc["server_measurements"] = srv
+    return doc, ag1 + ag2, rep1 + rep2
 
 
 def procesar(cuerpo, dir_datos):
@@ -148,7 +173,8 @@ def procesar_doc(doc, dir_datos):
     ruta = Path(dir_datos) / "machines" / f"{eq}.json"
     texto_previo = ruta.read_text(encoding="utf-8-sig") if ruta.exists() else None
     existente = gi.migrar_v1(json.loads(texto_previo)) if texto_previo is not None else None
-    final, agregadas, repetidas = fusionar(existente, doc)
+    final, filas_nuevas, repetidas = fusionar(existente, doc)
+    agregadas = len(filas_nuevas)
     if agregadas == 0:
         return {"ok": False, "machine": eq, "errors": [
             "All measurements were already there; nothing new."]}
@@ -163,7 +189,7 @@ def procesar_doc(doc, dir_datos):
         else:
             ruta.write_text(texto_previo, encoding="utf-8", newline="\n")
         return {"ok": False, "machine": eq, "errors": ["Validation of the whole data set failed:"] + r.stderr.splitlines()[1:]}
-    modelos = sorted({m["model"] for m in final["measurements"][-agregadas:]})
+    modelos = sorted({m["model"] for m in filas_nuevas})
     return {"ok": True, "machine": eq, "new": existente is None, "added": agregadas,
             "duplicates": repetidas, "models": modelos, "name": final["machine"].get("name", eq), "errors": []}
 

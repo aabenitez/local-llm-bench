@@ -188,10 +188,14 @@ function LeerDocs {
     }
     return $docs
 }
-function GuardarEquipoArchivo ($ficha, $filasEq) {
+# $srvEq: las mediciones de llama-server (measure.py --suite server) que ya tenia el archivo; se conservan
+function GuardarEquipoArchivo ($ficha, $filasEq, $srvEq) {
     $ruta = Join-Path $DirEquipos ($ficha.id + ".json")
     $filasTxt = if ($filasEq.Count) { "[`n" + (($filasEq | ForEach-Object { "  " + (JObj $_) }) -join ",`n") + "`n ]" } else { "[]" }
-    $txt = "{`n `"schema_version`": 2,`n `"machine`": " + (JPretty $ficha " ") + ",`n `"measurements`": " + $filasTxt + "`n}`n"
+    $txt = "{`n `"schema_version`": 2,`n `"machine`": " + (JPretty $ficha " ") + ",`n `"measurements`": " + $filasTxt
+    $srvEq = @($srvEq | Where-Object { $_ })
+    if ($srvEq.Count) { $txt += ",`n `"server_measurements`": [`n" + (($srvEq | ForEach-Object { "  " + (JObj $_) }) -join ",`n") + "`n ]" }
+    $txt += "`n}`n"
     [IO.File]::WriteAllText($ruta, $txt, $Utf8)
 }
 # Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
@@ -521,7 +525,8 @@ function FichaDe ($modo) {
 # Guarda el archivo del equipo de un modo: su ficha y todas sus mediciones
 function GuardarModo ($modo) {
     $eqModo = EquipoDe $modo
-    GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.machine -eq $eqModo })
+    $srv = if ($docs.ContainsKey($eqModo) -and $docs[$eqModo].server_measurements) { @($docs[$eqModo].server_measurements) } else { @() }
+    GuardarEquipoArchivo (FichaDe $modo) @(@($filas) + @($nuevas) | Where-Object { $_.machine -eq $eqModo }) $srv
 }
 
 # ----------------------------- Bucle de modelos ------------------------------
