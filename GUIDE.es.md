@@ -158,6 +158,8 @@ quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos m
 | `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Conviene no cambiarlos: así los resultados se comparan con los de la HP. |
 | `-Bench` | se busca solo | Ruta a `llama-bench.exe`. También se busca en `LLAMA_DIR`, en el PATH y junto a `llama-server.exe`. |
 | `-NoSave` | no | Mide sin tocar `data/`. |
+| `-NoTelemetry` | no | No muestrea VRAM máxima, consumo y temperatura con `nvidia-smi`. |
+| `-Suite` | `bench` | `server` o `all`: también tiempo de carga, primer token y concurrencia con `llama-server` (corre `tools/measure.py --suite server`, necesita Python). |
 
 Qué hace con cada modelo:
 
