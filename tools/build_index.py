@@ -10,6 +10,7 @@ Usage:
   python tools/build_index.py             # validates and writes the index
   python tools/build_index.py --check     # validates and fails if the index is out of date (CI)
   python tools/build_index.py --format    # also rewrites each machine file in the canonical format
+  python tools/build_index.py --migrate   # converts machine files from format v1 (Spanish keys) to v2
 
 If the jsonschema package is installed, it validates against data/schema.json.
 Without it, it runs the basic checks (required fields, types, ids).
@@ -23,48 +24,95 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 DATOS = RAIZ / "data"
 ESQUEMA = RAIZ / "data" / "schema.json"
-VERSION = 1
+VERSION = 2
+
+# Format v1 used Spanish keys. v2 uses the same structure with English keys.
+V1_TOP = {"version_esquema": "schema_version", "equipo": "machine", "mediciones": "measurements"}
+V1_MACHINE = {"nombre": "name", "corto": "short_name", "comando": "command", "notas": "notes"}
+V1_HARDWARE = {"so": "os", "ram_canales": "ram_channels", "modo_gpu": "gpu_mode", "enlace_gpus": "gpu_link"}
+V1_GPU = {"nombre": "name", "integrada": "integrated"}
+V1_MEASUREMENT = {"equipo": "machine", "modo_gpu": "gpu_mode"}
+V1_NVLINK = {"si": "yes", "no aplica": "n/a"}
+V1_BACKEND = {"otro": "other"}
+
+
+def _renombrar(d, mapa):
+    return {mapa.get(k, k): v for k, v in d.items()} if isinstance(d, dict) else d
+
+
+def es_v1(doc):
+    return isinstance(doc, dict) and ("version_esquema" in doc or "equipo" in doc or "mediciones" in doc)
+
+
+def migrar_v1(doc):
+    """Converts a machine file from format v1 to v2. Returns a v2 document unchanged."""
+    if not es_v1(doc):
+        return doc
+    out = _renombrar(doc, V1_TOP)
+    out["schema_version"] = VERSION
+    eq = _renombrar(out.get("machine"), V1_MACHINE)
+    if isinstance(eq, dict) and isinstance(eq.get("hardware"), dict):
+        hw = _renombrar(eq["hardware"], V1_HARDWARE)
+        if isinstance(hw.get("gpus"), list):
+            hw["gpus"] = [_renombrar(g, V1_GPU) for g in hw["gpus"]]
+        if hw.get("backend") in V1_BACKEND:
+            hw["backend"] = V1_BACKEND[hw["backend"]]
+        eq["hardware"] = hw
+    out["machine"] = eq
+    meds = []
+    for m in out.get("measurements") or []:
+        m = _renombrar(m, V1_MEASUREMENT)
+        if isinstance(m, dict) and m.get("nvlink") in V1_NVLINK:
+            m["nvlink"] = V1_NVLINK[m["nvlink"]]
+        meds.append(m)
+    if "measurements" in out:
+        out["measurements"] = meds
+    # Key order of a v2 file
+    orden = ("schema_version", "machine", "measurements")
+    res = {k: out[k] for k in orden if k in out}
+    res.update((k, v) for k, v in out.items() if k not in orden)
+    return res
 
 
 def volcar_equipo(doc):
     """Formato canonico: ficha con sangria y una medicion por linea (diffs legibles)."""
-    ficha = json.dumps(doc["equipo"], ensure_ascii=False, indent=1).replace("\n", "\n ")
-    filas = ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in doc["mediciones"])
-    return ('{\n "version_esquema": %d,\n "equipo": %s,\n "mediciones": [\n%s\n ]\n}\n'
-            % (doc["version_esquema"], ficha, filas)) if filas else \
-           ('{\n "version_esquema": %d,\n "equipo": %s,\n "mediciones": []\n}\n' % (doc["version_esquema"], ficha))
+    ficha = json.dumps(doc["machine"], ensure_ascii=False, indent=1).replace("\n", "\n ")
+    filas = ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in doc["measurements"])
+    return ('{\n "schema_version": %d,\n "machine": %s,\n "measurements": [\n%s\n ]\n}\n'
+            % (doc["schema_version"], ficha, filas)) if filas else \
+           ('{\n "schema_version": %d,\n "machine": %s,\n "measurements": []\n}\n' % (doc["schema_version"], ficha))
 
 
 def volcar_indice(ind):
-    equipos = json.dumps(ind["equipos"], ensure_ascii=False, indent=1).replace("\n", "\n ")
-    filas = ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in ind["mediciones"])
-    return ('{\n "version_esquema": %d,\n "aviso": %s,\n "equipos": %s,\n "mediciones": [\n%s\n ]\n}\n'
-            % (ind["version_esquema"], json.dumps(ind["aviso"], ensure_ascii=False), equipos, filas))
+    equipos = json.dumps(ind["machines"], ensure_ascii=False, indent=1).replace("\n", "\n ")
+    filas = ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in ind["measurements"])
+    return ('{\n "schema_version": %d,\n "notice": %s,\n "machines": %s,\n "measurements": [\n%s\n ]\n}\n'
+            % (ind["schema_version"], json.dumps(ind["notice"], ensure_ascii=False), equipos, filas))
 
 
 def validar_basico(doc, errores, donde):
     def tipo(v, tipos, campo, w):
         if isinstance(v, bool) or not isinstance(v, tipos):
             errores.append(f"{w}: '{campo}' has an invalid type ({type(v).__name__})")
-    if doc.get("version_esquema") != VERSION:
-        errores.append(f"{donde}: version_esquema must be {VERSION}")
-    eq = doc.get("equipo")
+    if doc.get("schema_version") != VERSION:
+        errores.append(f"{donde}: schema_version must be {VERSION}")
+    eq = doc.get("machine")
     if not isinstance(eq, dict):
-        errores.append(f"{donde}: the 'equipo' object is missing")
+        errores.append(f"{donde}: the 'machine' object is missing")
         return
-    for c in ("id", "nombre", "chips", "comando", "notas"):
+    for c in ("id", "name", "chips", "command", "notes"):
         if c not in eq:
             errores.append(f"{donde}: the machine card is missing '{c}'")
-    for c in ("chips", "notas"):
+    for c in ("chips", "notes"):
         if c in eq and not (isinstance(eq[c], list) and all(isinstance(x, str) for x in eq[c])):
             errores.append(f"{donde}: '{c}' must be a list of strings")
-    meds = doc.get("mediciones")
+    meds = doc.get("measurements")
     if not isinstance(meds, list):
-        errores.append(f"{donde}: 'mediciones' must be a list")
+        errores.append(f"{donde}: 'measurements' must be a list")
         return
     for i, m in enumerate(meds):
         w = f"{donde}, measurement {i + 1}"
-        for c in ("id", "equipo", "model", "quant", "flash_attn", "depth", "run", "pp_tps", "tg_tps", "date"):
+        for c in ("id", "machine", "model", "quant", "flash_attn", "depth", "run", "pp_tps", "tg_tps", "date"):
             if c not in m:
                 errores.append(f"{w}: '{c}' is missing")
         if m.get("flash_attn") not in ("on", "off"):
@@ -77,7 +125,9 @@ def validar_basico(doc, errores, donde):
                 tipo(m[c], (int, float), c, w)
 
 
-def cargar(errores):
+def cargar(errores, migrar=False):
+    """Reads and validates every machine file. With migrar, v1 files are converted in memory
+    (and listed in the third value); without it, a v1 file is an error."""
     try:
         import jsonschema  # opcional
         esquema = json.loads(ESQUEMA.read_text(encoding="utf-8"))
@@ -85,6 +135,7 @@ def cargar(errores):
     except ImportError:
         validador = None
     docs = []
+    migrados = []
     ids_med = {}
     for ruta in sorted(EQUIPOS.glob("*.json")):
         donde = f"machines/{ruta.name}"
@@ -93,36 +144,42 @@ def cargar(errores):
         except json.JSONDecodeError as e:
             errores.append(f"{donde}: invalid JSON ({e})")
             continue
+        if es_v1(doc):
+            if not migrar:
+                errores.append(f"{donde}: uses format v1 (Spanish keys). Run: python tools/build_index.py --migrate")
+                continue
+            doc = migrar_v1(doc)
+            migrados.append(ruta)
         if validador:
             for e in validador.iter_errors(doc):
                 camino = "/".join(str(p) for p in e.absolute_path) or "(root)"
                 errores.append(f"{donde}: {camino}: {e.message}")
         else:
             validar_basico(doc, errores, donde)
-        eq = doc.get("equipo") or {}
+        eq = doc.get("machine") or {}
         if eq.get("id") != ruta.stem:
-            errores.append(f"{donde}: equipo.id ('{eq.get('id')}') must match the file name")
-        for m in doc.get("mediciones") or []:
-            if m.get("equipo") != eq.get("id"):
-                errores.append(f"{donde}: measurement {m.get('id')} says machine '{m.get('equipo')}'")
+            errores.append(f"{donde}: machine.id ('{eq.get('id')}') must match the file name")
+        for m in doc.get("measurements") or []:
+            if m.get("machine") != eq.get("id"):
+                errores.append(f"{donde}: measurement {m.get('id')} says machine '{m.get('machine')}'")
             if m.get("id") in ids_med:
                 errores.append(f"{donde}: duplicate measurement id {m.get('id')} (also in {ids_med[m.get('id')]})")
             ids_med[m.get("id")] = donde
         docs.append((ruta, doc))
-    return docs, validador is not None
+    return docs, validador is not None, migrados
 
 
 def armar_indice(docs):
     # Orden: por la fecha de la primera medicion (el primero es la base de la comparacion)
     def clave(d):
-        fechas = [m.get("date", "9999") for m in d["mediciones"]] or ["9999"]
-        return (min(fechas), d["equipo"]["id"])
+        fechas = [m.get("date", "9999") for m in d["measurements"]] or ["9999"]
+        return (min(fechas), d["machine"]["id"])
     ordenados = sorted((d for _, d in docs), key=clave)
     return {
-        "version_esquema": VERSION,
-        "aviso": "Generated by tools/build_index.py from data/machines/. Do not edit by hand.",
-        "equipos": [d["equipo"] for d in ordenados],
-        "mediciones": [m for d in ordenados for m in d["mediciones"]],
+        "schema_version": VERSION,
+        "notice": "Generated by tools/build_index.py from data/machines/. Do not edit by hand.",
+        "machines": [d["machine"] for d in ordenados],
+        "measurements": [m for d in ordenados for m in d["measurements"]],
     }
 
 
@@ -130,14 +187,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="writes nothing; fails if the index is out of date")
     ap.add_argument("--format", action="store_true", help="rewrites each machine file in the canonical format")
+    ap.add_argument("--migrate", action="store_true", help="converts machine files in format v1 (Spanish keys) to v2")
     ap.add_argument("--data", default=str(DATOS), help="data folder (default: the repo's data/)")
     a = ap.parse_args()
+    if a.check and a.migrate:
+        ap.error("--check and --migrate cannot be used together")
     global EQUIPOS, INDICE
     EQUIPOS = Path(a.data) / "machines"
     INDICE = Path(a.data) / "index.json"
 
     errores = []
-    docs, con_esquema = cargar(errores)
+    docs, con_esquema, migrados = cargar(errores, a.migrate)
     if not docs and not errores:
         errores.append(f"no files in {EQUIPOS}")
     if errores:
@@ -147,7 +207,7 @@ def main():
         sys.exit(1)
 
     indice = armar_indice(docs)
-    n_med = len(indice["mediciones"])
+    n_med = len(indice["measurements"])
     modo = "full schema (jsonschema)" if con_esquema else "basic checks (no jsonschema)"
     print(f"OK: {len(docs)} machines and {n_med} measurements are valid; {modo}.")
 
@@ -159,9 +219,11 @@ def main():
         print("data/index.json is up to date.")
         return
 
-    if a.format:
-        for ruta, doc in docs:
+    for ruta, doc in docs:
+        if a.format or ruta in migrados:
             ruta.write_text(volcar_equipo(doc), encoding="utf-8", newline="\n")
+    for ruta in migrados:
+        print(f"Migrated to format v{VERSION}: {ruta.name}")
     INDICE.write_text(volcar_indice(indice), encoding="utf-8", newline="\n")
     print(f"Written {INDICE}")
 

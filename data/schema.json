@@ -1,36 +1,36 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/aabenitez/local-llm-bench/data/schema.json",
-  "title": "Local LLM Bench - archivo de un equipo",
-  "description": "Un archivo por equipo en data/machines/<id>.json: la ficha del equipo y todas sus mediciones. Version 1.",
+  "title": "Local LLM Bench - machine file",
+  "description": "One file per machine in data/machines/<id>.json: the machine card and all its measurements. Version 2 (version 1 used Spanish keys; convert it with python tools/build_index.py --migrate).",
   "type": "object",
-  "required": ["version_esquema", "equipo", "mediciones"],
+  "required": ["schema_version", "machine", "measurements"],
   "additionalProperties": false,
   "properties": {
-    "version_esquema": { "const": 1 },
-    "equipo": { "$ref": "#/$defs/equipo" },
-    "mediciones": { "type": "array", "items": { "$ref": "#/$defs/medicion" } }
+    "schema_version": { "const": 2 },
+    "machine": { "$ref": "#/$defs/machine" },
+    "measurements": { "type": "array", "items": { "$ref": "#/$defs/measurement" } }
   },
   "$defs": {
-    "texto": { "type": "string", "minLength": 1 },
-    "equipo": {
+    "text": { "type": "string", "minLength": 1 },
+    "machine": {
       "type": "object",
-      "required": ["id", "nombre", "chips", "comando", "notas"],
+      "required": ["id", "name", "chips", "command", "notes"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "description": "Igual al nombre del archivo, sin .json" },
-        "nombre": { "$ref": "#/$defs/texto", "description": "Nombre visible en la pagina" },
-        "corto": { "type": "string", "description": "Nombre corto para las columnas de la comparacion" },
-        "chips": { "type": "array", "items": { "$ref": "#/$defs/texto" }, "description": "Datos del equipo que se muestran como etiquetas" },
-        "comando": { "type": "string", "description": "Comando de llama-bench usado" },
-        "notas": { "type": "array", "items": { "$ref": "#/$defs/texto" } },
+        "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "description": "Same as the file name, without .json" },
+        "name": { "$ref": "#/$defs/text", "description": "Name shown on the page" },
+        "short_name": { "type": "string", "description": "Short name for the comparison columns" },
+        "chips": { "type": "array", "items": { "$ref": "#/$defs/text" }, "description": "Machine details shown as tags" },
+        "command": { "type": "string", "description": "llama-bench command used" },
+        "notes": { "type": "array", "items": { "$ref": "#/$defs/text" } },
         "repo": { "type": "string" },
         "hardware": { "$ref": "#/$defs/hardware" }
       }
     },
     "hardware": {
       "type": "object",
-      "description": "Datos del equipo en forma estructurada, para filtrar y comparar.",
+      "description": "Machine details in structured form, for filtering and comparing.",
       "additionalProperties": false,
       "properties": {
         "cpu": { "type": "string" },
@@ -38,34 +38,34 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["nombre"],
+            "required": ["name"],
             "additionalProperties": false,
             "properties": {
-              "nombre": { "type": "string" },
+              "name": { "type": "string" },
               "vram_gb": { "type": ["number", "null"] },
-              "integrada": { "type": "boolean" }
+              "integrated": { "type": "boolean" }
             }
           }
         },
         "ram_gb": { "type": ["number", "null"] },
         "ram_mts": { "type": ["number", "null"] },
-        "ram_canales": { "type": ["integer", "null"] },
-        "so": { "type": "string", "description": "Sistema operativo" },
-        "backend": { "enum": ["CUDA", "Vulkan", "ROCm", "Metal", "SYCL", "CPU", "otro"] },
+        "ram_channels": { "type": ["integer", "null"] },
+        "os": { "type": "string", "description": "Operating system" },
+        "backend": { "enum": ["CUDA", "Vulkan", "ROCm", "Metal", "SYCL", "CPU", "other"] },
         "driver": { "type": "string" },
-        "llama_cpp": { "type": "string", "description": "Build de llama.cpp, ej. 756aea708 (13132)" },
-        "modo_gpu": { "type": "string" },
-        "enlace_gpus": { "type": "string" }
+        "llama_cpp": { "type": "string", "description": "llama.cpp build, e.g. 756aea708 (13132)" },
+        "gpu_mode": { "type": "string", "description": "1gpu, 2gpu-layer, 2gpu-tensor or cpu" },
+        "gpu_link": { "type": "string", "description": "Link between GPUs in 2-GPU modes, e.g. NVLink (NV4) or PCIe (PHB)" }
       }
     },
-    "medicion": {
+    "measurement": {
       "type": "object",
-      "required": ["id", "equipo", "model", "quant", "flash_attn", "depth", "run", "pp_tps", "tg_tps", "date"],
+      "required": ["id", "machine", "model", "quant", "flash_attn", "depth", "run", "pp_tps", "tg_tps", "date"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "description": "<equipo>:<modelo>-<fa>-<depth>-<run>, unico" },
-        "equipo": { "type": "string", "description": "Igual a equipo.id" },
-        "model": { "$ref": "#/$defs/texto" },
+        "id": { "type": "string", "description": "<machine>:<model>-<fa>-<depth>-<run>, unique" },
+        "machine": { "type": "string", "description": "Same as machine.id" },
+        "model": { "$ref": "#/$defs/text" },
         "quant": { "type": "string" },
         "size_gib": { "type": ["number", "null"] },
         "params_b": { "type": ["number", "null"] },
@@ -78,9 +78,9 @@
         "tg_sd": { "type": ["number", "null"], "minimum": 0 },
         "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
         "build": { "type": "string" },
-        "args": { "type": "string", "description": "Flags extra por modelo, ej. -ncmoe 6" },
-        "modo_gpu": { "type": "string" },
-        "nvlink": { "type": "string" }
+        "args": { "type": "string", "description": "Extra per-model flags, e.g. -ncmoe 6" },
+        "gpu_mode": { "type": "string" },
+        "nvlink": { "enum": ["yes", "no", "n/a"] }
       }
     }
   }

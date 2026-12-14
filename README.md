@@ -173,10 +173,16 @@ It is meant for a trusted local network, not for the internet. On Windows, allow
 python tools/build_index.py            # validates data/machines/ and rebuilds data/index.json
 python tools/build_index.py --check    # only checks (what GitHub runs on every push and pull request)
 python tools/build_index.py --format   # also rewrites each machine file in the canonical format
+python tools/build_index.py --migrate  # converts machine files from format v1 to v2
 ```
 
 Run it after editing a machine file by hand. With the `jsonschema` package installed it validates against the full
 `data/schema.json`; without it, it runs the basic checks.
+
+The data format is at version 2, with English keys (`schema_version`, `machine`, `measurements`, `name`, `notes`…).
+Version 1 used the same structure with Spanish keys (`version_esquema`, `equipo`, `mediciones`, `nombre`, `notas`…).
+Files in v1 are still accepted: `measure.py`, `quick_bench.ps1`, the hub and the GitHub form convert them on their own,
+and `--migrate` converts the ones in `data/machines/`.
 
 ### 5. Everyday server: `server/`
 

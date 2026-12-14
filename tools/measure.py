@@ -232,7 +232,7 @@ def buscar_bench(explicito=None):
 
 
 BACKENDS = {"CUDA": "CUDA", "ROCM": "ROCm", "HIP": "ROCm", "VULKAN": "Vulkan", "MTL": "Metal",
-            "METAL": "Metal", "SYCL": "SYCL", "OPENCL": "otro", "CANN": "otro", "MUSA": "otro"}
+            "METAL": "Metal", "SYCL": "SYCL", "OPENCL": "other", "CANN": "other", "MUSA": "other"}
 
 
 def parsear_dispositivos(texto):
@@ -254,7 +254,7 @@ def parsear_dispositivos(texto):
         if not m:
             continue
         pref, num, desc, total, _libre = m.groups()
-        backend = BACKENDS.get(pref.upper(), "otro")
+        backend = BACKENDS.get(pref.upper(), "other")
         devs.append({"id": f"{pref}{num}", "backend": backend, "desc": desc, "mem_mib": int(total)})
     return devs
 
@@ -427,7 +427,7 @@ def equipo_base(cpu, ram_inst, dev):
 def equipo_de(base, modo, backend, nvlink):
     if modo == "1gpu":
         return base
-    sufijo = ("NVLink" if nvlink == "si" else "PCIe") if backend == "CUDA" else backend
+    sufijo = ("NVLink" if nvlink == "yes" else "PCIe") if backend == "CUDA" else backend
     return f"{base}-{modo}-{sufijo}"
 
 
@@ -456,20 +456,20 @@ def armar_ficha(ctx, modo, build, previo):
             corto = f"{cpu_corto(cpu)} {num}".strip() if backend != "Metal" else cpu_corto(cpu)
             chips_gpu = [f"{g0} {vram0} GB"] if not integrada else [f"iGPU {g0} · {backend}"]
             notas = [NOTA_VRAM] if not integrada else []
-            gpus_hw = [{"nombre": g0, "vram_gb": vram0}] if not integrada else [{"nombre": g0, "vram_gb": None, "integrada": True}]
+            gpus_hw = [{"name": g0, "vram_gb": vram0}] if not integrada else [{"name": g0, "vram_gb": None, "integrated": True}]
         else:
             g1 = nombre_gpu(d1)
             vram1 = round(d1["mem_mib"] / 1024)
             gtxt = f"2x {gpu_sin_marca(g0)}" if g0 == g1 else f"{gpu_sin_marca(g0)} + {gpu_sin_marca(g1)}"
-            enlace = ("NVLink" if ctx["nvlink"] == "si" else "PCIe") if backend == "CUDA" else backend
+            enlace = ("NVLink" if ctx["nvlink"] == "yes" else "PCIe") if backend == "CUDA" else backend
             nombre = f"{cpu} + {gtxt} ({MODO_TXT[modo]}, {enlace})"
-            corto = f"{cpu_corto(cpu)} 2x{num} {MODO_CORTO[modo]} " + ("NVL" if ctx["nvlink"] == "si" else "PCIe" if backend == "CUDA" else backend)
+            corto = f"{cpu_corto(cpu)} 2x{num} {MODO_CORTO[modo]} " + ("NVL" if ctx["nvlink"] == "yes" else "PCIe" if backend == "CUDA" else backend)
             chips_gpu = [f"{gtxt} ({vram0} + {vram1} GB)", f"{MODO_TXT[modo]} (-sm {modo.replace('2gpu-', '')})"]
             if backend == "CUDA":
-                chips_gpu.append(f"NVLink ({ctx['topo']})" if ctx["nvlink"] == "si" else f"sin NVLink: PCIe ({ctx['topo']})")
+                chips_gpu.append(f"NVLink ({ctx['topo']})" if ctx["nvlink"] == "yes" else f"sin NVLink: PCIe ({ctx['topo']})")
                 chips_gpu.append("GGML_CUDA_P2P desactivado" if ctx["sin_p2p"] else "GGML_CUDA_P2P=1")
             notas = list(NOTAS_2GPU)
-            gpus_hw = [{"nombre": g0, "vram_gb": vram0}, {"nombre": g1, "vram_gb": vram1}]
+            gpus_hw = [{"name": g0, "vram_gb": vram0}, {"name": g1, "vram_gb": vram1}]
 
     driver = ""
     if backend == "CUDA" and nv:
@@ -484,25 +484,25 @@ def armar_ficha(ctx, modo, build, previo):
     chips = [cpu] + chips_gpu + [chip_driver, ram_txt, so, f"llama.cpp {build} - llama-bench"]
 
     if previo:
-        nombre = previo.get("nombre") or nombre
-        corto = previo.get("corto") or corto
-        if previo.get("notas"):
-            notas = list(previo["notas"])
+        nombre = previo.get("name") or nombre
+        corto = previo.get("short_name") or corto
+        if previo.get("notes"):
+            notas = list(previo["notes"])
 
-    hw = {"cpu": cpu, "gpus": gpus_hw, "ram_gb": ctx["ram_inst"], "ram_mts": ctx["ram_mts"], "so": so,
-          "backend": backend, "driver": driver, "llama_cpp": build, "modo_gpu": "cpu" if d0 is None else modo}
+    hw = {"cpu": cpu, "gpus": gpus_hw, "ram_gb": ctx["ram_inst"], "ram_mts": ctx["ram_mts"], "os": so,
+          "backend": backend, "driver": driver, "llama_cpp": build, "gpu_mode": "cpu" if d0 is None else modo}
     if modo != "1gpu":
-        hw["enlace_gpus"] = (f"NVLink ({ctx['topo']})" if ctx["nvlink"] == "si" else f"PCIe ({ctx['topo']})") \
+        hw["gpu_link"] = (f"NVLink ({ctx['topo']})" if ctx["nvlink"] == "yes" else f"PCIe ({ctx['topo']})") \
             if backend == "CUDA" else backend
     for k, v in ((previo or {}).get("hardware") or {}).items():
         if k not in hw or hw[k] in (None, ""):
             hw[k] = v
     hw = {k: v for k, v in hw.items() if k == "gpus" or v not in (None, "")}
 
-    ficha = {"id": ctx["equipo_modo"], "nombre": nombre, "corto": corto, "chips": chips,
-             "comando": f"llama-bench -hf <repo:cuant> {' '.join(ctx['args_modo'])} -ngl 99 -fa {','.join(ctx['fas'])} "
+    ficha = {"id": ctx["equipo_modo"], "name": nombre, "short_name": corto, "chips": chips,
+             "command": f"llama-bench -hf <repo:cuant> {' '.join(ctx['args_modo'])} -ngl 99 -fa {','.join(ctx['fas'])} "
                         f"-p {ctx['pp']} -n {ctx['tg']} -d {','.join(map(str, ctx['depths']))} -r {ctx['reps']}",
-             "notas": notas, "repo": REPO, "hardware": hw}
+             "notes": notas, "repo": REPO, "hardware": hw}
     return ficha
 
 
@@ -523,11 +523,11 @@ def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, p
             if not pp and not tg:
                 aviso(f"No data for fa={fa} depth={d}")
                 continue
-            run = 1 + sum(1 for f in previas + filas if f["equipo"] == equipo and f["model"] == visible
+            run = 1 + sum(1 for f in previas + filas if f["machine"] == equipo and f["model"] == visible
                           and str(f["flash_attn"]) == fa and int(f["depth"]) == d)
             filas.append({
                 "id": f"{equipo}:{nombre_modelo}-{fa}-{d}-{run}",
-                "equipo": equipo, "model": visible, "quant": cuant,
+                "machine": equipo, "model": visible, "quant": cuant,
                 "size_gib": round(float(r0.get("model_size", 0)) / 2**30, 2),
                 "params_b": round(float(r0.get("model_n_params", 0)) / 1e9, 2),
                 "flash_attn": fa, "depth": d, "run": run,
@@ -535,7 +535,7 @@ def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, p
                 "pp_sd": round(float(pp["stddev_ts"]), 2) if pp else None,
                 "tg_tps": round(float(tg["avg_ts"]), 2) if tg else None,
                 "tg_sd": round(float(tg["stddev_ts"]), 2) if tg else None,
-                "date": fecha, "build": build, "args": args_txt, "modo_gpu": modo, "nvlink": nvlink,
+                "date": fecha, "build": build, "args": args_txt, "gpu_mode": modo, "nvlink": nvlink,
             })
     return filas, build, cuant
 
@@ -545,19 +545,19 @@ def leer_docs(dir_equipos):
     docs = {}
     for f in sorted(Path(dir_equipos).glob("*.json")):
         try:
-            docs[f.stem] = json.loads(f.read_text(encoding="utf-8-sig"))
+            docs[f.stem] = gi.migrar_v1(json.loads(f.read_text(encoding="utf-8-sig")))
         except (OSError, ValueError) as e:
             aviso(f"Could not read {f.name}: {e}")
     return docs
 
 
 def guardar_equipo(dir_equipos, ficha, filas):
-    doc = {"version_esquema": gi.VERSION, "equipo": ficha, "mediciones": filas}
+    doc = {"schema_version": gi.VERSION, "machine": ficha, "measurements": filas}
     (Path(dir_equipos) / f"{ficha['id']}.json").write_text(gi.volcar_equipo(doc), encoding="utf-8", newline="\n")
 
 
 def actualizar_indice(datos, mostrar):
-    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(datos)],
+    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--migrate", "--data", str(datos)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         aviso("build_index.py failed:")
@@ -657,11 +657,11 @@ def main():
     if len(mismos) >= 2:
         d1 = next(d for d in mismos if d["id"] != d0["id"])
 
-    topo, nvlink = "-", "no aplica"
+    topo, nvlink = "-", "n/a"
     if backend == "CUDA" and d1 and any(mo != "1gpu" for mo in modos):
         i0, i1 = int(re.sub(r"\D", "", d0["id"])), int(re.sub(r"\D", "", d1["id"]))
         topo = celda_topo(correr(["nvidia-smi", "topo", "-m"]), i0, i1)
-        nvlink = {"yes": "si", "no": "no"}.get(a.nvlink) or ("si" if topo.startswith("NV") else "no")
+        nvlink = {"yes": "yes", "no": "no"}.get(a.nvlink) or ("yes" if topo.startswith("NV") else "no")
 
     base = a.machine or equipo_base(cpu, ram_inst, d0)
     lista = leer_modelos(a.models)
@@ -676,7 +676,7 @@ def main():
     log(f"System:      {cpu} - {so} - {ram_inst} GB RAM" + (f" @ {ram_mts} MT/s" if ram_mts else ""))
     log("GPUs:        " + ("; ".join(f"{d['id']} {d['desc']} ({round(d['mem_mib'] / 1024)} GB)" for d in devs) or "none (CPU only)"))
     log(f"Uses:        {d0['id'] if d0 else 'CPU'}" + (f" and {d1['id']}" if d1 and modos != ['1gpu'] else "") + f" - backend {backend}")
-    if nvlink != "no aplica":
+    if nvlink != "n/a":
         log(f"Link:        NVLink={nvlink} - topology={topo}")
     log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
@@ -693,7 +693,7 @@ def main():
     if not a.no_save:
         dir_eq.mkdir(parents=True, exist_ok=True)
     docs = leer_docs(dir_eq)
-    previas = [m for d in docs.values() for m in d.get("mediciones", [])]
+    previas = [m for d in docs.values() for m in d.get("measurements", [])]
     nuevas = []
     salida = RAIZ / "results" / "quick" / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{base}"
     salida.mkdir(parents=True, exist_ok=True)
@@ -767,7 +767,7 @@ def main():
                 continue
 
             visible = NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])
-            nv_fila = "no aplica" if modo == "1gpu" else (nvlink if backend == "CUDA" else "no aplica")
+            nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
             filas, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, depths,
                                                      previas + nuevas, " ".join(extra),
                                                      "cpu" if d0 is None else modo, nv_fila)
@@ -783,10 +783,10 @@ def main():
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
                    "sin_p2p": a.no_p2p, "equipo_modo": eq, "args_modo": args_modo(modo), "fas": fas,
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
-            previo = (docs.get(eq) or {}).get("equipo")
+            previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
-            todas = [f for f in previas + nuevas if f["equipo"] == eq]
-            docs[eq] = {"equipo": ficha, "mediciones": todas}
+            todas = [f for f in previas + nuevas if f["machine"] == eq]
+            docs[eq] = {"machine": ficha, "measurements": todas}
             if not a.no_save:
                 guardar_equipo(dir_eq, ficha, todas)
                 actualizar_indice(datos, False)
@@ -797,8 +797,8 @@ def main():
     log(f"Done: {ok} ok, {fallos} failed, {saltados} skipped.")
     if a.upload and nuevas:
         import hub as central
-        for eq in sorted({f["equipo"] for f in nuevas}):
-            doc = {"version_esquema": gi.VERSION, "equipo": docs[eq]["equipo"], "mediciones": docs[eq]["mediciones"]}
+        for eq in sorted({f["machine"] for f in nuevas}):
+            doc = {"schema_version": gi.VERSION, "machine": docs[eq]["machine"], "measurements": docs[eq]["measurements"]}
             codigo, res = central.subir_doc(doc, a.upload, a.token)
             if not central.informar(eq, codigo, res):
                 fallos += 1
@@ -809,7 +809,7 @@ def main():
         log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")
         log("and paste the whole content of:")
-        for eq in sorted({f["equipo"] for f in nuevas}):
+        for eq in sorted({f["machine"] for f in nuevas}):
             log(f"  {dir_eq / (eq + '.json')}")
     return 0 if fallos == 0 else 2
 

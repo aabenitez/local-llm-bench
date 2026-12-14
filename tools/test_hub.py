@@ -57,7 +57,7 @@ class Pagina(ConCentral):
         self.assertIn(b"Local LLM Bench", cuerpo)
         codigo, cuerpo, _ = self.get("/data/index.json")
         self.assertEqual(codigo, 200)
-        self.assertIn("7800X3D-32GB-RTX3090", [e["id"] for e in json.loads(cuerpo)["equipos"]])
+        self.assertIn("7800X3D-32GB-RTX3090", [e["id"] for e in json.loads(cuerpo)["machines"]])
         self.assertEqual(self.get("/data/translations.json")[0], 200)
         self.assertEqual(self.get("/data/machines/HP-805G9-780M.json")[0], 200)
 
@@ -79,7 +79,7 @@ class Subir(ConCentral):
         self.assertEqual(codigo, 200, res)
         self.assertEqual(res["added"], 2)
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertIn("otra-PC", [e["id"] for e in indice["equipos"]])
+        self.assertIn("otra-PC", [e["id"] for e in indice["machines"]])
         self.assertTrue((self.datos / "machines" / "otra-PC.json").exists())
 
     def test_reenvio_no_duplica(self):
@@ -90,7 +90,7 @@ class Subir(ConCentral):
 
     def test_datos_invalidos(self):
         doc = equipo_ejemplo(eq="otra-PC")
-        doc["mediciones"][0]["tg_tps"] = "rapido"
+        doc["measurements"][0]["tg_tps"] = "rapido"
         codigo, res = central.subir_doc(doc, self.url)
         self.assertEqual(codigo, 422)
         self.assertFalse(res["ok"])
@@ -116,7 +116,7 @@ class Subir(ConCentral):
             h.join()
         self.assertEqual(resultados, [200] * 6)
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertEqual(len(indice["equipos"]), 8)
+        self.assertEqual(len(indice["machines"]), 8)
 
     def test_hub_caida(self):
         codigo, res = central.subir_doc(equipo_ejemplo(), "http://127.0.0.1:1", timeout=3)
@@ -143,11 +143,11 @@ class CentralVacia(ConCentral):
 
     def test_sin_datos_y_primer_equipo(self):
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertEqual(indice["equipos"], [])
+        self.assertEqual(indice["machines"], [])
         self.assertEqual(self.get("/data/translations.json")[0], 200)   # usa las del repo
         codigo, res = central.subir_doc(equipo_ejemplo(eq="primera-PC"), self.url)
         self.assertEqual(codigo, 200, res)
-        self.assertEqual([e["id"] for e in json.loads(self.get("/data/index.json")[1])["equipos"]], ["primera-PC"])
+        self.assertEqual([e["id"] for e in json.loads(self.get("/data/index.json")[1])["machines"]], ["primera-PC"])
 
 
 class SinIndice(ConCentral):
@@ -155,7 +155,7 @@ class SinIndice(ConCentral):
 
     def test_regenera_el_indice_al_arrancar(self):
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertEqual(sorted(e["id"] for e in indice["equipos"]), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
+        self.assertEqual(sorted(e["id"] for e in indice["machines"]), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
 
 
 class Url(unittest.TestCase):

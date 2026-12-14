@@ -1,9 +1,9 @@
 {
- "version_esquema": 1,
- "equipo": {
+ "schema_version": 2,
+ "machine": {
   "id": "HP-805G9-780M",
-  "nombre": "HP Elite SFF 805 G9 · Radeon 780M",
-  "corto": "HP 780M",
+  "name": "HP Elite SFF 805 G9 · Radeon 780M",
+  "short_name": "HP 780M",
   "chips": [
    "HP Elite SFF 805 G9",
    "Ryzen 7 8700G",
@@ -13,8 +13,8 @@
    "Debian 13",
    "llama.cpp 2e325dcd5 · llama-bench"
   ],
-  "comando": "llama-bench -hf <repo:cuant> -dev Vulkan1 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384",
-  "notas": [
+  "command": "llama-bench -hf <repo:cuant> -dev Vulkan1 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384",
+  "notes": [
    "Modelo completo en la iGPU, que usa la RAM del sistema (memoria compartida GTT). La memoria trabaja en un solo canal, así que la generación debería subir de forma notable al agregar un segundo módulo.",
    "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida."
   ],
@@ -23,52 +23,52 @@
    "cpu": "AMD Ryzen 7 8700G",
    "gpus": [
     {
-     "nombre": "AMD Radeon 780M",
+     "name": "AMD Radeon 780M",
      "vram_gb": null,
-     "integrada": true
+     "integrated": true
     }
    ],
    "ram_gb": 32,
    "ram_mts": 5200,
-   "so": "Debian 13",
+   "os": "Debian 13",
    "backend": "Vulkan",
    "driver": "Mesa RADV",
    "llama_cpp": "2e325dcd5 (12297)",
-   "modo_gpu": "1gpu",
-   "ram_canales": 1
+   "gpu_mode": "1gpu",
+   "ram_channels": 1
   }
  },
- "mediciones": [
-  {"id":"HP-805G9-780M:qc-on-0-1","equipo":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":0,"run":1,"pp_tps":283.29,"pp_sd":1.55,"tg_tps":16.12,"tg_sd":0.06,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:qc-on-4096-1","equipo":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":4096,"run":1,"pp_tps":216.16,"pp_sd":2.35,"tg_tps":12.22,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:qc-on-16384-1","equipo":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":16384,"run":1,"pp_tps":115.35,"pp_sd":0.38,"tg_tps":7.34,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:qc-off-0-1","equipo":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"off","depth":0,"run":1,"pp_tps":246.53,"pp_sd":1.28,"tg_tps":15.74,"tg_sd":0.06,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-0-1","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":0,"run":1,"pp_tps":348.94,"pp_sd":5.37,"tg_tps":12.61,"tg_sd":0.13,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-4096-1","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":4096,"run":1,"pp_tps":324.98,"pp_sd":5.48,"tg_tps":12.16,"tg_sd":0.05,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-16384-1","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":16384,"run":1,"pp_tps":242.75,"pp_sd":3.5,"tg_tps":11.04,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-0-2","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":0,"run":2,"pp_tps":357.62,"pp_sd":2.66,"tg_tps":13.02,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-4096-2","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":4096,"run":2,"pp_tps":328.95,"pp_sd":1.84,"tg_tps":12.51,"tg_sd":0.01,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:go-on-16384-2","equipo":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":16384,"run":2,"pp_tps":244.71,"pp_sd":2.21,"tg_tps":11.33,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:glm-on-0-1","equipo":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":0,"run":1,"pp_tps":227.76,"pp_sd":1.15,"tg_tps":12.39,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:glm-on-4096-1","equipo":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":4096,"run":1,"pp_tps":141.98,"pp_sd":0.83,"tg_tps":10.95,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:glm-on-16384-1","equipo":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":16384,"run":1,"pp_tps":53.67,"pp_sd":0.23,"tg_tps":4.24,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q36-on-0-1","equipo":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":0,"run":1,"pp_tps":235.44,"pp_sd":2.29,"tg_tps":13.16,"tg_sd":0.01,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q36-on-4096-1","equipo":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":4096,"run":1,"pp_tps":215.08,"pp_sd":1.84,"tg_tps":12.45,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q36-on-16384-1","equipo":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":16384,"run":1,"pp_tps":158.8,"pp_sd":1.4,"tg_tps":11.06,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:g4-on-0-1","equipo":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":0,"run":1,"pp_tps":262.17,"pp_sd":1.94,"tg_tps":9.08,"tg_sd":0.1,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:g4-on-4096-1","equipo":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":4096,"run":1,"pp_tps":230.24,"pp_sd":3.05,"tg_tps":8.2,"tg_sd":0.16,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:g4-on-16384-1","equipo":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":16384,"run":1,"pp_tps":160.67,"pp_sd":6.14,"tg_tps":7.84,"tg_sd":0.05,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nm-on-0-1","equipo":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":0,"run":1,"pp_tps":265.25,"pp_sd":1.17,"tg_tps":10.48,"tg_sd":0.03,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nm-on-4096-1","equipo":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":4096,"run":1,"pp_tps":257.91,"pp_sd":1.19,"tg_tps":10.37,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nm-on-16384-1","equipo":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":16384,"run":1,"pp_tps":226.54,"pp_sd":2.23,"tg_tps":10.12,"tg_sd":0.01,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nn9-on-0-1","equipo":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":0,"run":1,"pp_tps":173.62,"pp_sd":0.18,"tg_tps":5.32,"tg_sd":0.01,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nn9-on-4096-1","equipo":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":4096,"run":1,"pp_tps":167.99,"pp_sd":0.67,"tg_tps":5.22,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:nn9-on-16384-1","equipo":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":16384,"run":1,"pp_tps":154.93,"pp_sd":0.88,"tg_tps":5.06,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q25-on-0-1","equipo":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":0,"run":1,"pp_tps":264.14,"pp_sd":0.97,"tg_tps":7.92,"tg_sd":0.07,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q25-on-4096-1","equipo":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":4096,"run":1,"pp_tps":221.22,"pp_sd":3.37,"tg_tps":7.36,"tg_sd":0.14,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:q25-on-16384-1","equipo":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":16384,"run":1,"pp_tps":151.88,"pp_sd":1.01,"tg_tps":5.89,"tg_sd":0.03,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:lfm-on-0-1","equipo":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":0,"run":1,"pp_tps":739.42,"pp_sd":2.69,"tg_tps":29.07,"tg_sd":0.09,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:lfm-on-4096-1","equipo":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":4096,"run":1,"pp_tps":703.12,"pp_sd":4.57,"tg_tps":27.92,"tg_sd":0.13,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
-  {"id":"HP-805G9-780M:lfm-on-16384-1","equipo":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":16384,"run":1,"pp_tps":588.78,"pp_sd":13.19,"tg_tps":22.83,"tg_sd":0.05,"date":"2026-11-12","build":"2e325dcd5 (12297)"}
+ "measurements": [
+  {"id":"HP-805G9-780M:qc-on-0-1","machine":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":0,"run":1,"pp_tps":283.29,"pp_sd":1.55,"tg_tps":16.12,"tg_sd":0.06,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:qc-on-4096-1","machine":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":4096,"run":1,"pp_tps":216.16,"pp_sd":2.35,"tg_tps":12.22,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:qc-on-16384-1","machine":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"on","depth":16384,"run":1,"pp_tps":115.35,"pp_sd":0.38,"tg_tps":7.34,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:qc-off-0-1","machine":"HP-805G9-780M","model":"Qwen3-Coder-30B-A3B","quant":"Q4_K_M","size_gib":17.28,"params_b":30.53,"flash_attn":"off","depth":0,"run":1,"pp_tps":246.53,"pp_sd":1.28,"tg_tps":15.74,"tg_sd":0.06,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-0-1","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":0,"run":1,"pp_tps":348.94,"pp_sd":5.37,"tg_tps":12.61,"tg_sd":0.13,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-4096-1","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":4096,"run":1,"pp_tps":324.98,"pp_sd":5.48,"tg_tps":12.16,"tg_sd":0.05,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-16384-1","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":16384,"run":1,"pp_tps":242.75,"pp_sd":3.5,"tg_tps":11.04,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-0-2","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":0,"run":2,"pp_tps":357.62,"pp_sd":2.66,"tg_tps":13.02,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-4096-2","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":4096,"run":2,"pp_tps":328.95,"pp_sd":1.84,"tg_tps":12.51,"tg_sd":0.01,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:go-on-16384-2","machine":"HP-805G9-780M","model":"gpt-oss-20b","quant":"MXFP4","size_gib":11.27,"params_b":20.91,"flash_attn":"on","depth":16384,"run":2,"pp_tps":244.71,"pp_sd":2.21,"tg_tps":11.33,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:glm-on-0-1","machine":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":0,"run":1,"pp_tps":227.76,"pp_sd":1.15,"tg_tps":12.39,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:glm-on-4096-1","machine":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":4096,"run":1,"pp_tps":141.98,"pp_sd":0.83,"tg_tps":10.95,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:glm-on-16384-1","machine":"HP-805G9-780M","model":"GLM-4.7-Flash","quant":"UD-Q4_K_XL","size_gib":16.31,"params_b":29.94,"flash_attn":"on","depth":16384,"run":1,"pp_tps":53.67,"pp_sd":0.23,"tg_tps":4.24,"tg_sd":0,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q36-on-0-1","machine":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":0,"run":1,"pp_tps":235.44,"pp_sd":2.29,"tg_tps":13.16,"tg_sd":0.01,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q36-on-4096-1","machine":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":4096,"run":1,"pp_tps":215.08,"pp_sd":1.84,"tg_tps":12.45,"tg_sd":0.07,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q36-on-16384-1","machine":"HP-805G9-780M","model":"Qwen3.6-35B-A3B","quant":"IQ4_XS","size_gib":17.63,"params_b":34.66,"flash_attn":"on","depth":16384,"run":1,"pp_tps":158.8,"pp_sd":1.4,"tg_tps":11.06,"tg_sd":0.02,"date":"2026-11-11","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:g4-on-0-1","machine":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":0,"run":1,"pp_tps":262.17,"pp_sd":1.94,"tg_tps":9.08,"tg_sd":0.1,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:g4-on-4096-1","machine":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":4096,"run":1,"pp_tps":230.24,"pp_sd":3.05,"tg_tps":8.2,"tg_sd":0.16,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:g4-on-16384-1","machine":"HP-805G9-780M","model":"Gemma-4-26B-A4B","quant":"UD-Q4_K_M","size_gib":15.77,"params_b":25.23,"flash_attn":"on","depth":16384,"run":1,"pp_tps":160.67,"pp_sd":6.14,"tg_tps":7.84,"tg_sd":0.05,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nm-on-0-1","machine":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":0,"run":1,"pp_tps":265.25,"pp_sd":1.17,"tg_tps":10.48,"tg_sd":0.03,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nm-on-4096-1","machine":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":4096,"run":1,"pp_tps":257.91,"pp_sd":1.19,"tg_tps":10.37,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nm-on-16384-1","machine":"HP-805G9-780M","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":16384,"run":1,"pp_tps":226.54,"pp_sd":2.23,"tg_tps":10.12,"tg_sd":0.01,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nn9-on-0-1","machine":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":0,"run":1,"pp_tps":173.62,"pp_sd":0.18,"tg_tps":5.32,"tg_sd":0.01,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nn9-on-4096-1","machine":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":4096,"run":1,"pp_tps":167.99,"pp_sd":0.67,"tg_tps":5.22,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:nn9-on-16384-1","machine":"HP-805G9-780M","model":"Nemotron-Nano-9B-v2","quant":"Q4_K_M","size_gib":6.07,"params_b":8.89,"flash_attn":"on","depth":16384,"run":1,"pp_tps":154.93,"pp_sd":0.88,"tg_tps":5.06,"tg_sd":0.02,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q25-on-0-1","machine":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":0,"run":1,"pp_tps":264.14,"pp_sd":0.97,"tg_tps":7.92,"tg_sd":0.07,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q25-on-4096-1","machine":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":4096,"run":1,"pp_tps":221.22,"pp_sd":3.37,"tg_tps":7.36,"tg_sd":0.14,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:q25-on-16384-1","machine":"HP-805G9-780M","model":"Qwen2.5-Coder-7B","quant":"Q4_K_M","size_gib":4.36,"params_b":7.62,"flash_attn":"on","depth":16384,"run":1,"pp_tps":151.88,"pp_sd":1.01,"tg_tps":5.89,"tg_sd":0.03,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:lfm-on-0-1","machine":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":0,"run":1,"pp_tps":739.42,"pp_sd":2.69,"tg_tps":29.07,"tg_sd":0.09,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:lfm-on-4096-1","machine":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":4096,"run":1,"pp_tps":703.12,"pp_sd":4.57,"tg_tps":27.92,"tg_sd":0.13,"date":"2026-11-12","build":"2e325dcd5 (12297)"},
+  {"id":"HP-805G9-780M:lfm-on-16384-1","machine":"HP-805G9-780M","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":16384,"run":1,"pp_tps":588.78,"pp_sd":13.19,"tg_tps":22.83,"tg_sd":0.05,"date":"2026-11-12","build":"2e325dcd5 (12297)"}
  ]
 }

@@ -19,7 +19,7 @@ body:
       label: "Machine file / Archivo del equipo"
       description: "Full content of data/machines/<machine>.json / Contenido completo de data/machines/<equipo>.json"
       render: json
-      placeholder: '{ "version_esquema": 1, "equipo": { ... }, "mediciones": [ ... ] }'
+      placeholder: '{ "schema_version": 2, "machine": { ... }, "measurements": [ ... ] }'
     validations:
       required: true
   - type: textarea

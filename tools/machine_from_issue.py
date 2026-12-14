@@ -6,7 +6,7 @@ someone fills in the issue form and pastes their machine file (the one created
 by tools/measure.py or quick_bench). The script:
 
   1. extracts the JSON from the issue body (the form's ```json block),
-  2. validates it against data/schema.json,
+  2. converts it from format v1 (Spanish keys) if needed and validates it against data/schema.json,
   3. if the machine already exists, keeps its card and adds only the new
      measurements (renumbering "run" if needed); otherwise it creates it,
   4. rebuilds data/index.json and writes the messages for the issue and the pull request.
@@ -56,7 +56,7 @@ def extraer_json(cuerpo):
     except ValueError as e:
         raise ErrorDatos(f"Invalid JSON: {e}")
     if not isinstance(doc, dict):
-        raise ErrorDatos("The JSON must be an object with version_esquema, equipo and mediciones.")
+        raise ErrorDatos("The JSON must be an object with schema_version, machine and measurements.")
     return doc
 
 
@@ -70,19 +70,19 @@ def validar(doc):
             camino = "/".join(str(p) for p in e.absolute_path) or "(root)"
             errores.append(f"{camino}: {e.message}")
     except ImportError:
-        gi.validar_basico(doc, errores, "equipo")
+        gi.validar_basico(doc, errores, "machine")
     if errores:
         return errores
-    eq = doc["equipo"]["id"]
+    eq = doc["machine"]["id"]
     if not ID_VALIDO.match(eq):
-        errores.append(f"equipo.id '{eq}' may only contain letters, digits, dot, hyphen and underscore (max. 80).")
-    if len(doc["mediciones"]) > MAX_MEDICIONES:
-        errores.append(f"Too many measurements ({len(doc['mediciones'])}; maximum {MAX_MEDICIONES}).")
-    if not doc["mediciones"]:
+        errores.append(f"machine.id '{eq}' may only contain letters, digits, dot, hyphen and underscore (max. 80).")
+    if len(doc["measurements"]) > MAX_MEDICIONES:
+        errores.append(f"Too many measurements ({len(doc['measurements'])}; maximum {MAX_MEDICIONES}).")
+    if not doc["measurements"]:
         errores.append("There are no measurements.")
-    for m in doc["mediciones"]:
-        if m["equipo"] != eq:
-            errores.append(f"Measurement {m['id']} says machine '{m['equipo']}' but the card says '{eq}'.")
+    for m in doc["measurements"]:
+        if m["machine"] != eq:
+            errores.append(f"Measurement {m['id']} says machine '{m['machine']}' but the card says '{eq}'.")
             break
     return errores
 
@@ -105,13 +105,13 @@ def fusionar(existente, nuevo):
     Devuelve (documento, agregadas, repetidas).
     """
     if existente is None:
-        return nuevo, len(nuevo["mediciones"]), 0
-    eq = existente["equipo"]["id"]
-    filas = list(existente["mediciones"])
+        return nuevo, len(nuevo["measurements"]), 0
+    eq = existente["machine"]["id"]
+    filas = list(existente["measurements"])
     ids = {f["id"] for f in filas}
     ya = [_sin_id(f) for f in filas]
     agregadas = repetidas = 0
-    for m in nuevo["mediciones"]:
+    for m in nuevo["measurements"]:
         if _sin_id(m) in ya:
             repetidas += 1
             continue
@@ -125,7 +125,7 @@ def fusionar(existente, nuevo):
         ids.add(m["id"])
         ya.append(_sin_id(m))
         agregadas += 1
-    return {"version_esquema": gi.VERSION, "equipo": existente["equipo"], "mediciones": filas}, agregadas, repetidas
+    return {"schema_version": gi.VERSION, "machine": existente["machine"], "measurements": filas}, agregadas, repetidas
 
 
 def procesar(cuerpo, dir_datos):
@@ -138,21 +138,23 @@ def procesar(cuerpo, dir_datos):
 
 
 def procesar_doc(doc, dir_datos):
-    """Valida un documento de equipo y lo suma a dir_datos (lo usan el issue y la central local)."""
+    """Valida un documento de equipo y lo suma a dir_datos (lo usan el issue y la central local).
+    Un documento en formato v1 (claves en espanol) se convierte a v2 antes de validarlo."""
+    doc = gi.migrar_v1(doc)
     errores = validar(doc)
     if errores:
         return {"ok": False, "errors": errores}
-    eq = doc["equipo"]["id"]
+    eq = doc["machine"]["id"]
     ruta = Path(dir_datos) / "machines" / f"{eq}.json"
     texto_previo = ruta.read_text(encoding="utf-8-sig") if ruta.exists() else None
-    existente = json.loads(texto_previo) if texto_previo is not None else None
+    existente = gi.migrar_v1(json.loads(texto_previo)) if texto_previo is not None else None
     final, agregadas, repetidas = fusionar(existente, doc)
     if agregadas == 0:
         return {"ok": False, "machine": eq, "errors": [
             "All measurements were already there; nothing new."]}
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(gi.volcar_equipo(final), encoding="utf-8", newline="\n")
-    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--data", str(dir_datos)],
+    r = subprocess.run([sys.executable, str(AQUI / "build_index.py"), "--migrate", "--data", str(dir_datos)],
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         # Deja el archivo como estaba: un envio invalido no puede romper los datos
@@ -161,9 +163,9 @@ def procesar_doc(doc, dir_datos):
         else:
             ruta.write_text(texto_previo, encoding="utf-8", newline="\n")
         return {"ok": False, "machine": eq, "errors": ["Validation of the whole data set failed:"] + r.stderr.splitlines()[1:]}
-    modelos = sorted({m["model"] for m in final["mediciones"][-agregadas:]})
+    modelos = sorted({m["model"] for m in final["measurements"][-agregadas:]})
     return {"ok": True, "machine": eq, "new": existente is None, "added": agregadas,
-            "duplicates": repetidas, "models": modelos, "name": final["equipo"].get("nombre", eq), "errors": []}
+            "duplicates": repetidas, "models": modelos, "name": final["machine"].get("name", eq), "errors": []}
 
 
 def mensajes(res, numero):

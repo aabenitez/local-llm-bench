@@ -451,21 +451,21 @@
   const depthLabel = (d) => d === 0 ? t('empty') : (d / 1024) + 'k';
 
   let allRows = [];     // todas las mediciones de data/index.json
-  let equipos = [];     // [{id, nombre, chips, comando, notas}] solo los que tienen datos
+  let equipos = [];     // [{id, name, chips, command, notes}] solo los que tienen datos
   let current = null;   // id del equipo que se muestra
   let models = [];      // [{name, quant, size, color, dash, tg:{depth:v}, pp:{depth:v}}] del equipo actual
   const hidden = new Set();
   const style = {};     // color y trazo por modelo, iguales en todos los equipos
 
-  const rowsOf = (eq) => allRows.filter((r) => r.equipo === eq);
+  const rowsOf = (eq) => allRows.filter((r) => r.machine === eq);
   // Si dos equipos tienen el mismo nombre (mismo hardware), se agrega el id para distinguirlos
   const nombreEq = (e) => {
-    const n = td(e.nombre || e.id);
-    return equipos.filter((x) => td(x.nombre || x.id) === n).length > 1 ? n + ' · ' + e.id : n;
+    const n = td(e.name || e.id);
+    return equipos.filter((x) => td(x.name || x.id) === n).length > 1 ? n + ' · ' + e.id : n;
   };
   const cortoEq = (e) => {
-    const c = e.corto || e.id;
-    return equipos.filter((x) => (x.corto || x.id) === c).length > 1 ? e.id : c;
+    const c = e.short_name || e.id;
+    return equipos.filter((x) => (x.short_name || x.id) === c).length > 1 ? e.id : c;
   };
 
   function modelsOf(rows) {
@@ -483,17 +483,17 @@
   }
 
   function setup(rows, meta) {
-    // Las filas viejas sin "equipo" se asignan al primer equipo declarado
-    const first = meta.length ? meta[0].id : 'sin-equipo';
-    allRows = rows.map((r) => (r.equipo ? r : { ...r, equipo: first }));
-    const conDatos = Array.from(new Set(allRows.map((r) => r.equipo)));
+    // Las filas sin "machine" se asignan al primer equipo declarado
+    const first = meta.length ? meta[0].id : 'no-machine';
+    allRows = rows.map((r) => (r.machine ? r : { ...r, machine: first }));
+    const conDatos = Array.from(new Set(allRows.map((r) => r.machine)));
     equipos = meta.filter((e) => conDatos.includes(e.id));
     conDatos.filter((id) => !equipos.some((e) => e.id === id))
-      .forEach((id) => equipos.push({ id, nombre: id, chips: [id], comando: '', notas: [] }));
+      .forEach((id) => equipos.push({ id, name: id, chips: [id], command: '', notes: [] }));
     const names = [];
     allRows.forEach((r) => { if (String(r.flash_attn) === 'on' && !names.includes(r.model)) names.push(r.model); });
     names.forEach((n, i) => { style[n] = { color: COLORS[i % COLORS.length], dash: DASHES[Math.floor(i / COLORS.length) % DASHES.length] }; });
-    const fromHash = decodeURIComponent((location.hash.match(/equipo=([^&]+)/) || [])[1] || '');
+    const fromHash = decodeURIComponent((location.hash.match(/(?:machine|equipo)=([^&]+)/) || [])[1] || '');
     current = equipos.some((e) => e.id === fromHash) ? fromHash : (equipos.length ? equipos[equipos.length - 1].id : null);
   }
 
@@ -653,7 +653,7 @@
       b.addEventListener('click', () => {
         if (current === e.id) return;
         current = e.id;
-        history.replaceState(null, '', '#equipo=' + encodeURIComponent(e.id));
+        history.replaceState(null, '', '#machine=' + encodeURIComponent(e.id));
         renderEquipo();
       });
       const li = el('li'); li.appendChild(b); return li;
@@ -670,11 +670,11 @@
   function renderMetodo(e) {
     const host = document.getElementById('metodo');
     const ps = [];
-    if (e.comando) {
+    if (e.command) {
       ps.push(el('p'));
-      ps[0].append(...tEl('metodo_cmd', { e: nombreEq(e), cmd: el('code', null, e.comando) }));
+      ps[0].append(...tEl('metodo_cmd', { e: nombreEq(e), cmd: el('code', null, e.command) }));
     }
-    (e.notas || []).forEach((n) => ps.push(el('p', null, td(n))));
+    (e.notes || []).forEach((n) => ps.push(el('p', null, td(n))));
     host.replaceChildren(...ps);
   }
 
@@ -767,7 +767,7 @@
   Promise.all([getJson('data/index.json'), getJson('data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
-      setup(indice.mediciones || [], indice.equipos || []);
+      setup(indice.measurements || [], indice.machines || []);
       if (!current) throw new Error('no hay mediciones');
       loaded = true;
       renderAll();
