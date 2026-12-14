@@ -69,6 +69,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `data/index.json` | Todos los equipos en un solo archivo, el que lee la página. Se genera solo: no editarlo a mano |
 | `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
+| `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
@@ -114,6 +115,8 @@ y `data/index.json` se regenera solo.
 | `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
 | `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura con `nvidia-smi` (solo NVIDIA) |
 | `--no-live` | | No muestra la línea de estado en vivo (tiempo, temperatura, potencia, VRAM y fase, cada un segundo). Usa las muestras de la telemetría; en las pruebas su efecto quedó dentro del ruido entre corridas |
+| `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
+| `--strict` | | Se detiene si un control antes de medir da una advertencia |
 | `--suite bench\|server\|all` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos |
 | `--server RUTA` | junto a `llama-bench` | Ruta de `llama-server` (también `LLAMA_SERVER`) |
 | `--no-save` | | Mide sin tocar `data/` |
@@ -126,7 +129,7 @@ y `data/index.json` se regenera solo.
 
 En **Windows con NVIDIA** también está `quick_bench.bat`, la versión original en PowerShell. Genera los mismos archivos
 y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
+`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
 (`-Only all` = todos los modelos). Igual que `measure.py`, muestrea la GPU (VRAM, consumo, temperatura) mientras mide; `-Suite server`
 corre `tools/measure.py --suite server` con el mismo equipo, modelos y modos (necesita Python).
 

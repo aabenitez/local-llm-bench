@@ -115,6 +115,10 @@ and the highest temperature (`temp_max_c`). The page shows them in **Memory and 
 On Linux, RAM speed comes from `dmidecode`, which needs root: otherwise it is left blank and can be added by hand
 to `hardware.ram_mts` in the machine file (it is kept).
 
+Before measuring, `tools/checks.py` looks for things that make a run slower than the machine really is, and warns about them:
+RAM slower than in the machine's saved results (EXPO/XMP turned off, for example after a BIOS update), a laptop on battery or a power-saver plan, a busy CPU or little free RAM, other LLM programs open (`llama-server`, Ollama, LM Studio…) and, with NVIDIA, a GPU that is still hot, VRAM already in use, a busy GPU, a power limit below the default or a PCIe link narrower than the slot.
+The results go to `checks.json` in the run folder (`results/quick/…`). The measurement continues anyway; `--strict` stops it and `--no-checks` skips them. `python tools/checks.py` runs only the checks.
+
 With `--suite server` (or `--suite all`) it also measures through `llama-server`, the way a chat would use it
 (`tools/server_bench.py`). For each model it starts `llama-server` with the same flags, `-np 8` and a unified KV cache,
 and measures:
@@ -162,6 +166,8 @@ quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: with 2 GPUs, only those
 | `-NoSave` | off | Measures without touching `data/`. |
 | `-NoTelemetry` | off | Does not sample peak VRAM, power and temperature with `nvidia-smi`. |
 | `-NoLive` | off | Does not show the live status line (temperature, power, VRAM and phase, every second). |
+| `-NoChecks` | off | Skips the machine checks before measuring (`tools/checks.py`, needs Python; see `measure.py` above). |
+| `-Strict` | off | Stops if a check before measuring gives a warning. |
 | `-Suite` | `bench` | `server` or `all`: also load time, time to first token and concurrency through `llama-server` (runs `tools/measure.py --suite server`, needs Python). |
 
 What it does with each model:
