@@ -104,6 +104,20 @@ $NombreVisible = @{
     "apriel1.6-15b-q4"         = "Apriel-1.6-15B-Thinker"
     "nemotron3-nano-30b-q4"    = "Nemotron-3-Nano-30B-A3B"
     "qwen3-vl-32b-thinking-q4" = "Qwen3-VL-32B-Thinking"
+    "qwen3-8b-q4"              = "Qwen3-8B"
+    "qwen3-8b-q8"              = "Qwen3-8B (Q8)"
+    "llama3.1-8b-q4"           = "Llama-3.1-8B"
+    "qwen3-14b-q4"             = "Qwen3-14B"
+    "mistral-24b-q4"           = "Mistral-Small-3.2-24B"
+    "gemma3-27b-q4"            = "Gemma-3-27B"
+    "gemma3-27b-q8"            = "Gemma-3-27B (Q8)"
+    "qwen3-32b-q4"             = "Qwen3-32B"
+    "qwen3-32b-q8"             = "Qwen3-32B (Q8)"
+    "qwen3-30b-a3b-q4"         = "Qwen3-30B-A3B-2507"
+    "qwen3-30b-a3b-q8"         = "Qwen3-30B-A3B-2507 (Q8)"
+    "gpt-oss-120b"             = "gpt-oss-120b"
+    "llama3.3-70b-iq4"         = "Llama-3.3-70B"
+    "glm-4.5-air-q4"           = "GLM-4.5-Air"
 }
 
 # --- JSON: ficha con sangria y una medicion por linea (mismo formato que build_index.py)
