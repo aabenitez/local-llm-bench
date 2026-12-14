@@ -91,7 +91,8 @@ def estado_gpus(indices=None):
 
 
 def nombre_proceso(nombre):
-    n = Path(nombre.strip()).name.lower()
+    # Corta por / y por \ en cualquier sistema (Path no separa rutas de Windows en Linux/macOS)
+    n = re.split(r"[\\/]", nombre.strip())[-1].lower()
     return n[:-4] if n.endswith(".exe") else n
 
 
