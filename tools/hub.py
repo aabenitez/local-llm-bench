@@ -41,7 +41,7 @@ import build_index as gi  # noqa: E402
 
 MAX_ENVIO = 4 * 1024 * 1024   # 4 MB por envio
 VACIO = {"schema_version": gi.VERSION, "notice": "This hub has no machines yet.", "machines": [], "measurements": [],
-         "server_measurements": []}
+         "server_measurements": [], "quality": []}
 
 
 def _hora():

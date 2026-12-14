@@ -70,6 +70,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `data/index.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
+| `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
 | `tools/machine_from_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
 | `tools/test_*.py` | Tests for the tools, with sample outputs from every backend (run on GitHub on Linux, macOS and Windows) |
@@ -214,6 +215,31 @@ python -m unittest discover -s tools -v
 ```
 
 They use sample outputs from every backend, so they run without a GPU. GitHub runs them on Linux, macOS and Windows.
+
+### 8. Answer quality: `tools/quality.py`
+
+Speed depends on the machine; answer quality depends only on the model and its quantization. `tools/quality.py`
+measures it once per quantization with llama.cpp's `llama-perplexity` and saves it in `data/quality.json`:
+
+```bash
+python tools/quality.py --list                     # downloaded models and what is already measured
+python tools/quality.py --only qwen2.5-coder-7b-q4 # one model
+python tools/quality.py                            # every downloaded model not measured yet
+python tools/quality.py --tests mmlu,arc --force   # measure again
+```
+
+| Test | What it measures | Size |
+|---|---|---|
+| HellaSwag | Common sense: how a situation continues | 400 fixed tasks |
+| Winogrande | What an ambiguous pronoun refers to | 1267 tasks |
+| MMLU | General knowledge in 57 subjects (validation set) | 1548 questions |
+| ARC-Challenge | Hard science questions | 299 questions |
+| Perplexity | wikitext-2, lower is better; only comparable between quantizations of the same model | 144 chunks of 512 tokens |
+
+The test files (about 13.5 MB) are downloaded the first time to `results/datasets/` and checked with SHA256.
+These are multiple-choice tests scored with the model's probabilities, designed for base models: for instruct or
+thinking models they are a general indicator, and they are most useful to compare quantizations of the same model.
+The page shows them in **Answer quality**. A 7B model takes about 2 minutes on an RTX 3090.
 
 ## Adding a machine
 

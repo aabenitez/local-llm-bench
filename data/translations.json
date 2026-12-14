@@ -5,7 +5,8 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B was measured and then removed from this machine: its 23.5 GiB file almost fills the 24 GB of shared video memory.",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "The whole model is in VRAM, except those with -ncmoe in the args field of data/machines/*.json: those keep part of the MoE experts on the CPU and system RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Same model and parameters as on 1 GPU, split across two GPUs. In tensor mode the KV cache is always f16 (-ctk/-ctv are not supported).",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Per-model flags come from the args_2gpu column of models.txt when present."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Per-model flags come from the args_2gpu column of models.txt when present.",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "In plain text it answers in its chat format, so these tests cannot measure it (its perplexity was over 1000)."
  },
  "pt": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · canal único",
@@ -13,7 +14,8 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B foi medido e depois removido da máquina: seu arquivo de 23,5 GiB quase enche os 24 GB de memória de vídeo compartilhada.",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modelo completo na VRAM, exceto os que têm -ncmoe no campo args de data/machines/*.json: esses deixam parte dos especialistas MoE na CPU e na RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Mesmo modelo e parâmetros que em 1 GPU, dividido entre duas GPUs. No modo tensor o cache KV fica sempre em f16 (não aceita -ctk/-ctv).",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Os flags por modelo vêm da coluna args_2gpu de models.txt quando existe."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Os flags por modelo vêm da coluna args_2gpu de models.txt quando existe.",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "Com texto simples responde no seu formato de chat, então estes testes não conseguem medi-lo (sua perplexidade passou de 1000)."
  },
  "de": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · einkanalig",
@@ -21,7 +23,8 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B wurde gemessen und danach von diesem Rechner entfernt: Die 23,5-GiB-Datei füllt die 24 GB gemeinsamen Grafikspeicher fast vollständig.",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Das ganze Modell liegt im VRAM, außer bei Modellen mit -ncmoe im Feld args von data/machines/*.json: Diese lassen einen Teil der MoE-Experten auf der CPU und im Arbeitsspeicher.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Gleiches Modell und gleiche Parameter wie mit 1 GPU, auf zwei GPUs verteilt. Im Tensor-Modus ist der KV-Cache immer f16 (-ctk/-ctv werden nicht unterstützt).",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Die Flags pro Modell stammen aus der Spalte args_2gpu von models.txt, falls vorhanden."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Die Flags pro Modell stammen aus der Spalte args_2gpu von models.txt, falls vorhanden.",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "Bei reinem Text antwortet es in seinem Chatformat, daher können diese Tests es nicht messen (seine Perplexität lag über 1000)."
  },
  "fr": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · simple canal",
@@ -29,7 +32,8 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B a été mesuré puis retiré de cette machine : son fichier de 23,5 GiB remplit presque les 24 GB de mémoire vidéo partagée.",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "Modèle entier en VRAM, sauf ceux qui ont -ncmoe dans le champ args de data/machines/*.json : ceux-là laissent une partie des experts MoE sur le CPU et la RAM.",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "Même modèle et mêmes paramètres qu’avec 1 GPU, réparti sur deux GPU. En mode tensor, le cache KV est toujours en f16 (-ctk/-ctv non pris en charge).",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Les options par modèle viennent de la colonne args_2gpu de models.txt quand elle existe."
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "Les options par modèle viennent de la colonne args_2gpu de models.txt quand elle existe.",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "Avec du texte brut, il répond dans son format de chat, donc ces tests ne peuvent pas le mesurer (sa perplexité dépasse 1000)."
  },
  "hi": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · सिंगल चैनल",
@@ -37,7 +41,8 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B को मापा गया और फिर इस मशीन से हटा दिया गया: इसकी 23.5 GiB की फ़ाइल 24 GB साझा वीडियो मेमोरी को लगभग भर देती है।",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "पूरा मॉडल VRAM में है, सिवाय उनके जिनके data/machines/*.json के args फ़ील्ड में -ncmoe है: वे MoE एक्सपर्ट्स का कुछ हिस्सा CPU और सिस्टम RAM में रखते हैं।",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "1 GPU जैसा ही मॉडल और पैरामीटर, दो GPU में बाँटा गया। tensor मोड में KV कैश हमेशा f16 में रहता है (-ctk/-ctv समर्थित नहीं)।",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "हर मॉडल के फ़्लैग, मौजूद होने पर, models.txt के args_2gpu कॉलम से आते हैं।"
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "हर मॉडल के फ़्लैग, मौजूद होने पर, models.txt के args_2gpu कॉलम से आते हैं।",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "सादे टेक्स्ट पर यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए ये टेस्ट इसे माप नहीं सकते (इसकी पर्प्लेक्सिटी 1000 से ज़्यादा रही)।"
  },
  "zh": {
   "32 GB DDR5-5200 · un solo canal": "32 GB DDR5-5200 · 单通道",
@@ -45,6 +50,7 @@
   "Nemotron-3.5-Lightning-30B-A3B se midió y luego se quitó del equipo: su archivo de 23,5 GiB casi llena los 24 GB de memoria de video compartida.": "Nemotron-3.5-Lightning-30B-A3B 测量后已从这台设备上移除：其 23.5 GiB 的文件几乎占满了 24 GB 共享显存。",
   "Modelo completo en la VRAM, salvo los que tienen -ncmoe en el campo args de data/machines/*.json: esos dejan parte de los expertos MoE en la CPU y la RAM.": "整个模型都在显存中，data/machines/*.json 的 args 字段中带有 -ncmoe 的模型除外：这些模型会把部分 MoE 专家放在 CPU 和系统内存中。",
   "Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va siempre en f16 (no admite -ctk/-ctv).": "与单 GPU 相同的模型和参数，分配到两块 GPU 上。tensor 模式下 KV 缓存始终为 f16（不支持 -ctk/-ctv）。",
-  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "每个模型的参数在存在时取自 models.txt 的 args_2gpu 列。"
+  "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe.": "每个模型的参数在存在时取自 models.txt 的 args_2gpu 列。",
+  "Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir (su perplejidad dio más de 1000).": "面对纯文本时它会用自己的聊天格式回答，因此这些测试无法衡量它（困惑度超过 1000）。"
  }
 }
