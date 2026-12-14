@@ -183,6 +183,36 @@ class Telemetria(unittest.TestCase):
         self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0), (2, "generation", 4000.0, None, 60.0)])
 
 
+class EnVivo(unittest.TestCase):
+    def test_texto(self):
+        self.assertEqual(medir.texto_estado((3, "prompt", 18000.0, 341.4, 64.0), 1000.0, 75),
+                         "    live: 01:15  64 C  341 W  VRAM 16.6 GiB  benchmark 3 pp")
+        self.assertEqual(medir.texto_estado((0, None, None, None, None), None, 5), "    live: 00:05")
+
+    def test_linea_y_borrado(self):
+        import io
+        from unittest import mock
+
+        class Tel:
+            muestras = [(2, "generation", 6000.0, 300.0, 60.0)]
+            base_mib = 1000.0
+        salida = io.StringIO()
+        with mock.patch("sys.stdout", salida):
+            estado = medir.EstadoEnVivo(Tel(), True)
+            self.assertFalse(estado.activo)          # sin consola interactiva no se muestra
+            estado.activo = True
+            with estado:
+                import time
+                time.sleep(1.3)
+                estado.imprimir("    llama-bench: benchmark 3/6: starting")
+        import re
+        txt = salida.getvalue()
+        m = re.search(r"\r(    live: \d\d:\d\d  60 C  300 W  VRAM 4\.9 GiB  benchmark 2 tg)", txt)
+        self.assertTrue(m, txt)
+        # La linea normal sale entera, despues de borrar la de estado
+        self.assertIn("\r" + " " * len(m.group(1)) + "\r    llama-bench: benchmark 3/6: starting\n", txt)
+
+
 class Compartir(unittest.TestCase):
     """El archivo <equipo>.share.json: solo la ultima corrida, para pegar en el formulario de GitHub."""
 

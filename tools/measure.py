@@ -742,9 +742,78 @@ class Telemetria:
             self._hilo.join(timeout=5)
 
 
-def correr_bench(cmd, crudo, ruta_log, env, telemetria=None):
-    """Corre llama-bench: el JSON va a 'crudo', stderr al log y las lineas utiles a la consola."""
-    with open(crudo, "w", encoding="utf-8") as out, open(ruta_log, "w", encoding="utf-8") as lg:
+def texto_estado(muestra, base_mib, segundos):
+    """Linea de estado en vivo a partir de la ultima muestra: (benchmark, fase, vram_mib, W, C)."""
+    n, tipo, mem, w, temp = muestra
+    partes = [f"{int(segundos) // 60:02d}:{int(segundos) % 60:02d}"]
+    if temp is not None:
+        partes.append(f"{temp:.0f} C")
+    if w is not None:
+        partes.append(f"{w:.0f} W")
+    if mem is not None:
+        partes.append(f"VRAM {max(0.0, mem - (base_mib or 0)) / 1024:.1f} GiB")
+    if n:
+        partes.append(f"benchmark {n}" + (f" {'pp' if tipo == 'prompt' else 'tg'}" if tipo else ""))
+    return "    live: " + "  ".join(partes)
+
+
+class EstadoEnVivo:
+    """Muestra, una vez por segundo y en la misma linea, la ultima muestra de la telemetria.
+
+    No agrega consultas a la GPU: solo lee lo que Telemetria ya junta. Antes de imprimir una linea
+    normal (con imprimir) borra la de estado, asi no se mezclan."""
+
+    def __init__(self, telemetria, activo=True):
+        self.tel = telemetria
+        self.activo = bool(activo and telemetria is not None and sys.stdout.isatty())
+        self._lock = threading.Lock()
+        self._ancho = 0
+        self._fin = threading.Event()
+        self._t0 = time.time()
+        self._hilo = None
+
+    def __enter__(self):
+        if self.activo:
+            self._hilo = threading.Thread(target=self._bucle, daemon=True)
+            self._hilo.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._fin.set()
+        if self._hilo:
+            self._hilo.join(timeout=3)
+        self._borrar()
+
+    def _borrar(self):
+        with self._lock:
+            if self._ancho:
+                sys.stdout.write("\r" + " " * self._ancho + "\r")
+                sys.stdout.flush()
+                self._ancho = 0
+
+    def _bucle(self):
+        while not self._fin.wait(1.0):
+            if not self.tel.muestras:
+                continue
+            txt = texto_estado(self.tel.muestras[-1], self.tel.base_mib, time.time() - self._t0)
+            with self._lock:
+                sys.stdout.write("\r" + txt.ljust(self._ancho))
+                sys.stdout.flush()
+                self._ancho = len(txt)
+
+    def imprimir(self, linea):
+        self._borrar()
+        with self._lock:
+            print(linea, flush=True)
+
+
+def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
+    """Corre llama-bench: el JSON va a 'crudo', stderr al log y las lineas utiles a la consola.
+
+    Con telemetria y una consola interactiva, muestra una linea de estado en vivo (temperatura,
+    potencia, VRAM y fase), salvo con en_vivo=False."""
+    with open(crudo, "w", encoding="utf-8") as out, open(ruta_log, "w", encoding="utf-8") as lg, \
+            EstadoEnVivo(telemetria, en_vivo) as estado:
         p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, env=env,
                              text=True, encoding="utf-8", errors="replace")
         for l in p.stderr:
@@ -754,7 +823,7 @@ def correr_bench(cmd, crudo, ruta_log, env, telemetria=None):
                 if fase:
                     telemetria.fase = fase
             if re.search(r"llama-bench: benchmark|error|failed|ggml_cuda_init|Device \d", l):
-                print("    " + l.rstrip(), flush=True)
+                estado.imprimir("    " + l.rstrip())
         if telemetria is not None:
             telemetria.fase = (0, None)   # lo que sigue (cierre del proceso) no es de ninguna fila
         return p.wait()
@@ -778,6 +847,8 @@ def main():
     ap.add_argument("--no-p2p", action="store_true", help="do not set GGML_CUDA_P2P=1 in 2-GPU modes")
     ap.add_argument("--no-telemetry", action="store_true",
                     help="do not sample peak VRAM, power and temperature with nvidia-smi")
+    ap.add_argument("--no-live", action="store_true",
+                    help="do not show the live status line (temperature, power, VRAM) while llama-bench runs")
     ap.add_argument("--suite", choices=["bench", "server", "all"], default="bench",
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
                          "through llama-server; all: both")
@@ -994,7 +1065,7 @@ def main():
                         aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
                         tel = None
                 try:
-                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel)
+                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live)
                 finally:
                     if tel:
                         tel.detener()

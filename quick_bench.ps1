@@ -34,6 +34,7 @@
    .\quick_bench.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
    .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
    .\quick_bench.ps1 -Suite all                     # also load time, time to first token and concurrency
+   .\quick_bench.ps1 -NoLive                        # without the live status line (temperature, power, VRAM)
 
  While llama-bench runs it samples the GPU with nvidia-smi (about 10 times per
  second) and saves, per row, the peak VRAM, the average power while reading and
@@ -65,6 +66,7 @@ param(
     [string]$Data        = "",                  # empty = data folder next to the script
     [switch]$NoSave,                            # changes nothing in data\
     [switch]$NoTelemetry,                       # do not sample peak VRAM, power and temperature with nvidia-smi
+    [switch]$NoLive,                            # do not show the live status line (temperature, power, VRAM)
     [ValidateSet("bench", "server", "all")]
     [string]$Suite       = "bench"              # server/all: also load time, time to first token and concurrency
                                                 # through llama-server (runs tools\measure.py --suite server; needs Python)
@@ -354,7 +356,7 @@ function MostrarNuevo ($ruta, [ref]$pos, $tel) {
         $txt = $Utf8.GetString($buf, 0, $n) -replace "`r", ""
         $ahora = [DateTime]::Now
         foreach ($l in ($txt -split "`n")) {
-            if ($l -match 'llama-bench: benchmark|error|failed|CUDA|ggml_cuda_init|Device \d') { Write-Host "    $l" -ForegroundColor DarkGray }
+            if ($l -match 'llama-bench: benchmark|error|failed|CUDA|ggml_cuda_init|Device \d') { BorrarEstado; Write-Host "    $l" -ForegroundColor DarkGray }
             if ($tel) { $f = FaseDeLinea $l; if ($f) { [void]$tel.Fases.Add([pscustomobject]@{ T = $ahora; N = $f.N; Tipo = $f.Tipo }) } }
         }
     } finally { $fs.Close() }
@@ -427,6 +429,44 @@ function MuestrasDe ($tel) {
     }
     . $cerrar
     return ,$out
+}
+# ----------------------------- Linea de estado en vivo ------------------------
+# Una vez por segundo, en la misma linea: temperatura, potencia, VRAM y fase. Lee la ultima
+# muestra que nvidia-smi ya escribio en el CSV de la telemetria (no consulta la GPU de nuevo).
+$script:AnchoEstado = 0
+function BorrarEstado {
+    if ($script:AnchoEstado -gt 0) {
+        Write-Host -NoNewline ("`r" + (" " * $script:AnchoEstado) + "`r")
+        $script:AnchoEstado = 0
+    }
+}
+function MostrarEstado ($tel, [double]$segundos) {
+    if (-not (Test-Path $tel.Ruta)) { return }
+    try {
+        $fs = [IO.File]::Open($tel.Ruta, 'Open', 'Read', 'ReadWrite')
+        try {
+            $n = [math]::Min([long]4096, $fs.Length)
+            [void]$fs.Seek(-$n, 'End')
+            $buf = New-Object byte[] $n
+            [void]$fs.Read($buf, 0, $n)
+        } finally { $fs.Close() }
+    } catch { return }
+    $lineas = @(($Utf8.GetString($buf) -replace "`r", "") -split "`n" | Where-Object { $_ -match '^\d{4}/' })
+    if ($lineas.Count -lt $tel.Gpus) { return }
+    $ult = @($lineas | Select-Object -Last $tel.Gpus | ForEach-Object { , ($_ -split ',') })
+    $mem = 0.0; $w = 0.0; $temp = 0.0
+    foreach ($c in $ult) {
+        if ($c.Count -lt 5) { return }
+        $mem += [double](Num $c[2]); $w += [double](Num $c[3]); $temp = [math]::Max($temp, [double](Num $c[4]))
+    }
+    $txt = "    live: {0:00}:{1:00}  {2:N0} C  {3:N0} W  VRAM {4:N1} GiB" -f [math]::Floor($segundos / 60), ($segundos % 60),
+           $temp, $w, ([math]::Max(0, $mem - $tel.Base) / 1024)
+    if ($tel.Fases.Count) {
+        $f = $tel.Fases[$tel.Fases.Count - 1]
+        if ($f.N -gt 0) { $txt += "  benchmark $($f.N)" + $(if ($f.Tipo -eq "prompt") { " pp" } elseif ($f.Tipo) { " tg" } else { "" }) }
+    }
+    Write-Host -NoNewline ("`r" + $txt.PadRight($script:AnchoEstado))
+    $script:AnchoEstado = $txt.Length
 }
 # Campos de una fila (benchmarks nPP y nTG, desde 1): vram_gib, pp_power_w, tg_power_w, temp_max_c
 function ResumirTelemetria ($muestras, $base, $nPP, $nTG) {
@@ -701,10 +741,19 @@ foreach ($m in $(if ($Suite -ne "server") { $lista } else { @() })) {
         $pos = [long]0
         # Con telemetria se lee el progreso cada 50 ms, para saber bien cuando empieza cada fase
         $pausa = if ($tel) { 50 } else { 2000 }
+        $vivo = $tel -and -not $NoLive -and -not [Console]::IsOutputRedirected
+        $ultimoEstado = 0.0
         try {
-            while (-not $p.HasExited) { MostrarNuevo $log ([ref]$pos) $tel; Start-Sleep -Milliseconds $pausa }
+            while (-not $p.HasExited) {
+                MostrarNuevo $log ([ref]$pos) $tel
+                if ($vivo -and $reloj.Elapsed.TotalSeconds - $ultimoEstado -ge 1) {
+                    MostrarEstado $tel $reloj.Elapsed.TotalSeconds; $ultimoEstado = $reloj.Elapsed.TotalSeconds
+                }
+                Start-Sleep -Milliseconds $pausa
+            }
             $p.WaitForExit(); MostrarNuevo $log ([ref]$pos) $tel
         } finally {
+            BorrarEstado
             if ($tel) { DetenerTelemetria $tel }
         }
         $muestras = if ($tel) { MuestrasDe $tel } else { $null }
