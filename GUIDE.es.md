@@ -107,7 +107,10 @@ python tools/measure.py --modes "1gpu 2gpu-layer"         # con 2 GPUs
 
 Las opciones son las mismas que las de `quick_bench`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
 `--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); la tabla completa está en el [README](README.es.md#uso). Detecta las GPUs con `llama-bench --list-devices`;
-`nvidia-smi` solo se usa, si está, para el driver y NVLink. En Linux, la velocidad de la RAM sale de `dmidecode`, que
+`nvidia-smi` solo se usa, si está, para el driver, NVLink y la telemetría de la GPU: con NVIDIA la muestrea unas 10 veces
+por segundo mientras corre `llama-bench` y guarda, en cada fila, la VRAM máxima (`vram_gib`), la potencia media al leer
+y al generar (`pp_power_w`, `tg_power_w`) y la temperatura máxima (`temp_max_c`). La página las muestra en
+**Memoria y consumo**. `--no-telemetry` la desactiva. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
 En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que

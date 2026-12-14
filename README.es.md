@@ -111,6 +111,7 @@ y `data/index.json` se regenera solo.
 | `--machine ID` | `CPU-RAM-GPU` | Id del equipo, por ejemplo `7800X3D-32GB-RTX3090` (también es el nombre del archivo) |
 | `--nvlink auto\|yes\|no` | `auto` | Fuerza el estado de NVLink si la detección falla (NVIDIA, 2 GPUs) |
 | `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
+| `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura con `nvidia-smi` (solo NVIDIA) |
 | `--no-save` | | Mide sin tocar `data/` |
 | `--upload URL` | | Al terminar, manda los resultados a una central local (sección 3) |
 | `--token T` | | Token de la central; hace falta con `--upload` si la central corre con `--lan` |

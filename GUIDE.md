@@ -107,7 +107,10 @@ python tools/measure.py --modes "1gpu 2gpu-layer"         # with 2 GPUs
 
 The options are the same as `quick_bench`'s, in lowercase with hyphens (`--fa`, `--reps`, `--depth`,
 `--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); the full table is in the [README](README.md#usage).
-It detects the GPUs with `llama-bench --list-devices`; `nvidia-smi` is only used, if present, for the driver and NVLink.
+It detects the GPUs with `llama-bench --list-devices`; `nvidia-smi` is only used, if present, for the driver, NVLink
+and the GPU telemetry: with NVIDIA it samples the GPU about 10 times per second while `llama-bench` runs and saves,
+for each row, the peak VRAM (`vram_gib`), the average power while reading and generating (`pp_power_w`, `tg_power_w`)
+and the highest temperature (`temp_max_c`). The page shows them in **Memory and power**. `--no-telemetry` turns it off.
 On Linux, RAM speed comes from `dmidecode`, which needs root: otherwise it is left blank and can be added by hand
 to `hardware.ram_mts` in the machine file (it is kept).
 

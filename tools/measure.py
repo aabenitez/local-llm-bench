@@ -8,7 +8,8 @@ data/index.json, which is what the index.html page reads.
 Works with any llama.cpp backend: CUDA (NVIDIA), ROCm and Vulkan (AMD, Intel,
 NVIDIA), Metal (Apple) or CPU only. It detects the GPUs with
 "llama-bench --list-devices", so it does not depend on vendor tools
-(nvidia-smi is only used, if present, for the driver and NVLink).
+(nvidia-smi is only used, if present, for the driver, NVLink and the GPU
+telemetry: peak VRAM, power and temperature while llama-bench runs).
 
 Examples:
   python tools/measure.py                                 # the HP models, on the first GPU
@@ -31,6 +32,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -506,8 +508,12 @@ def armar_ficha(ctx, modo, build, previo):
     return ficha
 
 
-def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, previas, args_txt, modo, nvlink):
-    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que quick_bench.ps1."""
+def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, previas, args_txt, modo, nvlink,
+                       telemetria=None):
+    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que quick_bench.ps1.
+
+    telemetria: (muestras, base_mib) de Telemetria, para sumar VRAM, potencia y temperatura.
+    Los benchmarks de llama-bench se numeran en el mismo orden que los resultados del JSON."""
     r0 = res[0]
     cuant = cuantizacion(r0.get("model_filename"), repo)
     build = f"{r0.get('build_commit', '?')} ({r0.get('build_number', '?')})"
@@ -537,6 +543,10 @@ def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, p
                 "tg_sd": round(float(tg["stddev_ts"]), 2) if tg else None,
                 "date": fecha, "build": build, "args": args_txt, "gpu_mode": modo, "nvlink": nvlink,
             })
+            if telemetria:
+                n_pp = next((i + 1 for i, r in enumerate(res) if r is pp), 0)
+                n_tg = next((i + 1 for i, r in enumerate(res) if r is tg), 0)
+                filas[-1].update(resumir_telemetria(telemetria[0], telemetria[1], n_pp, n_tg))
     return filas, build, cuant
 
 
@@ -568,15 +578,147 @@ def actualizar_indice(datos, mostrar):
 
 
 # ----------------------------------------------------------------- medicion
-def correr_bench(cmd, crudo, ruta_log, env):
+# ----------------------------------------------------------------- telemetria de GPU
+MIN_MUESTRAS = 3        # menos muestras que esto en una fase: no se guarda la potencia
+CAMPOS_SMI = ("power.draw.instant", "power.draw")   # el primero no existe en drivers viejos
+
+
+def fase_de_linea(linea):
+    """De una linea de 'llama-bench --progress' saca (numero de benchmark, fase).
+
+    La fase es 'prompt' o 'generation' durante las corridas que se miden, y None en el
+    calentamiento y al llenar el contexto (depth). Devuelve None si no es una linea de progreso."""
+    m = re.search(r"llama-bench: benchmark (\d+)/\d+: (.*)", linea)
+    if not m:
+        return None
+    resto = m.group(2).strip()
+    tipo = None
+    if resto.startswith("prompt run"):
+        tipo = "prompt"
+    elif resto.startswith("generation run"):
+        tipo = "generation"
+    return int(m.group(1)), tipo
+
+
+def resumir_telemetria(muestras, base_mib, n_pp, n_tg):
+    """Resume las muestras de una fila (benchmarks n_pp y n_tg, numerados desde 1).
+
+    Cada muestra es (benchmark, fase, vram_mib, watts, temp_c), sumando las GPUs usadas.
+    Devuelve los campos opcionales de la medicion: VRAM maxima usada por llama-bench (GiB,
+    descontando lo que ya estaba ocupado), potencia media durante la lectura y la generacion (W)
+    y temperatura maxima (C). Los que no se pudieron medir no aparecen."""
+    ns = {n for n in (n_pp, n_tg) if n}
+    propias = [m for m in muestras if m[0] in ns]
+    out = {}
+    vram = [m[2] for m in propias if m[2] is not None]
+    if vram and base_mib is not None:
+        out["vram_gib"] = round(max(0.0, max(vram) - base_mib) / 1024, 2)
+    for clave, n, fase in (("pp_power_w", n_pp, "prompt"), ("tg_power_w", n_tg, "generation")):
+        w = [m[3] for m in propias if m[0] == n and m[1] == fase and m[3] is not None]
+        if n and len(w) >= MIN_MUESTRAS:
+            out[clave] = round(sum(w) / len(w), 1)
+    temps = [m[4] for m in propias if m[4] is not None]
+    if temps:
+        out["temp_max_c"] = int(round(max(temps)))
+    return out
+
+
+def _num(txt):
+    try:
+        return float(txt)
+    except (TypeError, ValueError):
+        return None   # "[N/A]", "[Not Supported]"...
+
+
+class Telemetria:
+    """Muestrea GPUs NVIDIA con nvidia-smi (unas 10 veces por segundo) mientras corre llama-bench.
+
+    correr_bench va actualizando 'fase' con las lineas de --progress, asi cada muestra queda
+    marcada con el benchmark y la fase en curso."""
+
+    def __init__(self, indices, intervalo_ms=100):
+        self.indices = sorted(set(indices))
+        self.intervalo_ms = intervalo_ms
+        self.fase = (0, None)
+        self.muestras = []
+        self.base_mib = None
+        self._p = None
+        self._hilo = None
+
+    def _consulta(self, potencia):
+        return ["nvidia-smi", f"--query-gpu=index,memory.used,{potencia},temperature.gpu",
+                "--format=csv,noheader,nounits", "-i", ",".join(map(str, self.indices))]
+
+    def iniciar(self):
+        """Toma la memoria ya ocupada y arranca el muestreo. Devuelve False si no se puede."""
+        for potencia in CAMPOS_SMI:
+            txt = correr(self._consulta(potencia))
+            filas = [[c.strip() for c in l.split(",")] for l in txt.splitlines() if l.strip()]
+            mem = [_num(f[1]) for f in filas if len(f) >= 4]
+            if mem and None not in mem:
+                self.base_mib = sum(mem)
+                break
+        else:
+            return False
+        try:
+            self._p = subprocess.Popen(self._consulta(potencia) + ["-lms", str(self.intervalo_ms)],
+                                       stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                       text=True, encoding="utf-8", errors="replace")
+        except OSError:
+            return False
+        self._hilo = threading.Thread(target=self._leer, daemon=True)
+        self._hilo.start()
+        return True
+
+    def _leer(self):
+        ronda = {}
+        for linea in self._p.stdout:
+            c = [x.strip() for x in linea.split(",")]
+            if len(c) < 4 or _num(c[0]) is None:
+                continue
+            i = int(_num(c[0]))
+            if i in ronda:
+                self._guardar(ronda)
+                ronda = {}
+            ronda[i] = (_num(c[1]), _num(c[2]), _num(c[3]))
+            if len(ronda) == len(self.indices):
+                self._guardar(ronda)
+                ronda = {}
+
+    def _guardar(self, ronda):
+        def suma(k):
+            v = [r[k] for r in ronda.values()]
+            return None if None in v else sum(v)
+        temps = [r[2] for r in ronda.values() if r[2] is not None]
+        n, tipo = self.fase
+        self.muestras.append((n, tipo, suma(0), suma(1), max(temps) if temps else None))
+
+    def detener(self):
+        if self._p:
+            self._p.terminate()
+            try:
+                self._p.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self._p.kill()
+        if self._hilo:
+            self._hilo.join(timeout=5)
+
+
+def correr_bench(cmd, crudo, ruta_log, env, telemetria=None):
     """Corre llama-bench: el JSON va a 'crudo', stderr al log y las lineas utiles a la consola."""
     with open(crudo, "w", encoding="utf-8") as out, open(ruta_log, "w", encoding="utf-8") as lg:
         p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, env=env,
                              text=True, encoding="utf-8", errors="replace")
         for l in p.stderr:
             lg.write(l)
+            if telemetria is not None:
+                fase = fase_de_linea(l)
+                if fase:
+                    telemetria.fase = fase
             if re.search(r"llama-bench: benchmark|error|failed|ggml_cuda_init|Device \d", l):
                 print("    " + l.rstrip(), flush=True)
+        if telemetria is not None:
+            telemetria.fase = (0, None)   # lo que sigue (cierre del proceso) no es de ninguna fila
         return p.wait()
 
 
@@ -596,6 +738,8 @@ def main():
     ap.add_argument("--modes", default="", help='GPU modes, e.g. "1gpu 2gpu-layer 2gpu-tensor" (default: depends on the GPUs)')
     ap.add_argument("--nvlink", choices=["auto", "yes", "no"], default="auto", help="force the NVLink state if detection fails")
     ap.add_argument("--no-p2p", action="store_true", help="do not set GGML_CUDA_P2P=1 in 2-GPU modes")
+    ap.add_argument("--no-telemetry", action="store_true",
+                    help="do not sample peak VRAM, power and temperature with nvidia-smi")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
@@ -751,7 +895,18 @@ def main():
             crudo, ruta_log = salida / f"{ident}.json", salida / f"{ident}.log"
             log("llama-bench " + " ".join(cmd[1:]))
             t0 = time.time()
-            codigo = correr_bench(cmd, crudo, ruta_log, env_m)
+            tel = None
+            if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
+                devs_tel = [d0] if modo == "1gpu" else [d0, d1]
+                tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
+                if not tel.iniciar():
+                    aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
+                    tel = None
+            try:
+                codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel)
+            finally:
+                if tel:
+                    tel.detener()
             log(f"Finished in {time.time() - t0:.0f} s (exit code {codigo})")
             try:
                 res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
@@ -770,12 +925,18 @@ def main():
             nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
             filas, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, depths,
                                                      previas + nuevas, " ".join(extra),
-                                                     "cpu" if d0 is None else modo, nv_fila)
+                                                     "cpu" if d0 is None else modo, nv_fila,
+                                                     (tel.muestras, tel.base_mib) if tel else None)
             nuevas += filas
             ult = [f for f in filas if f["flash_attn"] == fas[0]]
             log(f"OK {visible} [{cuant}, {ult[0]['size_gib']} GiB, {modo}]  tg: " + " / ".join(str(f["tg_tps"]) for f in ult)
                 + " tok/s  pp: " + " / ".join(str(f["pp_tps"]) for f in ult) + " tok/s  (context "
                 + " / ".join(f"{f['depth'] // 1024}k" if f["depth"] else "0" for f in ult) + ")")
+            if any("vram_gib" in f for f in ult):
+                log("   GPU: VRAM " + " / ".join(str(f.get("vram_gib", "-")) for f in ult) + " GiB  tg power "
+                    + " / ".join(str(f.get("tg_power_w", "-")) for f in ult) + " W  pp power "
+                    + " / ".join(str(f.get("pp_power_w", "-")) for f in ult) + " W  max temp "
+                    + str(max(f.get("temp_max_c", 0) for f in ult)) + " C")
             ok += 1
 
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
