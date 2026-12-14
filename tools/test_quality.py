@@ -1,0 +1,123 @@
+"""Pruebas de tools/quality.py (calidad con llama-perplexity) y de data/quality.json en el indice.
+
+Correr:  python -m unittest discover -s tools -v
+"""
+import json
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import build_index as gi  # noqa: E402
+import quality as q  # noqa: E402
+
+
+class LeerResultado(unittest.TestCase):
+    def test_hellaswag(self):
+        out = "1\t100.00000000%\t[20.6549%, 100.0000%]\n400\t72.50000000%\t[67.9258%, 76.6461%]\n\n"
+        p, err, n = q.leer_resultado("hellaswag", out, "")
+        self.assertEqual((p, n), (72.5, 400))
+        self.assertAlmostEqual(err, (76.6461 - 67.9258) / 2 / 1.96, places=3)
+
+    def test_winogrande(self):
+        err = "0.13.766.164 I Final Winogrande score(1267 tasks): 69.3765 +/- 1.2954\n"
+        self.assertEqual(q.leer_resultado("winogrande", "", err), (69.3765, 1.2954, 1267))
+
+    def test_opcion_multiple(self):
+        out = "1547\t39.0\n1548\t39.01808786\n"
+        err = "0.41.290.372 I Final result: 39.0181 +/- 1.2402\n"
+        self.assertEqual(q.leer_resultado("mmlu", out, err), (39.0181, 1.2402, 1548))
+        self.assertEqual(q.leer_resultado("arc", "299\t45.48\n", "I Final result: 45.4850 +/- 2.8846"), (45.485, 2.8846, 299))
+
+    def test_ppl(self):
+        err = "perplexity: 0.45 seconds per pass - ETA 0.17.727.429 I Final estimate: PPL = 9.8588 +/- 0.14561\n"
+        self.assertEqual(q.leer_resultado("ppl", "", err), (9.8588, 0.14561, q.PPL_CHUNKS))
+
+    def test_sin_resultado(self):
+        for p in q.PRUEBAS:
+            self.assertIsNone(q.leer_resultado(p, "nada", "nada"))
+
+
+class Modelos(unittest.TestCase):
+    def test_ruta_gguf(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        snap = tmp / "models--org--Modelo-GGUF" / "snapshots" / "abc"
+        snap.mkdir(parents=True)
+        for n in ("Modelo-Q4_K_M.gguf", "mmproj-Modelo-Q4_K_M.gguf", "Modelo-Q8_0-00001-of-00002.gguf",
+                  "Modelo-Q8_0-00002-of-00002.gguf"):
+            (snap / n).write_bytes(b"")
+        self.assertEqual(q.ruta_gguf("org/Modelo-GGUF:Q4_K_M", tmp).name, "Modelo-Q4_K_M.gguf")
+        self.assertEqual(q.ruta_gguf("org/Modelo-GGUF:Q8_0", tmp).name, "Modelo-Q8_0-00001-of-00002.gguf")
+        self.assertIsNone(q.ruta_gguf("org/Modelo-GGUF:Q6_K", tmp))
+        self.assertIsNone(q.ruta_gguf("org/Otro-GGUF:Q4_K_M", tmp))
+
+    def test_args_modelo(self):
+        self.assertEqual(q.args_modelo("--n-cpu-moe 20 --no-mmproj --jinja -"), ["--n-cpu-moe", "20"])
+        self.assertEqual(q.args_modelo(""), [])
+
+    def test_corta_si_no_avanza(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        antes = q.SIN_AVANCE_S
+        q.SIN_AVANCE_S = 3
+        self.addCleanup(setattr, q, "SIN_AVANCE_S", antes)
+        codigo, motivo = q.correr([sys.executable, "-c", "import time; time.sleep(60)"], tmp / "o", tmp / "e")
+        self.assertEqual(motivo, "stalled")
+        codigo, motivo = q.correr([sys.executable, "-c", "print('ok')"], tmp / "o", tmp / "e")
+        self.assertEqual((codigo, motivo), (0, ""))
+
+
+def fila(test="mmlu", score=39.0, repo="org/M-GGUF:Q4_K_M"):
+    return {"id": f"{repo}:{test}", "model": "M", "quant": "Q4_K_M", "repo": repo, "test": test, "score": score,
+            "stderr": 1.2, "unit": "ppl" if test == "ppl" else "%", "tasks": 10, "build": "abc (1)",
+            "date": "2026-12-14", "args": ""}
+
+
+class Archivo(unittest.TestCase):
+    def test_reemplaza_el_mismo_resultado(self):
+        doc = {"schema_version": gi.VERSION, "results": [fila(), fila("arc")]}
+        q.sumar_resultado(doc, fila(score=41.0))
+        self.assertEqual(len(doc["results"]), 2)
+        self.assertEqual([r["score"] for r in doc["results"] if r["test"] == "mmlu"], [41.0])
+        self.assertEqual(json.loads(q.volcar_calidad(doc)), doc)
+        vacio = {"schema_version": gi.VERSION, "results": []}
+        self.assertEqual(json.loads(q.volcar_calidad(vacio)), vacio)
+
+    def test_marca_los_no_fiables(self):
+        bien = "org/Bien-GGUF:Q4_K_M"
+        roto = "org/Chat-GGUF:Q4_K_M"
+        doc = {"schema_version": gi.VERSION, "results": [fila("mmlu", 40.0, bien), fila("ppl", 9.0, bien),
+                                                         fila("mmlu", 33.0, roto), fila("ppl", 17000.0, roto)]}
+        self.assertEqual(q.marcar_no_fiables(doc), [roto])
+        marcas = {(r["repo"], r["test"]): (r.get("unreliable"), r.get("note")) for r in doc["results"]}
+        self.assertEqual(marcas[(roto, "mmlu")], (True, q.NOTA_NO_FIABLE))
+        self.assertEqual(marcas[(bien, "mmlu")], (None, None))
+        # Si se vuelve a medir y da bien, se quita la marca
+        doc["results"][3]["score"] = 8.0
+        self.assertEqual(q.marcar_no_fiables(doc), [])
+        self.assertFalse(any("unreliable" in r for r in doc["results"]))
+
+    def test_indice_y_validacion(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        ruta = tmp / "quality.json"
+        errores = []
+        self.assertEqual(gi.cargar_calidad(ruta, errores), [])   # opcional
+        ruta.write_text(q.volcar_calidad({"schema_version": gi.VERSION, "results": [fila(), fila("ppl", 9.8)]}),
+                        encoding="utf-8")
+        filas = gi.cargar_calidad(ruta, errores)
+        self.assertEqual((len(filas), errores), (2, []))
+        self.assertEqual(gi.armar_indice([], filas)["quality"], filas)
+        mal = fila("otra")
+        mal["score"] = "alto"
+        ruta.write_text(q.volcar_calidad({"schema_version": gi.VERSION, "results": [fila(), fila(), mal]}), encoding="utf-8")
+        gi.cargar_calidad(ruta, errores)
+        self.assertEqual(len(errores), 3)   # id repetido, prueba invalida, puntaje no numerico
+
+
+if __name__ == "__main__":
+    unittest.main()

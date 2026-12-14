@@ -85,6 +85,10 @@
   #servidor tr:first-child th:first-child, #servidor td:first-child { text-align: left; }
   #servidor th.grp { text-align: center; border-bottom: 0; }
   .h2b { margin-top: 24px; }
+  .qdet { margin-top: 14px; }
+  .qdet ul { margin: 8px 0 0; padding-left: 20px; max-width: 70em; }
+  .qdet li { margin: 4px 0; }
+  .qdet b { color: var(--fg); }
   .chart .limit { stroke: var(--bad); stroke-dasharray: 5 4; }
   .chart text.limit-txt { fill: var(--bad); }
 </style>
@@ -132,6 +136,35 @@
         <tbody id="tabla"></tbody>
       </table>
     </div>
+  </section>
+
+  <section class="card" id="calidad" hidden>
+    <h2 data-i18n="q_title">Calidad de las respuestas</h2>
+    <p class="sub" data-i18n="q_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="th_model">Modelo</th><th data-i18n="th_quant">Cuantización</th>
+            <th>HellaSwag</th><th>Winogrande</th><th>MMLU</th><th>ARC-C</th><th data-i18n="th_ppl">Perplejidad</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-q"></tbody>
+      </table>
+    </div>
+    <details class="qdet">
+      <summary data-i18n="q_how">Qué mide cada prueba y cómo leer los resultados</summary>
+      <ul>
+        <li><b>HellaSwag</b>: <span data-i18n="q_hs"></span></li>
+        <li><b>Winogrande</b>: <span data-i18n="q_wg"></span></li>
+        <li><b>MMLU</b>: <span data-i18n="q_mmlu"></span></li>
+        <li><b>ARC-C</b>: <span data-i18n="q_arc"></span></li>
+        <li><b data-i18n="th_ppl">Perplejidad</b>: <span data-i18n="q_ppl"></span></li>
+      </ul>
+      <p data-i18n="q_note1"></p>
+      <p data-i18n="q_note2"></p>
+      <p data-i18n="q_na"></p>
+    </details>
   </section>
 
   <div>
@@ -258,6 +291,18 @@
       vram_sub: 'Cada punto es un modelo: más a la izquierda usa menos memoria con 16k de contexto, y más arriba genera más rápido con contexto vacío. La línea marca la VRAM de la GPU.',
       aria_vram: 'VRAM usada con 16k de contexto frente a la generación con contexto vacío, por modelo',
       vram_limit: '{v} GiB de VRAM',
+      q_sub: 'Porcentaje de aciertos en pruebas estándar de llama.cpp (llama-perplexity). No depende del equipo: se mide una vez por modelo y cuantización. En verde, el mejor de cada columna; pasá el mouse sobre un valor para ver su margen de error.',
+      q_how: 'Qué mide cada prueba y cómo leer los resultados',
+      q_hs: 'sentido común. El modelo recibe el comienzo de una situación cotidiana y tiene que elegir cuál de cuatro finales es el más lógico. 400 preguntas; al azar se acierta el 25 %.',
+      q_wg: 'comprensión de lectura. En una oración con dos personas u objetos, tiene que deducir a cuál se refiere un pronombre ambiguo. 1.267 preguntas; al azar, 50 %.',
+      q_mmlu: 'conocimiento general en 57 materias, de historia y derecho a medicina y matemática, con cuatro opciones. 1.548 preguntas; al azar, 25 %.',
+      q_arc: 'preguntas de ciencia de nivel escolar elegidas por ser difíciles para métodos simples. 299 preguntas; al azar, 25 %.',
+      q_ppl: 'qué tan sorprendido queda el modelo al leer artículos de Wikipedia (wikitext-2). Menos es mejor.',
+      q_note1: 'Cómo se califica: el modelo no escribe la respuesta, sino que se compara qué probabilidad le da a cada opción. Por eso los porcentajes, sobre todo en MMLU, salen más bajos que los que publican los fabricantes, que usan otros métodos. Sirven para ordenar modelos entre sí y, sobre todo, para ver cuánto se pierde al cuantizar. Estas pruebas están pensadas para modelos base; en modelos instruct o de razonamiento son un indicador general.',
+      q_note2: 'La perplejidad solo se compara entre cuantizaciones del mismo modelo, porque cada modelo usa su propio tokenizador. Además, depende de cuánto texto plano tipo Wikipedia vio el modelo al entrenarse: gpt-oss-20b da cerca de 196 porque fue entrenado casi solo con su propio formato de chat, y eso no significa que responda mal.',
+      q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven.',
+      q_title: 'Calidad de las respuestas',
+      th_ppl: 'Perplejidad',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
       srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
       th_load: 'Carga',
@@ -311,6 +356,18 @@
       vram_sub: 'Each dot is a model: further left uses less memory with 16k of context, and higher up generates faster with an empty context. The line marks the GPU\'s VRAM.',
       aria_vram: 'VRAM used with 16k of context vs. generation with an empty context, by model',
       vram_limit: '{v} GiB of VRAM',
+      q_sub: 'Accuracy in llama.cpp\'s standard tests (llama-perplexity). It does not depend on the machine: it is measured once per model and quantization. Green marks the best in each column; hover over a value to see its margin of error.',
+      q_how: 'What each test measures and how to read the results',
+      q_hs: 'common sense. The model gets the start of an everyday situation and must pick the most logical of four endings. 400 questions; random guessing gets 25 %.',
+      q_wg: 'reading comprehension. In a sentence with two people or objects, it must work out which one an ambiguous pronoun refers to. 1,267 questions; random guessing gets 50 %.',
+      q_mmlu: 'general knowledge in 57 subjects, from history and law to medicine and mathematics, with four options. 1,548 questions; random guessing gets 25 %.',
+      q_arc: 'school-level science questions chosen because simple methods get them wrong. 299 questions; random guessing gets 25 %.',
+      q_ppl: 'how surprised the model is when reading Wikipedia articles (wikitext-2). Lower is better.',
+      q_note1: 'How it is scored: the model does not write the answer; instead, the probability it gives to each option is compared. That is why the percentages, especially for MMLU, are lower than the ones model makers publish, which use other methods. They are useful to rank models against each other and, above all, to see how much quantization costs. These tests are designed for base models; for instruct or thinking models they are a general indicator.',
+      q_note2: 'Perplexity is only comparable between quantizations of the same model, because each model has its own tokenizer. It also depends on how much plain Wikipedia-like text the model saw in training: gpt-oss-20b gets about 196 because it was trained almost only on its own chat format, and that does not mean it answers badly.',
+      q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it.',
+      q_title: 'Answer quality',
+      th_ppl: 'Perplexity',
       srv_title: 'As a server: load time, first response and several users',
       srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
       th_load: 'Load',
@@ -364,6 +421,18 @@
       vram_sub: 'Cada ponto é um modelo: mais à esquerda usa menos memória com 16k de contexto, e mais acima gera mais rápido com contexto vazio. A linha marca a VRAM da GPU.',
       aria_vram: 'VRAM usada com 16k de contexto versus geração com contexto vazio, por modelo',
       vram_limit: '{v} GiB de VRAM',
+      q_sub: 'Porcentagem de acertos nos testes padrão do llama.cpp (llama-perplexity). Não depende do equipamento: é medida uma vez por modelo e quantização. Em verde, o melhor de cada coluna; passe o mouse sobre um valor para ver a margem de erro.',
+      q_how: 'O que cada teste mede e como ler os resultados',
+      q_hs: 'senso comum. O modelo recebe o começo de uma situação cotidiana e deve escolher o mais lógico entre quatro finais. 400 perguntas; no chute se acerta 25 %.',
+      q_wg: 'compreensão de leitura. Numa frase com duas pessoas ou objetos, deve deduzir a qual se refere um pronome ambíguo. 1.267 perguntas; no chute, 50 %.',
+      q_mmlu: 'conhecimento geral em 57 matérias, de história e direito a medicina e matemática, com quatro opções. 1.548 perguntas; no chute, 25 %.',
+      q_arc: 'perguntas de ciência de nível escolar escolhidas por serem difíceis para métodos simples. 299 perguntas; no chute, 25 %.',
+      q_ppl: 'o quanto o modelo se surpreende ao ler artigos da Wikipédia (wikitext-2). Menor é melhor.',
+      q_note1: 'Como se pontua: o modelo não escreve a resposta; compara-se a probabilidade que ele dá a cada opção. Por isso as porcentagens, sobretudo no MMLU, ficam abaixo das publicadas pelos fabricantes, que usam outros métodos. Servem para ordenar modelos entre si e, sobretudo, para ver quanto se perde ao quantizar. Esses testes foram pensados para modelos base; em modelos instruct ou de raciocínio são um indicador geral.',
+      q_note2: 'A perplexidade só se compara entre quantizações do mesmo modelo, porque cada modelo usa seu próprio tokenizador. Também depende de quanto texto simples tipo Wikipédia o modelo viu no treino: o gpt-oss-20b dá cerca de 196 porque foi treinado quase só com seu próprio formato de chat, e isso não significa que responda mal.',
+      q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele.',
+      q_title: 'Qualidade das respostas',
+      th_ppl: 'Perplexidade',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
       srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
       th_load: 'Carga',
@@ -417,6 +486,18 @@
       vram_sub: 'Jeder Punkt ist ein Modell: weiter links braucht es mit 16k Kontext weniger Speicher, weiter oben generiert es mit leerem Kontext schneller. Die Linie zeigt den VRAM der GPU.',
       aria_vram: 'Belegter VRAM mit 16k Kontext im Vergleich zur Generierung mit leerem Kontext, pro Modell',
       vram_limit: '{v} GiB VRAM',
+      q_sub: 'Trefferquote in den Standardtests von llama.cpp (llama-perplexity). Hängt nicht vom Rechner ab: wird einmal pro Modell und Quantisierung gemessen. Grün markiert den besten Wert jeder Spalte; mit der Maus über einem Wert siehst du die Fehlermarge.',
+      q_how: 'Was jeder Test misst und wie man die Ergebnisse liest',
+      q_hs: 'gesunder Menschenverstand. Das Modell bekommt den Anfang einer Alltagssituation und muss das logischste von vier Enden wählen. 400 Fragen; Raten ergibt 25 %.',
+      q_wg: 'Leseverständnis. In einem Satz mit zwei Personen oder Dingen muss es herausfinden, worauf sich ein mehrdeutiges Pronomen bezieht. 1.267 Fragen; Raten ergibt 50 %.',
+      q_mmlu: 'Allgemeinwissen in 57 Fächern, von Geschichte und Recht bis Medizin und Mathematik, mit vier Optionen. 1.548 Fragen; Raten ergibt 25 %.',
+      q_arc: 'naturwissenschaftliche Schulfragen, ausgewählt, weil einfache Methoden sie falsch beantworten. 299 Fragen; Raten ergibt 25 %.',
+      q_ppl: 'wie überrascht das Modell beim Lesen von Wikipedia-Artikeln ist (wikitext-2). Niedriger ist besser.',
+      q_note1: 'Bewertung: Das Modell schreibt die Antwort nicht selbst; verglichen wird die Wahrscheinlichkeit, die es jeder Option gibt. Deshalb liegen die Werte, vor allem bei MMLU, unter denen der Hersteller, die andere Methoden verwenden. Sie eignen sich, um Modelle untereinander zu ordnen und vor allem, um zu sehen, wie viel die Quantisierung kostet. Die Tests sind für Basismodelle gedacht; bei Instruct- oder Reasoning-Modellen sind sie ein grober Hinweis.',
+      q_note2: 'Die Perplexität ist nur zwischen Quantisierungen desselben Modells vergleichbar, weil jedes Modell seinen eigenen Tokenizer hat. Außerdem hängt sie davon ab, wie viel einfachen Text im Wikipedia-Stil das Modell im Training gesehen hat: gpt-oss-20b kommt auf etwa 196, weil es fast nur mit seinem eigenen Chatformat trainiert wurde, und das heißt nicht, dass es schlecht antwortet.',
+      q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm.',
+      q_title: 'Qualität der Antworten',
+      th_ppl: 'Perplexität',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
       srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
       th_load: 'Laden',
@@ -470,6 +551,18 @@
       vram_sub: 'Chaque point est un modèle : plus à gauche, il utilise moins de mémoire avec 16k de contexte ; plus haut, il génère plus vite avec un contexte vide. La ligne indique la VRAM du GPU.',
       aria_vram: 'VRAM utilisée avec 16k de contexte face à la génération avec un contexte vide, par modèle',
       vram_limit: '{v} Gio de VRAM',
+      q_sub: 'Taux de bonnes réponses aux tests standard de llama.cpp (llama-perplexity). Cela ne dépend pas de la machine : c\'est mesuré une fois par modèle et quantification. En vert, le meilleur de chaque colonne ; survolez une valeur pour voir sa marge d\'erreur.',
+      q_how: 'Ce que mesure chaque test et comment lire les résultats',
+      q_hs: 'bon sens. Le modèle reçoit le début d\'une situation quotidienne et doit choisir la plus logique de quatre fins. 400 questions ; au hasard, 25 %.',
+      q_wg: 'compréhension de lecture. Dans une phrase avec deux personnes ou objets, il doit déduire à quoi renvoie un pronom ambigu. 1 267 questions ; au hasard, 50 %.',
+      q_mmlu: 'culture générale dans 57 matières, de l\'histoire et du droit à la médecine et aux mathématiques, avec quatre options. 1 548 questions ; au hasard, 25 %.',
+      q_arc: 'questions de sciences de niveau scolaire choisies parce que les méthodes simples se trompent. 299 questions ; au hasard, 25 %.',
+      q_ppl: 'à quel point le modèle est surpris en lisant des articles de Wikipédia (wikitext-2). Plus bas = mieux.',
+      q_note1: 'Notation : le modèle n\'écrit pas la réponse ; on compare la probabilité qu\'il donne à chaque option. C\'est pourquoi les pourcentages, surtout pour MMLU, sont plus bas que ceux publiés par les éditeurs, qui utilisent d\'autres méthodes. Ils servent à classer les modèles entre eux et surtout à voir ce que coûte la quantification. Ces tests sont conçus pour des modèles de base ; pour des modèles instruct ou de raisonnement, ils donnent une indication générale.',
+      q_note2: 'La perplexité ne se compare qu\'entre quantifications du même modèle, car chaque modèle a son propre tokeniseur. Elle dépend aussi de la quantité de texte brut de type Wikipédia vue à l\'entraînement : gpt-oss-20b obtient environ 196 car il a été entraîné presque uniquement avec son propre format de chat, ce qui ne veut pas dire qu\'il répond mal.',
+      q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas.',
+      q_title: 'Qualité des réponses',
+      th_ppl: 'Perplexité',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
       srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
       th_load: 'Chargement',
@@ -523,6 +616,18 @@
       vram_sub: 'हर बिंदु एक मॉडल है: जितना बाईं ओर, 16k कॉन्टेक्स्ट पर उतनी कम मेमोरी; जितना ऊपर, खाली कॉन्टेक्स्ट पर उतना तेज़ जनरेशन। रेखा GPU की VRAM दिखाती है।',
       aria_vram: 'हर मॉडल के लिए 16k कॉन्टेक्स्ट पर इस्तेमाल हुई VRAM बनाम खाली कॉन्टेक्स्ट पर जनरेशन',
       vram_limit: '{v} GiB VRAM',
+      q_sub: 'llama.cpp (llama-perplexity) के मानक टेस्ट में सही उत्तरों का प्रतिशत। यह मशीन पर निर्भर नहीं करता: हर मॉडल और क्वांटाइज़ेशन के लिए एक बार मापा जाता है। हरा रंग हर कॉलम का सबसे अच्छा मान है; त्रुटि-सीमा देखने के लिए किसी मान पर माउस रखें।',
+      q_how: 'हर टेस्ट क्या मापता है और नतीजे कैसे पढ़ें',
+      q_hs: 'सामान्य समझ। मॉडल को रोज़मर्रा की किसी स्थिति की शुरुआत दी जाती है और उसे चार अंतों में से सबसे तार्किक चुनना होता है। 400 प्रश्न; अंदाज़े से 25 % सही।',
+      q_wg: 'पढ़कर समझना। दो लोगों या चीज़ों वाले वाक्य में उसे पता लगाना होता है कि अस्पष्ट सर्वनाम किसकी ओर इशारा करता है। 1,267 प्रश्न; अंदाज़े से 50 %।',
+      q_mmlu: '57 विषयों में सामान्य ज्ञान, इतिहास और कानून से लेकर चिकित्सा और गणित तक, चार विकल्पों के साथ। 1,548 प्रश्न; अंदाज़े से 25 %।',
+      q_arc: 'स्कूल स्तर के विज्ञान प्रश्न, जिन्हें इसलिए चुना गया क्योंकि सरल तरीके इनमें गलत होते हैं। 299 प्रश्न; अंदाज़े से 25 %।',
+      q_ppl: 'Wikipedia लेख (wikitext-2) पढ़ते समय मॉडल कितना \'चौंकता\' है। कम बेहतर है।',
+      q_note1: 'अंक कैसे मिलते हैं: मॉडल उत्तर लिखता नहीं है; हर विकल्प को दी गई संभावना की तुलना की जाती है। इसलिए प्रतिशत, खासकर MMLU में, निर्माताओं के प्रकाशित आँकड़ों से कम आते हैं, जो दूसरे तरीके इस्तेमाल करते हैं। ये मॉडलों को आपस में क्रम देने और खासकर यह देखने के लिए उपयोगी हैं कि क्वांटाइज़ेशन से कितना नुकसान होता है। ये टेस्ट बेस मॉडल के लिए बने हैं; instruct या reasoning मॉडल में ये एक सामान्य संकेत हैं।',
+      q_note2: 'पर्प्लेक्सिटी की तुलना केवल एक ही मॉडल के क्वांटाइज़ेशन के बीच होती है, क्योंकि हर मॉडल का अपना टोकनाइज़र होता है। यह इस पर भी निर्भर करती है कि ट्रेनिंग में मॉडल ने Wikipedia जैसा सादा टेक्स्ट कितना देखा: gpt-oss-20b लगभग 196 देता है क्योंकि उसे लगभग केवल अपने चैट फ़ॉर्मैट पर ट्रेन किया गया था, और इसका मतलब यह नहीं कि वह खराब जवाब देता है।',
+      q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं।',
+      q_title: 'जवाबों की गुणवत्ता',
+      th_ppl: 'पर्प्लेक्सिटी',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
       srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
       th_load: 'लोड',
@@ -576,6 +681,18 @@
       vram_sub: '每个点代表一个模型：越靠左，16k 上下文时占用显存越少；越靠上，空上下文时生成越快。竖线标出 GPU 的显存容量。',
       aria_vram: '各模型在 16k 上下文时的显存占用与空上下文时的生成速度',
       vram_limit: '{v} GiB 显存',
+      q_sub: 'llama.cpp 标准测试（llama-perplexity）的正确率。与设备无关：每个模型和量化只需测一次。绿色为每列最佳；把鼠标移到数值上可查看误差范围。',
+      q_how: '每项测试衡量什么，以及如何解读结果',
+      q_hs: '常识。模型拿到一个日常情境的开头，需要从四个结尾中选出最合理的一个。400 题；随机猜对率 25 %。',
+      q_wg: '阅读理解。在含有两个人或物体的句子中，判断有歧义的代词指的是哪一个。1,267 题；随机猜对率 50 %。',
+      q_mmlu: '57 个学科的通用知识，从历史、法律到医学和数学，每题四个选项。1,548 题；随机猜对率 25 %。',
+      q_arc: '中小学科学题，因简单方法容易答错而入选。299 题；随机猜对率 25 %。',
+      q_ppl: '模型阅读维基百科文章（wikitext-2）时的“意外程度”。越低越好。',
+      q_note1: '评分方式：不让模型写出答案，而是比较它给每个选项的概率。因此百分比（尤其是 MMLU）会低于厂商公布的数字，后者使用其他方法。这些结果适合在模型之间排序，尤其适合看量化带来多少损失。这些测试为基础模型设计；对指令或推理模型只是大致参考。',
+      q_note2: '困惑度只能在同一模型的不同量化之间比较，因为每个模型都有自己的分词器。它还取决于模型训练时见过多少类似维基百科的纯文本：gpt-oss-20b 约为 196，因为它几乎只用自己的聊天格式训练，这并不代表它回答得差。',
+      q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。',
+      q_title: '回答质量',
+      th_ppl: '困惑度',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
       srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
       th_load: '加载',
@@ -660,6 +777,7 @@
 
   let allRows = [];     // todas las mediciones de data/index.json
   let allSrv = [];      // mediciones con llama-server (server_measurements)
+  let allQ = [];        // calidad por modelo y cuantizacion (data/quality.json)
   let srvModels = [];   // [{name, color, dash, load, ttft:{prompt:ms}, tot:{users:tok/s}, usr:{users:tok/s}}] del equipo actual
   const PROMPTS = [512, 4096, 16384], USERS = [1, 2, 4, 8];
   let equipos = [];     // [{id, name, chips, command, notes}] solo los que tienen datos
@@ -730,7 +848,8 @@
     });
   }
 
-  function setup(rows, meta, srv) {
+  function setup(rows, meta, srv, quality) {
+    allQ = (quality || []).filter((r) => r && r.model);
     // Las filas sin "machine" se asignan al primer equipo declarado
     const first = meta.length ? meta[0].id : 'no-machine';
     allRows = rows.map((r) => (r.machine ? r : { ...r, machine: first }));
@@ -979,6 +1098,37 @@
     host.append(root, tip);
   }
 
+  // Calidad de los modelos del equipo actual (no depende del equipo; se busca por nombre y cuantizacion)
+  function renderCalidad() {
+    const card = document.getElementById('calidad');
+    const TESTS = ['hellaswag', 'winogrande', 'mmlu', 'arc', 'ppl'];
+    const vistos = models.map((m) => ({ name: m.name, quant: m.quant, color: m.color }));
+    srvModels.forEach((m) => { if (!vistos.some((v) => v.name === m.name)) vistos.push({ name: m.name, quant: null, color: m.color }); });
+    const filas = vistos.map((v) => {
+      const rs = allQ.filter((r) => r.model === v.name && (!v.quant || r.quant === v.quant));
+      return { ...v, quant: v.quant || (rs[0] && rs[0].quant), q: Object.fromEntries(rs.map((r) => [r.test, r])) };
+    }).filter((f) => Object.keys(f.q).length);
+    card.hidden = !filas.length;
+    if (!filas.length) return;
+    const fiable = (r) => r && !r.unreliable;
+    const best = Object.fromEntries(TESTS.filter((k) => k !== 'ppl').map((k) => [k, Math.max(...filas.map((f) => fiable(f.q[k]) ? +f.q[k].score : -1))]));
+    filas.sort((a, b) => (fiable(b.q.mmlu) ? +b.q.mmlu.score : -1) - (fiable(a.q.mmlu) ? +a.q.mmlu.score : -1));
+    document.getElementById('tabla-q').replaceChildren(...filas.map((f) => {
+      const tr = el('tr');
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, f.name);
+      tr.append(name, el('td', null, f.quant || '—'));
+      TESTS.forEach((k) => {
+        const r = f.q[k];
+        const c = el('td', null, fiable(r) ? (k === 'ppl' ? f2(+r.score) : f1(+r.score) + ' %') : (r ? '— *' : '—'));
+        if (fiable(r) && r.stderr != null) c.title = '± ' + (k === 'ppl' ? f2(+r.stderr) : f1(+r.stderr) + ' %') + (r.tasks ? ' · ' + r.tasks : '');
+        if (r && r.unreliable) c.title = td(r.note || '');
+        if (fiable(r) && k !== 'ppl' && +r.score === best[k]) c.className = 'ok';
+        tr.appendChild(c);
+      });
+      return tr;
+    }));
+  }
+
   // ms -> "42 ms" o "1,19 s"
   const fmtMs = (v) => v == null ? '—' : v < 1000 ? f0(v) + ' ms' : f2(v / 1000) + ' s';
 
@@ -1131,7 +1281,7 @@
     const rows = rowsOf(current);
     prepare();
     renderEquipos(); renderChips(e); renderMetodo(e);
-    renderTake(); renderTable(); renderLegend(); renderEnergia(e); renderServidor(); renderFlash(rows); renderDates(rows); drawCharts();
+    renderTake(); renderTable(); renderLegend(); renderEnergia(e); renderServidor(); renderCalidad(); renderFlash(rows); renderDates(rows); drawCharts();
   }
 
   const getJson = (url) => fetch(url, { cache: 'no-cache' })
@@ -1154,7 +1304,7 @@
   Promise.all([getJson('data/index.json'), getJson('data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
-      setup(indice.measurements || [], indice.machines || [], indice.server_measurements || []);
+      setup(indice.measurements || [], indice.machines || [], indice.server_measurements || [], indice.quality || []);
       if (!current) throw new Error('no hay mediciones');
       loaded = true;
       renderAll();

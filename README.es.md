@@ -69,6 +69,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `data/index.json` | Todos los equipos en un solo archivo, el que lee la página. Se genera solo: no editarlo a mano |
 | `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
+| `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
 | `tools/test_*.py` | Pruebas de las herramientas, con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
@@ -213,6 +214,31 @@ python -m unittest discover -s tools -v
 ```
 
 Usan salidas de ejemplo de cada backend, así que corren sin GPU. GitHub las corre en Linux, macOS y Windows.
+
+### 8. Calidad de las respuestas: `tools/quality.py`
+
+La velocidad depende del equipo; la calidad de las respuestas depende solo del modelo y su cuantización.
+`tools/quality.py` la mide una vez por cuantización con `llama-perplexity` de llama.cpp y la guarda en `data/quality.json`:
+
+```bash
+python tools/quality.py --list                     # modelos descargados y qué ya está medido
+python tools/quality.py --only qwen2.5-coder-7b-q4 # un modelo
+python tools/quality.py                            # todos los descargados que falten
+python tools/quality.py --tests mmlu,arc --force   # medir de nuevo
+```
+
+| Prueba | Qué mide | Tamaño |
+|---|---|---|
+| HellaSwag | Sentido común: cómo sigue una situación | 400 tareas fijas |
+| Winogrande | A qué se refiere un pronombre ambiguo | 1267 tareas |
+| MMLU | Conocimiento general en 57 materias (conjunto de validación) | 1548 preguntas |
+| ARC-Challenge | Preguntas de ciencia difíciles | 299 preguntas |
+| Perplejidad | wikitext-2, menos es mejor; solo se compara entre cuantizaciones del mismo modelo | 144 fragmentos de 512 tokens |
+
+Los archivos de prueba (unos 13,5 MB) se descargan la primera vez en `results/datasets/` y se verifican con SHA256.
+Son pruebas de opción múltiple que se califican con las probabilidades del modelo, pensadas para modelos base: en modelos
+instruct o de razonamiento sirven como indicador general y, sobre todo, para comparar cuantizaciones del mismo modelo.
+La página las muestra en **Calidad de las respuestas**. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
 
 ## Agregar un equipo
 

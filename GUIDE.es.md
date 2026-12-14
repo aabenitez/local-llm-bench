@@ -14,6 +14,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 | `quick_bench.ps1` / `quick_bench.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
 | `index.html` + `data/` | Página y datos de todos los equipos (sección 4). |
 | `tools/build_index.py` | Valida los datos y arma `data/index.json`, que es lo que lee la página. |
+| `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad); ver el README, sección 8. |
 | `tools/hub.py` | Central de resultados en tu red: junta las mediciones de varias PCs sin usar git (sección 4). |
 | `server/` | Servidor para el uso diario con todos los modelos (sección 5). |
 | `docs/ideas.md` | Funciones y gráficos para explorar más adelante (TTFT, concurrencia, VRAM, consumo). |

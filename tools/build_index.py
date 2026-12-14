@@ -94,9 +94,44 @@ def volcar_equipo(doc):
 def volcar_indice(ind):
     equipos = json.dumps(ind["machines"], ensure_ascii=False, indent=1).replace("\n", "\n ")
     return ('{\n "schema_version": %d,\n "notice": %s,\n "machines": %s,\n "measurements": %s,\n'
-            ' "server_measurements": %s\n}\n'
+            ' "server_measurements": %s,\n "quality": %s\n}\n'
             % (ind["schema_version"], json.dumps(ind["notice"], ensure_ascii=False), equipos,
-               _lista(ind["measurements"]), _lista(ind["server_measurements"])))
+               _lista(ind["measurements"]), _lista(ind["server_measurements"]), _lista(ind.get("quality", []))))
+
+
+PRUEBAS_CALIDAD = ("hellaswag", "winogrande", "mmlu", "arc", "ppl")
+
+
+def cargar_calidad(ruta, errores):
+    """data/quality.json (tools/quality.py): calidad por modelo y cuantizacion. Opcional."""
+    if not ruta.exists():
+        return []
+    donde = ruta.name
+    try:
+        doc = json.loads(ruta.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as e:
+        errores.append(f"{donde}: invalid JSON ({e})")
+        return []
+    if doc.get("schema_version") != VERSION or not isinstance(doc.get("results"), list):
+        errores.append(f"{donde}: needs schema_version {VERSION} and a 'results' list")
+        return []
+    ids = set()
+    for i, r in enumerate(doc["results"]):
+        w = f"{donde}, result {i + 1}"
+        for c in ("id", "model", "quant", "repo", "test", "score", "unit", "date"):
+            if c not in r:
+                errores.append(f"{w}: '{c}' is missing")
+        if r.get("test") not in PRUEBAS_CALIDAD:
+            errores.append(f"{w}: test must be one of {', '.join(PRUEBAS_CALIDAD)}")
+        if r.get("unit") not in ("%", "ppl"):
+            errores.append(f"{w}: unit must be '%' or 'ppl'")
+        for c in ("score", "stderr"):
+            if r.get(c) is not None and (isinstance(r[c], bool) or not isinstance(r[c], (int, float))):
+                errores.append(f"{w}: '{c}' must be a number")
+        if r.get("id") in ids:
+            errores.append(f"{w}: duplicate id {r.get('id')}")
+        ids.add(r.get("id"))
+    return doc["results"]
 
 
 def validar_basico(doc, errores, donde):
@@ -198,7 +233,7 @@ def cargar(errores, migrar=False):
     return docs, validador is not None, migrados
 
 
-def armar_indice(docs):
+def armar_indice(docs, calidad=()):
     # Orden: por la fecha de la primera medicion (el primero es la base de la comparacion)
     def clave(d):
         fechas = [m.get("date", "9999") for m in d["measurements"] + d.get("server_measurements", [])] or ["9999"]
@@ -210,6 +245,7 @@ def armar_indice(docs):
         "machines": [d["machine"] for d in ordenados],
         "measurements": [m for d in ordenados for m in d["measurements"]],
         "server_measurements": [m for d in ordenados for m in d.get("server_measurements", [])],
+        "quality": list(calidad),
     }
 
 
@@ -228,6 +264,7 @@ def main():
 
     errores = []
     docs, con_esquema, migrados = cargar(errores, a.migrate)
+    calidad = cargar_calidad(Path(a.data) / "quality.json", errores)
     if not docs and not errores:
         errores.append(f"no files in {EQUIPOS}")
     if errores:
@@ -236,12 +273,12 @@ def main():
             print("  - " + e, file=sys.stderr)
         sys.exit(1)
 
-    indice = armar_indice(docs)
+    indice = armar_indice(docs, calidad)
     n_med = len(indice["measurements"])
     n_srv = len(indice["server_measurements"])
     modo = "full schema (jsonschema)" if con_esquema else "basic checks (no jsonschema)"
     print(f"OK: {len(docs)} machines and {n_med} measurements" + (f" (+{n_srv} server)" if n_srv else "")
-          + f" are valid; {modo}.")
+          + (f" and {len(calidad)} quality results" if calidad else "") + f" are valid; {modo}.")
 
     if a.check:
         actual = json.loads(INDICE.read_text(encoding="utf-8-sig")) if INDICE.exists() else None
