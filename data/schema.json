@@ -80,7 +80,11 @@
         "build": { "type": "string" },
         "args": { "type": "string", "description": "Extra per-model flags, e.g. -ncmoe 6" },
         "gpu_mode": { "type": "string" },
-        "nvlink": { "enum": ["yes", "no", "n/a"] }
+        "nvlink": { "enum": ["yes", "no", "n/a"] },
+        "vram_gib": { "type": ["number", "null"], "minimum": 0, "description": "Peak VRAM used by llama-bench for this row (GiB, summed over the GPUs used, minus what was already in use). Optional." },
+        "pp_power_w": { "type": ["number", "null"], "minimum": 0, "description": "Average GPU power during the prompt runs (W, summed over the GPUs used). Optional." },
+        "tg_power_w": { "type": ["number", "null"], "minimum": 0, "description": "Average GPU power during the generation runs (W, summed over the GPUs used). Optional." },
+        "temp_max_c": { "type": ["number", "null"], "description": "Highest GPU temperature during this row (C). Optional." }
       }
     }
   }

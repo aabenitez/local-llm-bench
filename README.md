@@ -112,6 +112,7 @@ and `data/index.json` is rebuilt automatically.
 | `--machine ID` | `CPU-RAM-GPU` | Machine id, e.g. `7800X3D-32GB-RTX3090` (also the file name) |
 | `--nvlink auto\|yes\|no` | `auto` | Forces the NVLink state if detection fails (NVIDIA, 2 GPUs) |
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
+| `--no-telemetry` | | Does not sample peak VRAM, power and temperature with `nvidia-smi` (NVIDIA only) |
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
 | `--token T` | | Hub token, needed with `--upload` when the hub runs with `--lan` |

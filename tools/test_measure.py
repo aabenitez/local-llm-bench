@@ -139,6 +139,49 @@ class Resultados(unittest.TestCase):
         self.assertEqual(list(f), ["id", "machine", "model", "quant", "size_gib", "params_b", "flash_attn", "depth", "run",
                                    "pp_tps", "pp_sd", "tg_tps", "tg_sd", "date", "build", "args", "gpu_mode", "nvlink"])
 
+    def test_filas_con_telemetria(self):
+        # (benchmark, fase, vram_mib, watts, temp): el 1 es la lectura (pp) y el 2 la generacion (tg)
+        muestras = [(0, None, 1000, 20, 40)] + [(1, None, 6000, 100, 50)] + [(1, "prompt", 6100, 300, 55)] * 3 \
+            + [(2, "generation", 6200, 350, 60)] * 4 + [(0, None, 9000, 30, 90)]
+        filas, _, _ = medir.filas_de_resultado(self.RES, "E", "lfm2.5-8b-q4", "LFM2.5-8B-A1B", "x:Q4_K_M",
+                                               ["on"], [0], [], "", "1gpu", "n/a", (muestras, 1000))
+        f = filas[0]
+        self.assertEqual((f["vram_gib"], f["pp_power_w"], f["tg_power_w"], f["temp_max_c"]),
+                         (round(5200 / 1024, 2), 300.0, 350.0, 60))
+
+
+class Telemetria(unittest.TestCase):
+    def test_fase_de_linea(self):
+        self.assertEqual(medir.fase_de_linea("llama-bench: benchmark 3/6: starting\n"), (3, None))
+        self.assertEqual(medir.fase_de_linea("llama-bench: benchmark 3/6: warmup prompt run"), (3, None))
+        self.assertEqual(medir.fase_de_linea("llama-bench: benchmark 3/6: depth run 1/5"), (3, None))
+        self.assertEqual(medir.fase_de_linea("llama-bench: benchmark 3/6: prompt run 2/5"), (3, "prompt"))
+        self.assertEqual(medir.fase_de_linea("llama-bench: benchmark 12/12: generation run 5/5"), (12, "generation"))
+        self.assertIsNone(medir.fase_de_linea("load_tensors: offloaded 49/49 layers to GPU"))
+
+    def test_pocas_muestras_no_guarda_potencia(self):
+        muestras = [(1, "prompt", 5000, 300, 50)] * 2 + [(2, "generation", 5000, 350, 55)] * 3
+        r = medir.resumir_telemetria(muestras, 1000, 1, 2)
+        self.assertNotIn("pp_power_w", r)
+        self.assertEqual(r["tg_power_w"], 350.0)
+
+    def test_sin_muestras(self):
+        self.assertEqual(medir.resumir_telemetria([], 1000, 1, 2), {})
+        self.assertEqual(medir.resumir_telemetria([(1, "prompt", None, None, None)] * 5, 1000, 1, 2), {})
+
+    def test_solo_tg(self):
+        # Fila sin lectura (n_pp = 0): no toma las muestras de fuera de los benchmarks
+        muestras = [(0, None, 20000, 50, 99)] + [(2, "generation", 3048, 200, 50)] * 3
+        self.assertEqual(medir.resumir_telemetria(muestras, 1000, 0, 2),
+                         {"vram_gib": 2.0, "tg_power_w": 200.0, "temp_max_c": 50})
+
+    def test_rondas_de_dos_gpus(self):
+        t = medir.Telemetria([0, 1])
+        t.fase = (2, "generation")
+        t._guardar({0: (1000.0, 200.0, 60.0), 1: (3000.0, 150.0, 70.0)})
+        t._guardar({0: (1000.0, None, 60.0), 1: (3000.0, 150.0, None)})
+        self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0), (2, "generation", 4000.0, None, 60.0)])
+
 
 class Fichas(unittest.TestCase):
     def valida(self, ficha):

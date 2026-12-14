@@ -80,6 +80,10 @@
   .lang svg { flex: none; }
   .lang select { font: inherit; color: var(--fg); background: transparent; border: 0; padding: 2px 2px; cursor: pointer; outline: none; }
   .lang option { color: var(--fg); background: var(--panel); }
+  #energia th:nth-child(2), #energia td:nth-child(2) { text-align: right; }
+  .h2b { margin-top: 24px; }
+  .chart .limit { stroke: var(--bad); stroke-dasharray: 5 4; }
+  .chart text.limit-txt { fill: var(--bad); }
 </style>
 </head>
 <body>
@@ -145,6 +149,25 @@
     </section>
   </div>
 
+  <section class="card" id="energia" hidden>
+    <h2 data-i18n="en_title">Memoria y consumo</h2>
+    <p class="sub" data-i18n="en_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="th_model">Modelo</th><th data-i18n="th_vram0">VRAM · vacío</th><th>VRAM · 16k</th>
+            <th data-i18n="th_power">W · tg vacío</th><th data-i18n="th_eff">Tokens por julio</th><th data-i18n="th_temp">Temp. máx.</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-en"></tbody>
+      </table>
+    </div>
+    <h2 class="h2b" data-i18n="vram_title">VRAM frente a velocidad</h2>
+    <p class="sub" data-i18n="vram_sub"></p>
+    <div class="chart" id="chart-vram"></div>
+  </section>
+
   <section class="card" id="fa" hidden>
     <h2 data-i18n="fa_title">Efecto de flash attention</h2>
     <p class="note" id="fa-note"></p>
@@ -208,6 +231,18 @@
       metodo_p3: 'Estos números miden velocidad, no la calidad de las respuestas.',
       f_data: 'Datos', and: 'y', f_scripts: 'Scripts', f_hp: 'Guía de la HP', f_code: 'Código',
       load_err: 'No se pudieron cargar los resultados ({e}).',
+      en_title: 'Memoria y consumo',
+      en_sub: 'Medido con nvidia-smi mientras corre llama-bench. VRAM = memoria máxima que usó el modelo, sin contar lo que ya estaba ocupado. W = potencia media de la GPU al generar con contexto vacío. Tokens por julio = tokens/s ÷ W: cuánto genera por cada unidad de energía (más es mejor).',
+      th_vram0: 'VRAM · vacío',
+      th_power: 'W · tg vacío',
+      th_eff: 'Tokens por julio',
+      th_temp: 'Temp. máx.',
+      vram_title: 'VRAM frente a velocidad',
+      vram_sub: 'Cada punto es un modelo: más a la izquierda usa menos memoria con 16k de contexto, y más arriba genera más rápido con contexto vacío. La línea marca la VRAM de la GPU.',
+      aria_vram: 'VRAM usada con 16k de contexto frente a la generación con contexto vacío, por modelo',
+      vram_limit: '{v} GiB de VRAM',
+      ax_vram: 'VRAM con 16k (GiB)',
+      ax_tg: 'tg vacío (tok/s)',
     },
     en: {
       doc_title: 'Local LLM Bench · Speed of local language models',
@@ -237,6 +272,18 @@
       metodo_p3: 'These numbers measure speed, not the quality of the answers.',
       f_data: 'Data', and: 'and', f_scripts: 'Scripts', f_hp: 'HP guide', f_code: 'Code',
       load_err: 'Could not load the results ({e}).',
+      en_title: 'Memory and power',
+      en_sub: 'Measured with nvidia-smi while llama-bench runs. VRAM = peak memory used by the model, not counting what was already in use. W = average GPU power while generating with an empty context. Tokens per joule = tokens/s ÷ W: how much it generates per unit of energy (higher is better).',
+      th_vram0: 'VRAM · empty',
+      th_power: 'W · tg empty',
+      th_eff: 'Tokens per joule',
+      th_temp: 'Max temp.',
+      vram_title: 'VRAM vs. speed',
+      vram_sub: 'Each dot is a model: further left uses less memory with 16k of context, and higher up generates faster with an empty context. The line marks the GPU\'s VRAM.',
+      aria_vram: 'VRAM used with 16k of context vs. generation with an empty context, by model',
+      vram_limit: '{v} GiB of VRAM',
+      ax_vram: 'VRAM at 16k (GiB)',
+      ax_tg: 'tg empty (tok/s)',
     },
     pt: {
       doc_title: 'Local LLM Bench · Benchmarks de LLM local',
@@ -266,6 +313,18 @@
       metodo_p3: 'Estes números medem velocidade, não a qualidade das respostas.',
       f_data: 'Dados', and: 'e', f_scripts: 'Scripts', f_hp: 'Guia da HP', f_code: 'Código',
       load_err: 'Não foi possível carregar os resultados ({e}).',
+      en_title: 'Memória e consumo',
+      en_sub: 'Medido com o nvidia-smi enquanto o llama-bench roda. VRAM = memória máxima usada pelo modelo, sem contar o que já estava ocupado. W = potência média da GPU ao gerar com contexto vazio. Tokens por joule = tokens/s ÷ W: quanto gera por unidade de energia (mais é melhor).',
+      th_vram0: 'VRAM · vazio',
+      th_power: 'W · tg vazio',
+      th_eff: 'Tokens por joule',
+      th_temp: 'Temp. máx.',
+      vram_title: 'VRAM versus velocidade',
+      vram_sub: 'Cada ponto é um modelo: mais à esquerda usa menos memória com 16k de contexto, e mais acima gera mais rápido com contexto vazio. A linha marca a VRAM da GPU.',
+      aria_vram: 'VRAM usada com 16k de contexto versus geração com contexto vazio, por modelo',
+      vram_limit: '{v} GiB de VRAM',
+      ax_vram: 'VRAM com 16k (GiB)',
+      ax_tg: 'tg vazio (tok/s)',
     },
     de: {
       doc_title: 'Local LLM Bench · Lokale LLM-Benchmarks',
@@ -295,6 +354,18 @@
       metodo_p3: 'Diese Zahlen messen die Geschwindigkeit, nicht die Qualität der Antworten.',
       f_data: 'Daten', and: 'und', f_scripts: 'Skripte', f_hp: 'HP-Anleitung', f_code: 'Code',
       load_err: 'Die Ergebnisse konnten nicht geladen werden ({e}).',
+      en_title: 'Speicher und Verbrauch',
+      en_sub: 'Mit nvidia-smi gemessen, während llama-bench läuft. VRAM = maximaler Speicher, den das Modell belegt hat, ohne das, was schon belegt war. W = mittlere GPU-Leistung beim Generieren mit leerem Kontext. Tokens pro Joule = Tokens/s ÷ W: wie viel pro Energieeinheit erzeugt wird (mehr ist besser).',
+      th_vram0: 'VRAM · leer',
+      th_power: 'W · tg leer',
+      th_eff: 'Tokens pro Joule',
+      th_temp: 'Max. Temp.',
+      vram_title: 'VRAM im Vergleich zur Geschwindigkeit',
+      vram_sub: 'Jeder Punkt ist ein Modell: weiter links braucht es mit 16k Kontext weniger Speicher, weiter oben generiert es mit leerem Kontext schneller. Die Linie zeigt den VRAM der GPU.',
+      aria_vram: 'Belegter VRAM mit 16k Kontext im Vergleich zur Generierung mit leerem Kontext, pro Modell',
+      vram_limit: '{v} GiB VRAM',
+      ax_vram: 'VRAM bei 16k (GiB)',
+      ax_tg: 'tg leer (tok/s)',
     },
     fr: {
       doc_title: 'Local LLM Bench · Benchmarks de LLM en local',
@@ -324,6 +395,18 @@
       metodo_p3: 'Ces chiffres mesurent la vitesse, pas la qualité des réponses.',
       f_data: 'Données', and: 'et', f_scripts: 'Scripts', f_hp: 'Guide du HP', f_code: 'Code',
       load_err: 'Impossible de charger les résultats ({e}).',
+      en_title: 'Mémoire et consommation',
+      en_sub: 'Mesuré avec nvidia-smi pendant que llama-bench tourne. VRAM = mémoire maximale utilisée par le modèle, sans compter ce qui était déjà occupé. W = puissance moyenne du GPU pendant la génération avec un contexte vide. Tokens par joule = tokens/s ÷ W : ce qu\'il génère par unité d\'énergie (plus, c\'est mieux).',
+      th_vram0: 'VRAM · vide',
+      th_power: 'W · tg vide',
+      th_eff: 'Tokens par joule',
+      th_temp: 'Temp. max.',
+      vram_title: 'VRAM face à la vitesse',
+      vram_sub: 'Chaque point est un modèle : plus à gauche, il utilise moins de mémoire avec 16k de contexte ; plus haut, il génère plus vite avec un contexte vide. La ligne indique la VRAM du GPU.',
+      aria_vram: 'VRAM utilisée avec 16k de contexte face à la génération avec un contexte vide, par modèle',
+      vram_limit: '{v} Gio de VRAM',
+      ax_vram: 'VRAM à 16k (Gio)',
+      ax_tg: 'tg vide (tok/s)',
     },
     hi: {
       doc_title: 'Local LLM Bench · लोकल LLM बेंचमार्क',
@@ -353,6 +436,18 @@
       metodo_p3: 'ये आँकड़े गति मापते हैं, उत्तरों की गुणवत्ता नहीं।',
       f_data: 'डेटा', and: 'और', f_scripts: 'स्क्रिप्ट', f_hp: 'HP गाइड', f_code: 'कोड',
       load_err: 'परिणाम लोड नहीं हो सके ({e})।',
+      en_title: 'मेमोरी और बिजली की खपत',
+      en_sub: 'llama-bench चलते समय nvidia-smi से मापा गया। VRAM = मॉडल द्वारा इस्तेमाल की गई अधिकतम मेमोरी, पहले से भरी मेमोरी को छोड़कर। W = खाली कॉन्टेक्स्ट के साथ जनरेट करते समय GPU की औसत पावर। टोकन प्रति जूल = टोकन/सेकंड ÷ W: ऊर्जा की हर इकाई पर कितना जनरेट होता है (ज़्यादा बेहतर है)।',
+      th_vram0: 'VRAM · खाली',
+      th_power: 'W · tg खाली',
+      th_eff: 'टोकन प्रति जूल',
+      th_temp: 'अधिकतम तापमान',
+      vram_title: 'VRAM बनाम स्पीड',
+      vram_sub: 'हर बिंदु एक मॉडल है: जितना बाईं ओर, 16k कॉन्टेक्स्ट पर उतनी कम मेमोरी; जितना ऊपर, खाली कॉन्टेक्स्ट पर उतना तेज़ जनरेशन। रेखा GPU की VRAM दिखाती है।',
+      aria_vram: 'हर मॉडल के लिए 16k कॉन्टेक्स्ट पर इस्तेमाल हुई VRAM बनाम खाली कॉन्टेक्स्ट पर जनरेशन',
+      vram_limit: '{v} GiB VRAM',
+      ax_vram: '16k पर VRAM (GiB)',
+      ax_tg: 'tg खाली (tok/s)',
     },
     zh: {
       doc_title: 'Local LLM Bench · 本地 LLM 基准测试',
@@ -382,6 +477,18 @@
       metodo_p3: '这些数字衡量的是速度，而不是回答的质量。',
       f_data: '数据', and: '和', f_scripts: '脚本', f_hp: 'HP 指南', f_code: '代码',
       load_err: '无法加载结果（{e}）。',
+      en_title: '显存与功耗',
+      en_sub: '在 llama-bench 运行时用 nvidia-smi 测得。VRAM = 模型使用的最大显存，不含原本已占用的部分。W = 空上下文生成时 GPU 的平均功率。每焦耳 token 数 = tokens/s ÷ W：每单位能量生成多少（越高越好）。',
+      th_vram0: '显存 · 空',
+      th_power: 'W · tg 空',
+      th_eff: '每焦耳 token 数',
+      th_temp: '最高温度',
+      vram_title: '显存与速度',
+      vram_sub: '每个点代表一个模型：越靠左，16k 上下文时占用显存越少；越靠上，空上下文时生成越快。竖线标出 GPU 的显存容量。',
+      aria_vram: '各模型在 16k 上下文时的显存占用与空上下文时的生成速度',
+      vram_limit: '{v} GiB 显存',
+      ax_vram: '16k 时显存 (GiB)',
+      ax_tg: 'tg 空 (tok/s)',
     },
   };
   let DATA = {};   // traducciones de las fichas, de data/translations.json
@@ -478,9 +585,28 @@
         const v = rs.filter((r) => +r.depth === d).map((r) => +r[field]);
         return [d, v.length ? mean(v) : null];
       }));
-      return { name, quant: rs[0].quant, size: +rs[0].size_gib, ...style[name], tg: at('tg_tps'), pp: at('pp_tps') };
+      // Telemetria de GPU (opcional): solo las corridas que la tienen
+      const tel = (fn, agg) => Object.fromEntries(DEPTHS.map((d) => {
+        const v = rs.filter((r) => +r.depth === d).map(fn).filter((x) => x != null && isFinite(x));
+        return [d, v.length ? agg(v) : null];
+      }));
+      const max = (a) => Math.max(...a);
+      return {
+        name, quant: rs[0].quant, size: +rs[0].size_gib, ...style[name], tg: at('tg_tps'), pp: at('pp_tps'),
+        vram: tel((r) => r.vram_gib == null ? null : +r.vram_gib, max),
+        watts: tel((r) => r.tg_power_w == null ? null : +r.tg_power_w, mean),
+        eff: tel((r) => r.tg_power_w > 0 && r.tg_tps != null ? r.tg_tps / r.tg_power_w : null, mean),
+        temp: tel((r) => r.temp_max_c == null ? null : +r.temp_max_c, max),
+      };
     });
   }
+  // VRAM maxima de un modelo: la de 16k, o la mayor medida
+  const vramOf = (m) => m.vram[16384] ?? (DEPTHS.map((d) => m.vram[d]).filter((v) => v != null).sort((a, b) => b - a)[0] ?? null);
+  // VRAM total de las GPUs del equipo (null si no se sabe, por ejemplo en una iGPU)
+  const vramTotal = (e) => {
+    const g = ((e && e.hardware && e.hardware.gpus) || []).map((x) => +x.vram_gb).filter((v) => v > 0);
+    return g.length ? g.reduce((s, x) => s + x, 0) : null;
+  };
 
   function setup(rows, meta) {
     // Las filas sin "machine" se asignan al primer equipo declarado
@@ -573,7 +699,8 @@
   function niceTicks(max, n) {
     const raw = max / n, mag = Math.pow(10, Math.floor(Math.log10(raw)));
     const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((s) => s >= raw);
-    const out = []; for (let v = 0; v <= max + 1e-9; v += step) out.push(+v.toFixed(6));
+    // La ultima marca llega al maximo o lo supera, asi ningun punto queda fuera del eje
+    const out = []; for (let v = 0; v < max + step - 1e-9; v += step) out.push(+v.toFixed(6));
     return out;
   }
 
@@ -640,9 +767,93 @@
     host.append(root, tip);
   }
 
+  function renderEnergia(e) {
+    const card = document.getElementById('energia');
+    const con = models.filter((m) => DEPTHS.some((d) => m.vram[d] != null || m.watts[d] != null));
+    card.hidden = !con.length;
+    if (!con.length) return;
+    const total = vramTotal(e);
+    const sorted = con.slice().sort((a, b) => (b.eff[0] ?? -1) - (a.eff[0] ?? -1));
+    const bestEff = Math.max(...con.map((m) => m.eff[0] ?? -Infinity));
+    const temps = (m) => DEPTHS.map((d) => m.temp[d]).filter((v) => v != null);
+    document.getElementById('tabla-en').replaceChildren(...sorted.map((m) => {
+      const tr = el('tr');
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name);
+      tr.appendChild(name);
+      [m.vram[0], m.vram[16384]].forEach((v) => {
+        const c = el('td', null, v == null ? '—' : f2(v));
+        if (v != null && total) c.className = v > total * 0.97 ? 'bad' : v > total * 0.9 ? 'warn' : '';
+        tr.appendChild(c);
+      });
+      tr.appendChild(el('td', null, m.watts[0] == null ? '—' : f0(m.watts[0])));
+      const ef = el('td', null, m.eff[0] == null ? '—' : f2(m.eff[0]));
+      if (m.eff[0] != null && m.eff[0] === bestEff) ef.className = 'ok';
+      tr.appendChild(ef);
+      const tm = temps(m);
+      tr.appendChild(el('td', null, tm.length ? f0(Math.max(...tm)) + ' °C' : '—'));
+      return tr;
+    }));
+  }
+
+  // Dispersion: VRAM con 16k (x) frente a generacion con contexto vacio (y), con la VRAM de la GPU marcada
+  function scatterChart(host, total) {
+    host.replaceChildren();
+    const shown = models.filter((m) => !hidden.has(m.name) && vramOf(m) != null && m.tg[0] != null);
+    if (!shown.length) { host.appendChild(el('p', { class: 'sub' }, t('no_sel'))); return; }
+    const W = Math.max(280, host.clientWidth), H = 300, mt = 22, mb = 46, mr = 16;
+    const xt = niceTicks(Math.max(...shown.map(vramOf), total || 0) * 1.08, 6), xTop = xt[xt.length - 1];
+    const yt = niceTicks(Math.max(...shown.map((m) => m.tg[0])) * 1.08, 5), yTop = yt[yt.length - 1];
+    const ml = 14 + Math.max(...yt.map((v) => f0(v).length)) * 7.2;
+    const x = (v) => ml + v / xTop * (W - ml - mr);
+    const y = (v) => H - mb - v / yTop * (H - mb - mt);
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t('aria_vram') });
+    const txt = (attrs, s) => { const n = svg('text', attrs); n.textContent = s; root.appendChild(n); return n; };
+    yt.forEach((v) => {
+      root.appendChild(svg('line', { class: 'gridline', x1: ml, x2: W - mr, y1: y(v), y2: y(v) }));
+      txt({ x: ml - 8, y: y(v) + 4, 'text-anchor': 'end' }, f0(v));
+    });
+    xt.forEach((v) => {
+      root.appendChild(svg('line', { class: 'gridline', x1: x(v), x2: x(v), y1: mt, y2: H - mb }));
+      txt({ x: x(v), y: H - mb + 18, 'text-anchor': 'middle' }, f0(v));
+    });
+    txt({ x: (ml + W - mr) / 2, y: H - 6, 'text-anchor': 'middle' }, t('ax_vram'));
+    txt({ x: ml, y: 12, 'text-anchor': 'start' }, t('ax_tg'));
+    if (total) {
+      root.appendChild(svg('line', { class: 'limit', x1: x(total), x2: x(total), y1: mt, y2: H - mb }));
+      txt({ class: 'limit-txt', x: x(total) - 6, y: mt + 12, 'text-anchor': 'end' }, t('vram_limit', { v: f0(total) }));
+    }
+    const tip = el('div', { class: 'tip' }); tip.hidden = true;
+    const showTip = (m) => {
+      tip.replaceChildren(el('div', null, m.name),
+        el('div', { class: 'm' }, 'VRAM · 16k'), el('div', { class: 'v' }, f2(vramOf(m)) + ' GiB'),
+        el('div', { class: 'm' }, t('th_tg0')), el('div', { class: 'v' }, f2(m.tg[0]) + ' tok/s'));
+      tip.hidden = false;
+      const k = host.clientWidth / W, tw = tip.offsetWidth;
+      let left = x(vramOf(m)) * k + 12; if (left + tw > host.clientWidth) left = x(vramOf(m)) * k - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, y(m.tg[0]) * k - 24) + 'px';
+    };
+    shown.forEach((m) => {
+      const cx = x(vramOf(m)), cy = y(m.tg[0]);
+      root.appendChild(svg('circle', { cx, cy, r: 6, fill: m.color, stroke: 'var(--panel)', 'stroke-width': 1.5 }));
+      const hit = svg('circle', { cx, cy, r: 12, fill: 'transparent', tabindex: 0,
+        'aria-label': `${m.name}: ${f2(vramOf(m))} GiB, ${f2(m.tg[0])} tok/s` });
+      hit.addEventListener('pointerenter', () => showTip(m));
+      hit.addEventListener('pointerdown', () => showTip(m));
+      hit.addEventListener('focus', () => showTip(m));
+      hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+      hit.addEventListener('blur', () => { tip.hidden = true; });
+      root.appendChild(hit);
+    });
+    host.append(root, tip);
+  }
+
   function drawCharts() {
     lineChart(document.getElementById('chart-tg'), 'tg', t('aria_tg'), false);
     lineChart(document.getElementById('chart-pp'), 'pp', t('aria_pp'), true);
+    if (!document.getElementById('energia').hidden) {
+      scatterChart(document.getElementById('chart-vram'), vramTotal(equipos.find((x) => x.id === current)));
+    }
   }
 
   function renderEquipos() {
@@ -744,7 +955,7 @@
     const rows = rowsOf(current);
     prepare();
     renderEquipos(); renderChips(e); renderMetodo(e);
-    renderTake(); renderTable(); renderLegend(); renderFlash(rows); renderDates(rows); drawCharts();
+    renderTake(); renderTable(); renderLegend(); renderEnergia(e); renderFlash(rows); renderDates(rows); drawCharts();
   }
 
   const getJson = (url) => fetch(url, { cache: 'no-cache' })

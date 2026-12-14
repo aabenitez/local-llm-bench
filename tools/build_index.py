@@ -120,7 +120,7 @@ def validar_basico(doc, errores, donde):
         for c in ("depth", "run"):
             if c in m:
                 tipo(m[c], int, c, w)
-        for c in ("pp_tps", "tg_tps", "pp_sd", "tg_sd", "size_gib", "params_b"):
+        for c in ("pp_tps", "tg_tps", "pp_sd", "tg_sd", "size_gib", "params_b", "vram_gib", "pp_power_w", "tg_power_w", "temp_max_c"):
             if m.get(c) is not None:
                 tipo(m[c], (int, float), c, w)
 
