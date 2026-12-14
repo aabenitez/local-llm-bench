@@ -124,7 +124,9 @@ y `data/index.json` se regenera solo.
 
 En **Windows con NVIDIA** también está `quick_bench.bat`, la versión original en PowerShell. Genera los mismos archivos
 y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps` (`-Only all` = todos los modelos).
+`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
+(`-Only all` = todos los modelos). Igual que `measure.py`, muestrea la GPU (VRAM, consumo, temperatura) mientras mide; `-Suite server`
+corre `tools/measure.py --suite server` con el mismo equipo, modelos y modos (necesita Python).
 
 ```bat
 quick_bench.bat

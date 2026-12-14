@@ -767,6 +767,8 @@ def main():
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
                          "through llama-server; all: both")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
+    ap.add_argument("--no-share", action="store_true",
+                    help="do not write <machine>.share.json nor print the form instructions (quick_bench does it)")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
@@ -1056,6 +1058,7 @@ def main():
     log(f"Raw results in: {salida}")
     if not a.no_save and medidos:
         log(f"Saved in: {dir_eq}  (open index.html through a local web server, see the README)")
+    if not a.no_save and medidos and not a.no_share:
         print()
         log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")

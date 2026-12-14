@@ -33,6 +33,13 @@
    .\quick_bench.ps1 -FlashAttn "on,off"            # also measures without flash attention
    .\quick_bench.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
    .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
+   .\quick_bench.ps1 -Suite all                     # also load time, time to first token and concurrency
+
+ While llama-bench runs it samples the GPU with nvidia-smi (about 10 times per
+ second) and saves, per row, the peak VRAM, the average power while reading and
+ generating and the highest temperature, like tools\measure.py (-NoTelemetry
+ turns it off). -Suite server/all also measures through llama-server: that part
+ runs tools\measure.py --suite server with the same machine, models and modes.
 
  Requirements: llama-bench.exe (llama.cpp CUDA build) and nvidia-smi.
  Works with Windows PowerShell 5.1 and PowerShell 7.
@@ -56,7 +63,11 @@ param(
     [string]$FlashAttn   = "on",                # "on", "off" or "on,off"
     [string]$Bench       = $(if ($env:LLAMA_BENCH) { $env:LLAMA_BENCH } else { "" }),
     [string]$Data        = "",                  # empty = data folder next to the script
-    [switch]$NoSave                             # changes nothing in data\
+    [switch]$NoSave,                            # changes nothing in data\
+    [switch]$NoTelemetry,                       # do not sample peak VRAM, power and temperature with nvidia-smi
+    [ValidateSet("bench", "server", "all")]
+    [string]$Suite       = "bench"              # server/all: also load time, time to first token and concurrency
+                                                # through llama-server (runs tools\measure.py --suite server; needs Python)
 )
 
 # En PowerShell 5.1, con [CmdletBinding()] y "powershell -File" (como lo llama
@@ -200,15 +211,18 @@ function GuardarEquipoArchivo ($ficha, $filasEq, $srvEq, $ruta) {
     [IO.File]::WriteAllText($ruta, $txt, $Utf8)
     return $txt.Length
 }
+function BuscarPython {
+    foreach ($c in @("python", "python3", "py")) {
+        $g = Get-Command $c -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($g) { return $g.Source }
+    }
+    return $null
+}
 # Regenera data\index.json (lo que lee la pagina) con tools\build_index.py
 function ActualizarIndice ([bool]$mostrar) {
     if ($NoSave) { return }
     $gen = Join-Path $PSScriptRoot "tools\build_index.py"
-    $py = $null
-    foreach ($c in @("python", "python3", "py")) {
-        $g = Get-Command $c -ErrorAction SilentlyContinue | Select-Object -First 1
-        if ($g) { $py = $g.Source; break }
-    }
+    $py = BuscarPython
     if (-not $py) {
         if ($mostrar) { Warn "Python not found: data\index.json was not updated. Run: python tools\build_index.py" }
         return
@@ -313,7 +327,8 @@ function FlashTxt ($v) {
 }
 
 # Muestra lo nuevo de un archivo de log mientras otro proceso lo escribe
-function MostrarNuevo ($ruta, [ref]$pos) {
+# $tel (opcional): telemetria en curso; cada linea de progreso se anota con su hora
+function MostrarNuevo ($ruta, [ref]$pos, $tel) {
     if (-not (Test-Path $ruta)) { return }
     $fs = [IO.File]::Open($ruta, 'Open', 'Read', 'ReadWrite')
     try {
@@ -323,10 +338,98 @@ function MostrarNuevo ($ruta, [ref]$pos) {
         $n = $fs.Read($buf, 0, $buf.Length)
         $pos.Value += $n
         $txt = $Utf8.GetString($buf, 0, $n) -replace "`r", ""
+        $ahora = [DateTime]::Now
         foreach ($l in ($txt -split "`n")) {
             if ($l -match 'llama-bench: benchmark|error|failed|CUDA|ggml_cuda_init|Device \d') { Write-Host "    $l" -ForegroundColor DarkGray }
+            if ($tel) { $f = FaseDeLinea $l; if ($f) { [void]$tel.Fases.Add([pscustomobject]@{ T = $ahora; N = $f.N; Tipo = $f.Tipo }) } }
         }
     } finally { $fs.Close() }
+}
+
+# ----------------------------- Telemetria de GPU -----------------------------
+# Igual que tools\measure.py: nvidia-smi muestrea las GPUs (con su hora) unas 10 veces por
+# segundo, y las lineas de --progress de llama-bench dicen en que benchmark y fase cae cada muestra.
+$Inv = [Globalization.CultureInfo]::InvariantCulture
+function Num ($s) {
+    $v = 0.0
+    if ([double]::TryParse("$s".Trim(), [Globalization.NumberStyles]::Float, $Inv, [ref]$v)) { return $v }
+    return $null   # "[N/A]", "[Not Supported]"...
+}
+# (benchmark, 'prompt' | 'generation' | $null) de una linea de progreso, o $null si no es de progreso
+function FaseDeLinea ($l) {
+    if ($l -notmatch 'llama-bench: benchmark (\d+)/\d+: (.*)') { return $null }
+    $resto = $Matches[2].Trim()
+    $tipo = if ($resto -like "prompt run*") { "prompt" } elseif ($resto -like "generation run*") { "generation" } else { $null }
+    return [pscustomobject]@{ N = [int]$Matches[1]; Tipo = $tipo }
+}
+function IniciarTelemetria ($indices, $ruta) {
+    $ids = (@($indices) -join ',')
+    foreach ($pot in @("power.draw.instant", "power.draw")) {   # el primero no existe en drivers viejos
+        $q = "--query-gpu=timestamp,index,memory.used,$pot,temperature.gpu"
+        $out = @(& nvidia-smi $q "--format=csv,noheader,nounits" -i $ids 2>$null)
+        if ($LASTEXITCODE -ne 0 -or -not $out.Count) { continue }
+        $mem = @($out | ForEach-Object { Num (($_ -split ',')[2]) })
+        if ($mem -contains $null) { continue }
+        $p = Start-Process nvidia-smi -ArgumentList @($q, "--format=csv,noheader,nounits", "-i", $ids, "-lms", "100") `
+                           -NoNewWindow -PassThru -RedirectStandardOutput $ruta
+        return [pscustomobject]@{ Proc = $p; Base = ($mem | Measure-Object -Sum).Sum; Ruta = $ruta
+                                  Gpus = @($indices).Count; Fases = New-Object Collections.ArrayList }
+    }
+    return $null
+}
+function DetenerTelemetria ($tel) {
+    [void]$tel.Fases.Add([pscustomobject]@{ T = [DateTime]::Now; N = 0; Tipo = $null })   # lo que sigue no es de ninguna fila
+    Stop-Process -Id $tel.Proc.Id -Force -ErrorAction SilentlyContinue
+    try { $tel.Proc.WaitForExit(5000) | Out-Null } catch { }
+}
+# Lee las muestras y les asigna la fase: @(@{ N; Tipo; Mem; W; Temp }) sumando las GPUs de cada ronda
+function MuestrasDe ($tel) {
+    $out = New-Object Collections.ArrayList
+    if (-not (Test-Path $tel.Ruta)) { return ,$out }
+    $fases = @($tel.Fases)
+    $k = -1; $ronda = @{}; $t0 = $null
+    $cerrar = {
+        if ($ronda.Count) {
+            while ($k + 1 -lt $fases.Count -and $fases[$k + 1].T -le $t0) { $k++ }
+            $f = if ($k -ge 0) { $fases[$k] } else { $null }
+            $v = @($ronda.Values)
+            $mem = if (@($v | Where-Object { $null -eq $_.Mem }).Count) { $null } else { ($v | Measure-Object Mem -Sum).Sum }
+            $w   = if (@($v | Where-Object { $null -eq $_.W }).Count) { $null } else { ($v | Measure-Object W -Sum).Sum }
+            $ts  = @($v | Where-Object { $null -ne $_.Temp } | ForEach-Object { $_.Temp })
+            [void]$out.Add([pscustomobject]@{ N = $(if ($f) { $f.N } else { 0 }); Tipo = $(if ($f) { $f.Tipo } else { $null })
+                                              Mem = $mem; W = $w; Temp = $(if ($ts.Count) { ($ts | Measure-Object -Maximum).Maximum } else { $null }) })
+        }
+    }
+    foreach ($l in [IO.File]::ReadAllLines($tel.Ruta)) {
+        $c = $l -split ','
+        if ($c.Count -lt 5) { continue }
+        $t = [DateTime]::MinValue
+        if (-not [DateTime]::TryParseExact($c[0].Trim(), "yyyy/MM/dd HH:mm:ss.fff", $Inv, 'None', [ref]$t)) { continue }
+        $i = [int](Num $c[1])
+        if ($ronda.ContainsKey($i)) { . $cerrar; $ronda = @{}; $t0 = $null }
+        if ($null -eq $t0) { $t0 = $t }
+        $ronda[$i] = [pscustomobject]@{ Mem = (Num $c[2]); W = (Num $c[3]); Temp = (Num $c[4]) }
+        if ($ronda.Count -eq $tel.Gpus) { . $cerrar; $ronda = @{}; $t0 = $null }
+    }
+    . $cerrar
+    return ,$out
+}
+# Campos de una fila (benchmarks nPP y nTG, desde 1): vram_gib, pp_power_w, tg_power_w, temp_max_c
+function ResumirTelemetria ($muestras, $base, $nPP, $nTG) {
+    $r = [ordered]@{}
+    $ns = @($nPP, $nTG) | Where-Object { $_ -gt 0 }
+    $propias = @($muestras | Where-Object { $ns -contains $_.N })
+    $mem = @($propias | Where-Object { $null -ne $_.Mem } | ForEach-Object { $_.Mem })
+    if ($mem.Count -and $null -ne $base) {
+        $r.vram_gib = [math]::Round([math]::Max(0, ($mem | Measure-Object -Maximum).Maximum - $base) / 1024, 2)
+    }
+    foreach ($par in @(@("pp_power_w", $nPP, "prompt"), @("tg_power_w", $nTG, "generation"))) {
+        $w = @($propias | Where-Object { $_.N -eq $par[1] -and $_.Tipo -eq $par[2] -and $null -ne $_.W } | ForEach-Object { $_.W })
+        if ($par[1] -gt 0 -and $w.Count -ge 3) { $r[$par[0]] = [math]::Round(($w | Measure-Object -Average).Average, 1) }
+    }
+    $ts = @($propias | Where-Object { $null -ne $_.Temp } | ForEach-Object { $_.Temp })
+    if ($ts.Count) { $r.temp_max_c = [int][math]::Round(($ts | Measure-Object -Maximum).Maximum) }
+    return $r
 }
 
 # ----------------------------- Verificaciones --------------------------------
@@ -539,7 +642,7 @@ $filas = @($docs.Values | ForEach-Object { @($_.measurements) } | Where-Object {
 $nuevas = @(); $ok = 0; $fallos = 0; $saltados = 0; $build = ""
 $modosMedidos = @()
 
-foreach ($m in $lista) {
+foreach ($m in $(if ($Suite -ne "server") { $lista } else { @() })) {
     Write-Host ""
     Log "===================== $($m.nombre) ====================="
     $modosModelo = @($modos | Where-Object { $_ -ne "1gpu" -or $m.gpusMin -le 1 })
@@ -572,12 +675,25 @@ foreach ($m in $lista) {
         $log   = Join-Path $Salida "$id.log"
         Log "llama-bench $($argsB -join ' ')"
         $reloj = [Diagnostics.Stopwatch]::StartNew()
+        $tel = $null
+        if (-not $NoTelemetry) {
+            $idsTel = if ($modo -ne "1gpu") { @($G0, $G1) } elseif ($Device -match '^CUDA(\d+)$') { @([int]$Matches[1]) } else { @($G0) }
+            $tel = IniciarTelemetria $idsTel (Join-Path $Salida "$id.smi.csv")
+            if (-not $tel) { Warn "Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model." }
+        }
         $p = Start-Process -FilePath $benchExe -ArgumentList $argsB -NoNewWindow -PassThru `
                            -RedirectStandardOutput $crudo -RedirectStandardError $log
         $null = $p.Handle   # necesario para leer ExitCode despues
         $pos = [long]0
-        while (-not $p.HasExited) { MostrarNuevo $log ([ref]$pos); Start-Sleep -Seconds 2 }
-        $p.WaitForExit(); MostrarNuevo $log ([ref]$pos)
+        # Con telemetria se lee el progreso cada 50 ms, para saber bien cuando empieza cada fase
+        $pausa = if ($tel) { 50 } else { 2000 }
+        try {
+            while (-not $p.HasExited) { MostrarNuevo $log ([ref]$pos) $tel; Start-Sleep -Milliseconds $pausa }
+            $p.WaitForExit(); MostrarNuevo $log ([ref]$pos) $tel
+        } finally {
+            if ($tel) { DetenerTelemetria $tel }
+        }
+        $muestras = if ($tel) { MuestrasDe $tel } else { $null }
         Log ("Finished in {0:N0} s (exit code {1})" -f $reloj.Elapsed.TotalSeconds, $p.ExitCode)
 
         $res = @()
@@ -624,6 +740,12 @@ foreach ($m in $lista) {
                     gpu_mode   = $modo
                     nvlink     = $(if ($modo -eq "1gpu") { "n/a" } else { $nvlinkEstado })
                 }
+                if ($muestras) {
+                    $nPP = if ($ppR) { [array]::IndexOf($res, $ppR) + 1 } else { 0 }
+                    $nTG = if ($tgR) { [array]::IndexOf($res, $tgR) + 1 } else { 0 }
+                    $extraTel = ResumirTelemetria $muestras $tel.Base $nPP $nTG
+                    foreach ($k in $extraTel.Keys) { $nuevas[-1] | Add-Member -NotePropertyName $k -NotePropertyValue $extraTel[$k] }
+                }
             }
         }
         if ($modosMedidos -notcontains $modo) { $modosMedidos += $modo }
@@ -631,6 +753,14 @@ foreach ($m in $lista) {
         Log ("OK {0} [{1}, {2} GiB, {3}]  tg: {4} tok/s  pp: {5} tok/s  (context {6})" -f $visible, $cuant, $ultimas[0].size_gib, $modo,
              (($ultimas | ForEach-Object { $_.tg_tps }) -join ' / '), (($ultimas | ForEach-Object { $_.pp_tps }) -join ' / '),
              (($ultimas | ForEach-Object { if ($_.depth) { "$($_.depth / 1024)k" } else { "0" } }) -join ' / '))
+        if (@($ultimas | Where-Object { $null -ne $_.vram_gib }).Count) {
+            $dash = { param($v) if ($null -eq $v) { "-" } else { "$v" } }
+            Log ("   GPU: VRAM {0} GiB  tg power {1} W  pp power {2} W  max temp {3} C" -f
+                 (($ultimas | ForEach-Object { & $dash $_.vram_gib }) -join ' / '),
+                 (($ultimas | ForEach-Object { & $dash $_.tg_power_w }) -join ' / '),
+                 (($ultimas | ForEach-Object { & $dash $_.pp_power_w }) -join ' / '),
+                 (($ultimas | ForEach-Object { $_.temp_max_c } | Measure-Object -Maximum).Maximum))
+        }
         $ok++
 
         # Guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
@@ -643,6 +773,32 @@ foreach ($k in $envOriginal.Keys) {
     if ($null -eq $envOriginal[$k]) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue } else { Set-Item "Env:$k" $envOriginal[$k] }
 }
 
+# ----------------------------- Servidor (llama-server) -----------------------
+# Carga, tiempo hasta el primer token y concurrencia: lo mide tools\measure.py --suite server
+# (pedidos HTTP con streaming y en paralelo), con el mismo equipo, modelos y modos.
+$srvAntes = (LeerDocs).Values | ForEach-Object { @($_.server_measurements) } | Where-Object { $_ } | ForEach-Object { $_.id }
+$eqsSrv = @()
+if ($Suite -ne "bench") {
+    Write-Host ""
+    Log "===================== Server tests (tools\measure.py --suite server) ====================="
+    $py = BuscarPython
+    if (-not $py) {
+        Err "Python not found: the server tests need it (python tools\measure.py --suite server)."
+        $fallos++
+    } else {
+        $argsPy = @((Join-Path $PSScriptRoot "tools\measure.py"), "--suite", "server", "--only", (@($lista.nombre) -join ','),
+                    "--machine", $Machine, "--data", $Data, "--modes", ($modos -join ' '), "--bench", $benchExe,
+                    "--models", $Models, "--device", $Device, "--no-share")
+        if ($nGpus -ge 2) { $argsPy += @("--nvlink", $(if ($nvlinkEstado -eq "yes") { "yes" } else { "no" })) }
+        if ($NoP2P) { $argsPy += "--no-p2p" }
+        if ($NoSave) { $argsPy += "--no-save" }
+        & $py @argsPy
+        if ($LASTEXITCODE -ne 0) { Warn "Some server tests failed (see above)."; $fallos++ }
+        $eqsSrv = @((LeerDocs).Values | ForEach-Object { @($_.server_measurements) } | Where-Object { $_ -and $srvAntes -notcontains $_.id } |
+                    ForEach-Object { $_.machine } | Select-Object -Unique)
+    }
+}
+
 # ----------------------------- Indice para la pagina -------------------------
 if (-not $NoSave -and $nuevas.Count) { ActualizarIndice $true }
 
@@ -653,15 +809,18 @@ if (-not $NoSave) { Log "Saved in: $DirEquipos  (open index.html through a local
 
 # Archivo para compartir: la ficha y solo las mediciones de esta corrida. Es lo que se pega en el
 # formulario de GitHub; el archivo completo de data\machines crece con cada corrida y no entra en un issue.
-if (-not $NoSave -and $nuevas.Count) {
+$eqsNuevos = @(@($nuevas | ForEach-Object { $_.machine }) + $eqsSrv | Select-Object -Unique)
+if (-not $NoSave -and $eqsNuevos.Count) {
     Write-Host ""
     Log "To share the results on GitHub without git, open"
     Log "  https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml"
     Log "and paste the whole content of this file (only this run's measurements):"
-    foreach ($modo in $modosMedidos) {
-        $eqModo = EquipoDe $modo
+    $docsFin = LeerDocs
+    foreach ($eqModo in $eqsNuevos) {
+        if (-not $docsFin.ContainsKey($eqModo)) { continue }
+        $srvNuevas = @($docsFin[$eqModo].server_measurements | Where-Object { $_ -and $srvAntes -notcontains $_.id })
         $ruta = Join-Path $Salida ($eqModo + ".share.json")
-        $largo = GuardarEquipoArchivo (FichaDe $modo) @($nuevas | Where-Object { $_.machine -eq $eqModo }) @() $ruta
+        $largo = GuardarEquipoArchivo $docsFin[$eqModo].machine @($nuevas | Where-Object { $_.machine -eq $eqModo }) $srvNuevas $ruta
         Log "  $ruta"
         if ($largo -gt 63536) {
             $msg = "{0}.share.json has {1} characters and GitHub issues allow 65536: it does not fit in the form. " -f $eqModo, $largo

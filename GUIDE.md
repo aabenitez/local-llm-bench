@@ -159,6 +159,8 @@ quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: with 2 GPUs, only those
 | `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Better not to change them: that way results compare with the HP's. |
 | `-Bench` | searched | Path to `llama-bench.exe`. It is also searched in `LLAMA_DIR`, in the PATH and next to `llama-server.exe`. |
 | `-NoSave` | off | Measures without touching `data/`. |
+| `-NoTelemetry` | off | Does not sample peak VRAM, power and temperature with `nvidia-smi`. |
+| `-Suite` | `bench` | `server` or `all`: also load time, time to first token and concurrency through `llama-server` (runs `tools/measure.py --suite server`, needs Python). |
 
 What it does with each model:
 
