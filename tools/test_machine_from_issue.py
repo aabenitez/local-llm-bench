@@ -29,7 +29,9 @@ def equipo_ejemplo(eq="prueba-PC", run=1, tg=100.0):
 
 
 def cuerpo_issue(doc, extra=""):
-    return ("### Machine file / Archivo del equipo\n\n```json\n" + json.dumps(doc, indent=1) + "\n```\n\n"
+    # Como lo pega la gente: el archivo tal cual lo escribe measure.py (una medicion por linea)
+    txt = edi.gi.volcar_equipo(doc) if "machine" in doc else json.dumps(doc, indent=1)
+    return ("### Machine file / Archivo del equipo\n\n```json\n" + txt + "\n```\n\n"
             "### Comments / Comentarios\n\n" + (extra or "_No response_") + "\n")
 
 
@@ -77,12 +79,14 @@ class Validar(unittest.TestCase):
 
 class Fusionar(unittest.TestCase):
     def test_equipo_nuevo(self):
-        doc, agregadas, repetidas = edi.fusionar(None, equipo_ejemplo())
+        doc, nuevas, repetidas = edi.fusionar(None, equipo_ejemplo())
+        agregadas = len(nuevas)
         self.assertEqual((agregadas, repetidas), (2, 0))
 
     def test_repetidas_se_ignoran(self):
         e = equipo_ejemplo()
-        doc, agregadas, repetidas = edi.fusionar(e, copy.deepcopy(e))
+        doc, nuevas, repetidas = edi.fusionar(e, copy.deepcopy(e))
+        agregadas = len(nuevas)
         self.assertEqual((agregadas, repetidas, len(doc["measurements"])), (0, 2, 2))
 
     def test_choque_de_id_se_renumera_y_se_conserva_la_ficha(self):
@@ -90,7 +94,8 @@ class Fusionar(unittest.TestCase):
         existente["machine"]["name"] = "Nombre editado a mano"
         nuevo = equipo_ejemplo(tg=200.0)          # mismos ids (run 1), otros valores
         nuevo["machine"]["name"] = "Otro nombre"
-        doc, agregadas, repetidas = edi.fusionar(existente, nuevo)
+        doc, nuevas, repetidas = edi.fusionar(existente, nuevo)
+        agregadas = len(nuevas)
         self.assertEqual((agregadas, repetidas), (2, 0))
         self.assertEqual(doc["machine"]["name"], "Nombre editado a mano")
         ids = [m["id"] for m in doc["measurements"]]
@@ -135,13 +140,17 @@ class Procesar(unittest.TestCase):
 
     def test_equipo_existente_suma_mediciones(self):
         actual = json.loads((DATOS / "machines" / "7800X3D-32GB-RTX3090.json").read_text(encoding="utf-8"))
+        # Una parte del archivo real (el completo ya no entra en un issue): 30 mediciones y 10 del servidor
         nuevo = copy.deepcopy(actual)
+        nuevo["measurements"] = nuevo["measurements"][:30]
+        nuevo["server_measurements"] = nuevo.get("server_measurements", [])[:10]
         extra = copy.deepcopy(actual["measurements"][0])
         extra["tg_tps"] = 999.0
         nuevo["measurements"].append(extra)        # mismo id que una existente, otro valor
         res = edi.procesar(cuerpo_issue(nuevo), self.tmp / "data")
         self.assertTrue(res["ok"], res["errors"])
-        self.assertEqual((res["added"], res["duplicates"], res["new"]), (1, len(actual["measurements"]), False))
+        ya = 30 + len(nuevo["server_measurements"])
+        self.assertEqual((res["added"], res["duplicates"], res["new"]), (1, ya, False))
 
 
 def equipo_v1(eq="prueba-PC"):

@@ -18,6 +18,7 @@ Examples:
   python tools/measure.py --device Vulkan1                # another GPU (see --list)
   python tools/measure.py --list                          # shows GPUs, machine and models, without measuring
   python tools/measure.py --modes "1gpu 2gpu-layer"
+  python tools/measure.py --suite server                  # load time, time to first token and concurrency (llama-server)
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
 
 Only uses the Python 3.8+ standard library.
@@ -40,6 +41,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
+import server_bench as sb  # noqa: E402
 
 # Modelos medidos en la HP (nombres de models.txt): el grupo por defecto
 GRUPO_HP = ["gpt-oss-20b", "qwen3-coder-30b-q4", "qwen3.6-35b-iq4", "gemma4-26b-q4", "glm-4.7-flash-q4",
@@ -561,8 +563,10 @@ def leer_docs(dir_equipos):
     return docs
 
 
-def guardar_equipo(dir_equipos, ficha, filas):
+def guardar_equipo(dir_equipos, ficha, filas, filas_srv=None):
     doc = {"schema_version": gi.VERSION, "machine": ficha, "measurements": filas}
+    if filas_srv:
+        doc["server_measurements"] = filas_srv
     (Path(dir_equipos) / f"{ficha['id']}.json").write_text(gi.volcar_equipo(doc), encoding="utf-8", newline="\n")
 
 
@@ -740,6 +744,10 @@ def main():
     ap.add_argument("--no-p2p", action="store_true", help="do not set GGML_CUDA_P2P=1 in 2-GPU modes")
     ap.add_argument("--no-telemetry", action="store_true",
                     help="do not sample peak VRAM, power and temperature with nvidia-smi")
+    ap.add_argument("--suite", choices=["bench", "server", "all"], default="bench",
+                    help="bench: llama-bench (default); server: load time, time to first token and concurrency "
+                         "through llama-server; all: both")
+    ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
@@ -825,6 +833,16 @@ def main():
     log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
     log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
+    hacer_bench, hacer_srv = a.suite in ("bench", "all"), a.suite in ("server", "all")
+    server_exe = None
+    if hacer_srv:
+        server_exe = a.server or sb.buscar_server(bench)
+        if not server_exe:
+            error("llama-server was not found: pass --server or set LLAMA_SERVER.")
+            return 1
+        log(f"llama-server: {server_exe}")
+        log(f"Server tests: TTFT with {', '.join(map(str, sb.PROMPTS_TTFT))} tokens; "
+            f"{', '.join(map(str, sb.USUARIOS))} users ({sb.PROMPT_CONC} + {sb.GEN_CONC} tokens each)")
     log(f"Models:      {', '.join(m['nombre'] for m in lista) or 'none'}")
     if a.list:
         return 0
@@ -838,7 +856,8 @@ def main():
         dir_eq.mkdir(parents=True, exist_ok=True)
     docs = leer_docs(dir_eq)
     previas = [m for d in docs.values() for m in d.get("measurements", [])]
-    nuevas = []
+    previas_srv = [m for d in docs.values() for m in d.get("server_measurements", [])]
+    nuevas, nuevas_srv = [], []
     salida = RAIZ / "results" / "quick" / f"{dt.datetime.now():%Y%m%d_%H%M%S}_{base}"
     salida.mkdir(parents=True, exist_ok=True)
     ok = fallos = saltados = 0
@@ -854,6 +873,39 @@ def main():
         if modo == "1gpu":
             return ["-dev", d0["id"]]
         return ["-dev", f"{d0['id']}/{d1['id']}", "-sm", modo.replace("2gpu-", ""), "-ts", "1/1"]
+
+    def medir_servidor(m, modo, eq, extra_txt, env_m, visible, args_txt):
+        """Carga, TTFT y concurrencia con llama-server. Devuelve (filas, build, cuant) o None si falla."""
+        extra = extra_txt
+        if modo == "2gpu-tensor":
+            extra = " ".join(sin_kv_cuant(extra_txt.split()))
+        args = sb.args_servidor(m["repo"], extra, args_modo(modo), max(sb.PROMPTS_TTFT) + 512, max(sb.USUARIOS))
+        ident = (m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}") + ".server"
+        ruta_log = salida / f"{ident}.log"
+        log("llama-server " + " ".join(args))
+        srv = sb.Servidor(server_exe, args, ruta_log, env_m)
+        try:
+            carga = srv.iniciar()
+            log(f"Ready in {carga:.1f} s")
+            props = srv.get("/props")
+            cuant = cuantizacion(Path(str(props.get("model_path", ""))).name, m["repo"])
+            base_tok = srv.tokens_base()
+            srv.completar(sb.armar_prompt(base_tok, sb.PROMPT_CONC), 16)   # calentamiento
+            ttft = sb.medir_ttft(srv, base_tok, aviso=lambda s: log("   " + s))
+            conc = sb.medir_concurrencia(srv, base_tok, aviso=lambda s: log("   " + s))
+        except (sb.ErrorServidor, OSError, ValueError, KeyError) as e:
+            srv.detener()
+            error(f"Server measurement of {ident} failed: {e}. Last lines of {ruta_log}:")
+            for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
+                print("    " + l)
+            return None
+        finally:
+            srv.detener()   # tambien si se corta con Ctrl+C: no queda un llama-server suelto
+        build_srv = sb.version_server(server_exe)
+        filas = sb.filas_servidor(eq, m["nombre"], visible, cuant, build_srv, args_txt,
+                                  "cpu" if d0 is None else modo, carga, ttft, conc,
+                                  previas_srv + nuevas_srv, dt.date.today().isoformat())
+        return filas, build_srv, cuant
 
     for m in lista:
         print()
@@ -889,55 +941,70 @@ def main():
                 env_m["GGML_CUDA_P2P"] = "1"
             else:
                 env_m.pop("GGML_CUDA_P2P", None)
-            cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
-                   "-n", str(a.tg), "-d", ",".join(map(str, depths)), "-r", str(a.reps), "--progress", "-o", "json"] + extra
-            ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
-            crudo, ruta_log = salida / f"{ident}.json", salida / f"{ident}.log"
-            log("llama-bench " + " ".join(cmd[1:]))
-            t0 = time.time()
-            tel = None
-            if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
-                devs_tel = [d0] if modo == "1gpu" else [d0, d1]
-                tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
-                if not tel.iniciar():
-                    aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
-                    tel = None
-            try:
-                codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel)
-            finally:
-                if tel:
-                    tel.detener()
-            log(f"Finished in {time.time() - t0:.0f} s (exit code {codigo})")
-            try:
-                res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
-            except ValueError:
-                res = []
-            if codigo != 0 or not res:
-                error(f"Measurement of {ident} failed. Last lines of {ruta_log}:")
-                for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
-                    print("    " + l)
-                if modo == "2gpu-tensor":
-                    aviso("Tensor mode is experimental and does not support many MoE architectures; some failures are expected.")
-                fallos += 1
-                continue
-
             visible = NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])
-            nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
-            filas, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, depths,
-                                                     previas + nuevas, " ".join(extra),
-                                                     "cpu" if d0 is None else modo, nv_fila,
-                                                     (tel.muestras, tel.base_mib) if tel else None)
-            nuevas += filas
-            ult = [f for f in filas if f["flash_attn"] == fas[0]]
-            log(f"OK {visible} [{cuant}, {ult[0]['size_gib']} GiB, {modo}]  tg: " + " / ".join(str(f["tg_tps"]) for f in ult)
-                + " tok/s  pp: " + " / ".join(str(f["pp_tps"]) for f in ult) + " tok/s  (context "
-                + " / ".join(f"{f['depth'] // 1024}k" if f["depth"] else "0" for f in ult) + ")")
-            if any("vram_gib" in f for f in ult):
-                log("   GPU: VRAM " + " / ".join(str(f.get("vram_gib", "-")) for f in ult) + " GiB  tg power "
-                    + " / ".join(str(f.get("tg_power_w", "-")) for f in ult) + " W  pp power "
-                    + " / ".join(str(f.get("pp_power_w", "-")) for f in ult) + " W  max temp "
-                    + str(max(f.get("temp_max_c", 0) for f in ult)) + " C")
-            ok += 1
+            filas, filas_srv = [], []
+            if hacer_bench:
+                cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
+                       "-n", str(a.tg), "-d", ",".join(map(str, depths)), "-r", str(a.reps), "--progress", "-o", "json"] + extra
+                ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
+                crudo, ruta_log = salida / f"{ident}.json", salida / f"{ident}.log"
+                log("llama-bench " + " ".join(cmd[1:]))
+                t0 = time.time()
+                tel = None
+                if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
+                    devs_tel = [d0] if modo == "1gpu" else [d0, d1]
+                    tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
+                    if not tel.iniciar():
+                        aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
+                        tel = None
+                try:
+                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel)
+                finally:
+                    if tel:
+                        tel.detener()
+                log(f"Finished in {time.time() - t0:.0f} s (exit code {codigo})")
+                try:
+                    res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
+                except ValueError:
+                    res = []
+                if codigo != 0 or not res:
+                    error(f"Measurement of {ident} failed. Last lines of {ruta_log}:")
+                    for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
+                        print("    " + l)
+                    if modo == "2gpu-tensor":
+                        aviso("Tensor mode is experimental and does not support many MoE architectures; some failures are expected.")
+                    fallos += 1
+                    continue
+
+                nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
+                filas, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, depths,
+                                                         previas + nuevas, " ".join(extra),
+                                                         "cpu" if d0 is None else modo, nv_fila,
+                                                         (tel.muestras, tel.base_mib) if tel else None)
+                nuevas += filas
+                ult = [f for f in filas if f["flash_attn"] == fas[0]]
+                log(f"OK {visible} [{cuant}, {ult[0]['size_gib']} GiB, {modo}]  tg: " + " / ".join(str(f["tg_tps"]) for f in ult)
+                    + " tok/s  pp: " + " / ".join(str(f["pp_tps"]) for f in ult) + " tok/s  (context "
+                    + " / ".join(f"{f['depth'] // 1024}k" if f["depth"] else "0" for f in ult) + ")")
+                if any("vram_gib" in f for f in ult):
+                    log("   GPU: VRAM " + " / ".join(str(f.get("vram_gib", "-")) for f in ult) + " GiB  tg power "
+                        + " / ".join(str(f.get("tg_power_w", "-")) for f in ult) + " W  pp power "
+                        + " / ".join(str(f.get("pp_power_w", "-")) for f in ult) + " W  max temp "
+                        + str(max(f.get("temp_max_c", 0) for f in ult)) + " C")
+                ok += 1
+            if hacer_srv:
+                args_txt = " ".join(x for x in extra_txt.split() if x != "-")
+                r_srv = medir_servidor(m, modo, eq, extra_txt, env_m, visible, args_txt)
+                if r_srv is None:
+                    fallos += 1
+                    if not filas:
+                        continue
+                else:
+                    filas_srv, build_srv, _ = r_srv
+                    nuevas_srv += filas_srv
+                    if not hacer_bench:
+                        build = build_srv
+                        ok += 1
 
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
@@ -947,30 +1014,34 @@ def main():
             previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
             todas = [f for f in previas + nuevas if f["machine"] == eq]
-            docs[eq] = {"machine": ficha, "measurements": todas}
+            todas_srv = [f for f in previas_srv + nuevas_srv if f["machine"] == eq]
+            docs[eq] = {"machine": ficha, "measurements": todas, "server_measurements": todas_srv}
             if not a.no_save:
-                guardar_equipo(dir_eq, ficha, todas)
+                guardar_equipo(dir_eq, ficha, todas, todas_srv)
                 actualizar_indice(datos, False)
 
     print()
-    if not a.no_save and nuevas:
+    medidos = sorted({f["machine"] for f in nuevas + nuevas_srv})
+    if not a.no_save and medidos:
         actualizar_indice(datos, True)
     log(f"Done: {ok} ok, {fallos} failed, {saltados} skipped.")
-    if a.upload and nuevas:
+    if a.upload and medidos:
         import hub as central
-        for eq in sorted({f["machine"] for f in nuevas}):
+        for eq in medidos:
             doc = {"schema_version": gi.VERSION, "machine": docs[eq]["machine"], "measurements": docs[eq]["measurements"]}
+            if docs[eq].get("server_measurements"):
+                doc["server_measurements"] = docs[eq]["server_measurements"]
             codigo, res = central.subir_doc(doc, a.upload, a.token)
             if not central.informar(eq, codigo, res):
                 fallos += 1
     log(f"Raw results in: {salida}")
-    if not a.no_save and nuevas:
+    if not a.no_save and medidos:
         log(f"Saved in: {dir_eq}  (open index.html through a local web server, see the README)")
         print()
         log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")
         log("and paste the whole content of:")
-        for eq in sorted({f["machine"] for f in nuevas}):
+        for eq in medidos:
             log(f"  {dir_eq / (eq + '.json')}")
     return 0 if fallos == 0 else 2
 

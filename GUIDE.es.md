@@ -113,6 +113,17 @@ y al generar (`pp_power_w`, `tg_power_w`) y la temperatura máxima (`temp_max_c`
 **Memoria y consumo**. `--no-telemetry` la desactiva. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
+Con `--suite server` (o `--suite all`) también mide a través de `llama-server`, como lo usaría un chat
+(`tools/server_bench.py`). Para cada modelo levanta `llama-server` con los mismos flags, `-np 8` y caché KV unificada,
+y mide:
+- **tiempo de carga**: segundos hasta que `/health` responde (el archivo del modelo suele estar ya en la caché del sistema);
+- **tiempo hasta el primer token**: un prompt nuevo de exactamente 512, 4096 y 16384 tokens, sin caché de prompt, 3 veces cada uno;
+- **concurrencia**: 1, 2, 4 y 8 pedidos a la vez (512 tokens de entrada y 128 de salida cada uno), dos veces cada uno:
+  tokens/s en total, tokens/s por usuario y tiempo medio hasta el primer token.
+
+Estos números incluyen el servidor HTTP y el reparto entre slots, así que se guardan aparte, en
+`server_measurements` del archivo del equipo, y la página los muestra en su propia tarjeta.
+
 En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que
 se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
 
