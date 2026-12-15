@@ -9,7 +9,8 @@ Works with any llama.cpp backend: CUDA (NVIDIA), ROCm and Vulkan (AMD, Intel,
 NVIDIA), Metal (Apple) or CPU only. It detects the GPUs with
 "llama-bench --list-devices", so it does not depend on vendor tools
 (nvidia-smi is only used, if present, for the driver, NVLink and the GPU
-telemetry: peak VRAM, power and temperature while llama-bench runs).
+telemetry: peak VRAM, power and temperature while llama-bench runs; on Linux
+the same telemetry for AMD GPUs, iGPUs included, is read from amdgpu sysfs).
 
 Examples:
   python tools/measure.py                                 # the HP models, on the first GPU
@@ -743,14 +744,69 @@ class Telemetria:
             self._hilo.join(timeout=5)
 
 
+class TelemetriaAMD:
+    """Lo mismo que Telemetria, para GPUs AMD en Linux: lee los sensores del driver amdgpu en sysfs
+    (sin programas extra) unas 10 veces por segundo. Sirve con Vulkan y con ROCm, y con iGPUs como
+    la Radeon 780M, donde la "VRAM" es la VRAM reservada mas la memoria compartida (GTT) y la
+    potencia es la de todo el chip (CPU incluida).
+
+    Cada muestra es (benchmark, fase, mem_mib, W, C, uso %)."""
+
+    def __init__(self, tarjetas, intervalo_ms=100):
+        self.tarjetas = list(tarjetas)
+        self.intervalo_ms = intervalo_ms
+        self.fase = (0, None)
+        self.muestras = []
+        self.base_mib = None
+        self._fin = threading.Event()
+        self._hilo = None
+
+    def _ronda(self):
+        return [chk.leer_amd(t) for t in self.tarjetas]
+
+    @staticmethod
+    def _sumar(lecturas, fase):
+        def suma(k):
+            v = [r[k] for r in lecturas]
+            return None if None in v else sum(v)
+        temps = [r["temp_c"] for r in lecturas if r["temp_c"] is not None]
+        usos = [r["util_pct"] for r in lecturas if r["util_pct"] is not None]
+        n, tipo = fase
+        return (n, tipo, suma("mem_used_mib"), suma("power_w"), max(temps) if temps else None,
+                max(usos) if usos else None)
+
+    def iniciar(self):
+        if not self.tarjetas:
+            return False
+        r = self._sumar(self._ronda(), (0, None))
+        if all(x is None for x in r[2:]):
+            return False
+        self.base_mib = r[2]
+        self._hilo = threading.Thread(target=self._bucle, daemon=True)
+        self._hilo.start()
+        return True
+
+    def _bucle(self):
+        while not self._fin.wait(self.intervalo_ms / 1000):
+            self.muestras.append(self._sumar(self._ronda(), self.fase))
+
+    def detener(self):
+        self._fin.set()
+        if self._hilo:
+            self._hilo.join(timeout=5)
+
+
 def texto_estado(muestra, base_mib, segundos):
-    """Linea de estado en vivo a partir de la ultima muestra: (benchmark, fase, vram_mib, W, C)."""
-    n, tipo, mem, w, temp = muestra
+    """Linea de estado en vivo a partir de la ultima muestra: (benchmark, fase, vram_mib, W, C[, uso %])."""
+    n, tipo, mem, w, temp = muestra[:5]
+    uso = muestra[5] if len(muestra) > 5 else None
     partes = [f"{int(segundos) // 60:02d}:{int(segundos) % 60:02d}"]
     if temp is not None:
         partes.append(f"{temp:.0f} C")
     if w is not None:
         partes.append(f"{w:.0f} W")
+    if uso is not None:
+        partes.append(f"GPU {uso:.0f} %")
     if mem is not None:
         partes.append(f"VRAM {max(0.0, mem - (base_mib or 0)) / 1024:.1f} GiB")
     if n:
@@ -847,7 +903,7 @@ def main():
     ap.add_argument("--nvlink", choices=["auto", "yes", "no"], default="auto", help="force the NVLink state if detection fails")
     ap.add_argument("--no-p2p", action="store_true", help="do not set GGML_CUDA_P2P=1 in 2-GPU modes")
     ap.add_argument("--no-telemetry", action="store_true",
-                    help="do not sample peak VRAM, power and temperature with nvidia-smi")
+                    help="do not sample peak VRAM, power and temperature (nvidia-smi, or amdgpu sysfs on Linux)")
     ap.add_argument("--no-live", action="store_true",
                     help="do not show the live status line (temperature, power, VRAM) while llama-bench runs")
     ap.add_argument("--suite", choices=["bench", "server", "all"], default="bench",
@@ -926,6 +982,14 @@ def main():
         topo = celda_topo(correr(["nvidia-smi", "topo", "-m"]), i0, i1)
         nvlink = {"yes": "yes", "no": "no"}.get(a.nvlink) or ("yes" if topo.startswith("NV") else "no")
 
+    # GPUs AMD en Linux: sus carpetas de sensores (amdgpu sysfs) para la telemetria y los controles
+    tarjetas_uso, nombres_amd = [], {}
+    if backend in ("Vulkan", "ROCm"):
+        sysfs = chk.tarjetas_amd()
+        usadas = [d0] + ([d1] if d1 and modos != ["1gpu"] else [])
+        tarjetas_uso = [chk.tarjeta_amd(devs, d, sysfs) for d in usadas]
+        nombres_amd = {str(t): nombre_gpu(d) for t, d in zip(tarjetas_uso, usadas) if t}
+
     base = a.machine or equipo_base(cpu, ram_inst, d0)
     lista = leer_modelos(a.models)
     pedidos = [m["nombre"] for m in lista] if a.all else \
@@ -941,6 +1005,9 @@ def main():
     log(f"Uses:        {d0['id'] if d0 else 'CPU'}" + (f" and {d1['id']}" if d1 and modos != ['1gpu'] else "") + f" - backend {backend}")
     if nvlink != "n/a":
         log(f"Link:        NVLink={nvlink} - topology={topo}")
+    if tarjetas_uso:
+        log("Sensors:     " + ("; ".join(f"{d['id']} -> {t.parent.name if t else 'not found'}"
+                                       for d, t in zip([d0, d1], tarjetas_uso)) + " (amdgpu sysfs)"))
     log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
     log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
@@ -960,7 +1027,8 @@ def main():
         indices = [int(re.sub(r"\D", "", d["id"]) or 0) for d in ([d0, d1] if d1 and modos != ["1gpu"] else [d0])
                    if d] if backend == "CUDA" else []
         print()
-        controles = chk.controlar(ram_mts, Path(a.data) / "machines", base, indices)
+        controles = chk.controlar(ram_mts, Path(a.data) / "machines", base, indices,
+                                  amd=[t for t in tarjetas_uso if t], nombres_amd=nombres_amd)
         n_avisos = chk.mostrar(controles, log, aviso)
         if n_avisos and a.strict and not a.list:
             error("Stopped by --strict: fix the warnings above, or run without --strict.")
@@ -1079,6 +1147,12 @@ def main():
                     tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
                     if not tel.iniciar():
                         aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
+                        tel = None
+                elif tarjetas_uso and not a.no_telemetry:
+                    t_modo = tarjetas_uso[:1] if modo == "1gpu" else tarjetas_uso
+                    tel = TelemetriaAMD(t_modo) if all(t_modo) and len(t_modo) == (1 if modo == "1gpu" else 2) else None
+                    if tel is None or not tel.iniciar():
+                        aviso("Could not read the AMD GPU sensors (amdgpu sysfs): no VRAM, power or temperature for this model.")
                         tel = None
                 try:
                     codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live)

@@ -10,7 +10,9 @@ they show up before measuring and not afterwards in the results:
   - CPU busy with other programs, little free RAM;
   - another LLM program open (llama-server, Ollama, LM Studio...);
   - NVIDIA GPU: still hot, VRAM already in use, busy, power limit below the
-    default, or PCIe link narrower than the slot (e.g. x4 instead of x16).
+    default, or PCIe link narrower than the slot (e.g. x4 instead of x16);
+  - AMD GPU on Linux (amdgpu driver, also iGPUs like the Radeon 780M): still
+    hot, memory already in use (VRAM + shared GTT) or busy.
 
 It only warns: the measurement continues unless --strict is used.
 
@@ -87,6 +89,103 @@ def estado_gpus(indices=None):
     gpus = parsear_gpus(correr(["nvidia-smi", "--query-gpu=" + ",".join(CAMPOS_GPU), "--format=csv,noheader,nounits"]))
     if indices is not None:
         gpus = [g for g in gpus if g["index"] in indices]
+    return gpus
+
+
+# ----------------------------------------------------------------- GPUs AMD (Linux, driver amdgpu)
+# El driver amdgpu publica sus sensores en /sys/class/drm/cardN/device (sin programas extra):
+#   hwmon/hwmon*/temp1_input        temperatura "edge" en milesimas de C
+#   hwmon/hwmon*/power1_input       potencia en microwatts (power1_average en kernels/APUs viejos);
+#                                   en las APUs (iGPU) es la potencia de todo el chip, CPU incluida
+#   mem_info_vram_used / _gtt_used  memoria en bytes; una iGPU usa sobre todo la GTT (RAM compartida)
+#   gpu_busy_percent                uso de la GPU en %
+SYS_DRM = Path("/sys/class/drm")
+AMD_VENDOR = "0x1002"
+
+
+def _leer(ruta):
+    try:
+        return Path(ruta).read_text(encoding="ascii", errors="replace").strip()
+    except OSError:
+        return None
+
+
+def tarjetas_amd(raiz=None):
+    """Carpetas 'device' de las GPUs AMD con driver amdgpu, ordenadas por direccion PCI. [] fuera de Linux."""
+    out = []
+    try:
+        cards = [c for c in Path(raiz or SYS_DRM).glob("card*") if re.fullmatch(r"card\d+", c.name)]
+    except OSError:
+        return []
+    for c in cards:
+        dev = c / "device"
+        if (_leer(dev / "vendor") or "").lower() != AMD_VENDOR:
+            continue
+        if not any((dev / f).exists() for f in ("gpu_busy_percent", "mem_info_gtt_used", "mem_info_vram_used")):
+            continue
+        out.append(dev)
+    return sorted(out, key=lambda d: d.resolve().name)
+
+
+def _hwmon(dev):
+    h = sorted(Path(dev).glob("hwmon/hwmon*"))
+    return h[0] if h else None
+
+
+def leer_amd(dev):
+    """Una lectura de los sensores de una GPU amdgpu: dict con temp_c, power_w, mem_used_mib,
+    mem_total_mib (VRAM + GTT) y util_pct. Lo que no existe queda en None."""
+    hw = _hwmon(dev)
+    t = _num(_leer(hw / "temp1_input")) if hw else None
+    w = None
+    if hw:
+        for f in ("power1_input", "power1_average"):
+            w = _num(_leer(hw / f))
+            if w is not None:
+                break
+    def mib(*nombres):
+        v = [_num(_leer(Path(dev) / n)) for n in nombres]
+        v = [x for x in v if x is not None]
+        return sum(v) / 2**20 if v else None
+    return {"temp_c": t / 1000 if t is not None else None,
+            "power_w": w / 1e6 if w is not None else None,
+            "mem_used_mib": mib("mem_info_vram_used", "mem_info_gtt_used"),
+            "mem_total_mib": mib("mem_info_vram_total", "mem_info_gtt_total"),
+            "util_pct": _num(_leer(Path(dev) / "gpu_busy_percent"))}
+
+
+def es_amd(dev_llama):
+    return bool(re.search(r"\b(AMD|Radeon|RADV)\b", dev_llama.get("desc", ""), re.I))
+
+
+def tarjeta_amd(devs, elegido, tarjetas=None):
+    """Carpeta sysfs de la GPU AMD de llama.cpp 'elegido' (dict de parsear_dispositivos), o None.
+
+    Toma las GPUs AMD del mismo backend en el orden de llama.cpp y las empareja con las tarjetas
+    amdgpu en orden PCI. Si hay una sola tarjeta AMD, es esa. Si no se puede saber, None."""
+    if not elegido or not es_amd(elegido):
+        return None
+    tarjetas = tarjetas_amd() if tarjetas is None else tarjetas
+    if len(tarjetas) == 1:
+        return tarjetas[0]
+    amd = [d for d in devs if d.get("backend") == elegido.get("backend") and es_amd(d)]
+    ids = [d["id"] for d in amd]
+    if len(amd) == len(tarjetas) and elegido["id"] in ids:
+        return tarjetas[ids.index(elegido["id"])]
+    return None
+
+
+def estado_amd(tarjetas, nombres=None):
+    """Estado de GPUs AMD con el mismo formato que parsear_gpus (lo que amdgpu no da queda en None)."""
+    nombres = nombres or {}
+    gpus = []
+    for dev in tarjetas:
+        r = leer_amd(dev)
+        card = Path(dev).parent.name
+        gpus.append({"index": card, "name": nombres.get(str(dev)) or _leer(Path(dev) / "product_name") or "AMD",
+                     "temp_c": r["temp_c"], "power_limit_w": None, "power_default_w": None,
+                     "vram_used_mib": r["mem_used_mib"], "vram_total_mib": r["mem_total_mib"],
+                     "util_pct": r["util_pct"], "pcie_width": None, "pcie_width_max": None})
     return gpus
 
 
@@ -241,7 +340,7 @@ def evaluar(sistema, gpus, ram_mts=None, ram_previa=None, propio=()):
                          "memory. Close them before measuring."))
 
     for g in gpus:
-        n = f"GPU {g['index']} ({re.sub(r'^NVIDIA (GeForce )?', '', g.get('name') or '')})"
+        n = f"GPU {g['index']} ({re.sub(r'^(NVIDIA (GeForce )?|AMD )', '', g.get('name') or '')})"
         problemas = []
         t = g.get("temp_c")
         if t is not None and t > TEMP_MAX_C:
@@ -253,7 +352,7 @@ def evaluar(sistema, gpus, ram_mts=None, ram_previa=None, propio=()):
                              "slower than a stock card (MSI Afterburner, nvidia-smi -pl...).")
         usada = g.get("vram_used_mib")
         if usada is not None and usada > VRAM_MAX_MIB:
-            problemas.append(f"{n} already has {usada / 1024:.1f} GiB of VRAM in use: close programs that use the "
+            problemas.append(f"{n} already has {usada / 1024:.1f} GiB of {'VRAM' if isinstance(g['index'], int) else 'GPU memory (VRAM + GTT)'} in use: close programs that use the "
                              "GPU (browsers, games, other models) so the models fit and the peak VRAM is right.")
         uso = g.get("util_pct")
         if uso is not None and uso > USO_GPU_MAX:
@@ -267,7 +366,8 @@ def evaluar(sistema, gpus, ram_mts=None, ram_previa=None, propio=()):
         else:
             det = [f"{t:.0f} C" if t is not None else None,
                    f"{lim:.0f} W limit" if lim else None,
-                   f"{usada / 1024:.1f} GiB VRAM in use" if usada is not None else None,
+                   f"{usada / 1024:.1f} GiB {'VRAM' if isinstance(g['index'], int) else 'GPU memory'} in use"
+                   if usada is not None else None,
                    f"PCIe x{w:.0f}" if w else None]
             r.append((OK, f"{n}: " + ", ".join(x for x in det if x)))
     return r
@@ -291,10 +391,13 @@ def guardar(resultados, ruta):
     Path(ruta).write_text(json.dumps(datos, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
-def controlar(ram_mts=None, dir_equipos=None, equipo=None, indices_gpu=None, propio=()):
-    """Lee el estado del equipo y devuelve los resultados de evaluar()."""
+def controlar(ram_mts=None, dir_equipos=None, equipo=None, indices_gpu=None, propio=(), amd=None, nombres_amd=None):
+    """Lee el estado del equipo y devuelve los resultados de evaluar().
+
+    indices_gpu: GPUs NVIDIA (indices de nvidia-smi); amd: carpetas sysfs de GPUs AMD a revisar."""
     previa = ram_guardada(dir_equipos, equipo) if dir_equipos and equipo else None
-    return evaluar(estado_sistema(), estado_gpus(indices_gpu), ram_mts, previa, propio)
+    gpus = (estado_gpus(indices_gpu) if indices_gpu != [] else []) + estado_amd(amd or [], nombres_amd)
+    return evaluar(estado_sistema(), gpus, ram_mts, previa, propio)
 
 
 def main():
@@ -308,7 +411,7 @@ def main():
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import measure  # noqa: E402
     ram_mts = measure.info_ram()[2]
-    res = controlar(ram_mts, Path(a.data) / "machines", a.machine or None, indices)
+    res = controlar(ram_mts, Path(a.data) / "machines", a.machine or None, indices, amd=tarjetas_amd())
     if a.json:
         print(json.dumps([{"level": n, "text": t} for n, t in res], ensure_ascii=False, indent=1))
     else:

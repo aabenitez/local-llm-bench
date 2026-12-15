@@ -112,6 +112,10 @@ It detects the GPUs with `llama-bench --list-devices`; `nvidia-smi` is only used
 and the GPU telemetry: with NVIDIA it samples the GPU about 10 times per second while `llama-bench` runs and saves,
 for each row, the peak VRAM (`vram_gib`), the average power while reading and generating (`pp_power_w`, `tg_power_w`)
 and the highest temperature (`temp_max_c`). The page shows them in **Memory and power**. `--no-telemetry` turns it off.
+On Linux the same telemetry works with **AMD** GPUs (Vulkan or ROCm) without extra programs: it reads the `amdgpu`
+driver's sensors in `/sys/class/drm/cardN/device` (temperature, power, GPU use, VRAM + GTT). On an iGPU like the
+Radeon 780M the "VRAM" is the reserved VRAM plus the shared memory (GTT), and the power is the whole chip's (CPU included).
+The `Sensors:` line at the start shows which card was matched to each llama.cpp device.
 On Linux, RAM speed comes from `dmidecode`, which needs root: otherwise it is left blank and can be added by hand
 to `hardware.ram_mts` in the machine file (it is kept).
 

@@ -183,7 +183,47 @@ class Telemetria(unittest.TestCase):
         self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0), (2, "generation", 4000.0, None, 60.0)])
 
 
+class TelemetriaAmd(unittest.TestCase):
+    def test_suma_y_fase(self):
+        t = medir.TelemetriaAMD([])
+        self.assertFalse(t.iniciar())                              # sin tarjetas no arranca
+        l1 = {"temp_c": 60.0, "power_w": 20.0, "mem_used_mib": 1000.0, "mem_total_mib": 0, "util_pct": 99.0}
+        l2 = {"temp_c": None, "power_w": None, "mem_used_mib": 500.0, "mem_total_mib": 0, "util_pct": None}
+        self.assertEqual(t._sumar([l1], (3, "prompt")), (3, "prompt", 1000.0, 20.0, 60.0, 99.0))
+        self.assertEqual(t._sumar([l1, l2], (0, None)), (0, None, 1500.0, None, 60.0, 99.0))
+
+    def test_muestrea_sysfs(self):
+        import tempfile
+        import shutil
+        import time
+        tmp = Path(tempfile.mkdtemp())
+        try:
+            dev = tmp / "device"
+            (dev / "hwmon" / "hwmon0").mkdir(parents=True)
+            for k, v in {"mem_info_vram_used": 2**29, "mem_info_gtt_used": 2**30, "gpu_busy_percent": 0}.items():
+                (dev / k).write_text(str(v))
+            (dev / "hwmon" / "hwmon0" / "temp1_input").write_text("45000")
+            t = medir.TelemetriaAMD([dev], intervalo_ms=20)
+            self.assertTrue(t.iniciar())
+            self.assertEqual(t.base_mib, 1536.0)
+            t.fase = (2, "generation")
+            (dev / "mem_info_gtt_used").write_text(str(9 * 2**30))   # el modelo se carga en la GTT
+            (dev / "gpu_busy_percent").write_text("97")
+            time.sleep(0.2)
+            t.detener()
+            ult = t.muestras[-1]
+            self.assertEqual(ult, (2, "generation", 9728.0, None, 45.0, 97.0))
+            r = medir.resumir_telemetria(t.muestras, t.base_mib, 1, 2)
+            self.assertEqual(r, {"vram_gib": 8.0, "temp_max_c": 45})
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 class EnVivo(unittest.TestCase):
+    def test_texto_amd(self):
+        self.assertEqual(medir.texto_estado((5, "generation", 9728.0, 31.2, 58.0, 97.0), 1536.0, 130),
+                         "    live: 02:10  58 C  31 W  GPU 97 %  VRAM 8.0 GiB  benchmark 5 tg")
+
     def test_texto(self):
         self.assertEqual(medir.texto_estado((3, "prompt", 18000.0, 341.4, 64.0), 1000.0, 75),
                          "    live: 01:15  64 C  341 W  VRAM 16.6 GiB  benchmark 3 pp")

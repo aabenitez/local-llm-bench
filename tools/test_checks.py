@@ -114,5 +114,86 @@ class Archivos(unittest.TestCase):
         self.assertEqual(avs[0], "GPU 0 is hot")
 
 
+def sysfs_falso(raiz, tarjetas):
+    """Arma un /sys/class/drm de prueba. tarjetas: {nombre: (pci, vendor, archivos de device, archivos de hwmon)}."""
+    for card, (pci, vendor, dev_arch, hw_arch) in tarjetas.items():
+        dev = Path(raiz) / "pci" / pci
+        (dev / "hwmon" / "hwmon3").mkdir(parents=True)
+        (dev / "vendor").write_text(vendor + "\n")
+        for k, v in dev_arch.items():
+            (dev / k).write_text(f"{v}\n")
+        for k, v in hw_arch.items():
+            (dev / "hwmon" / "hwmon3" / k).write_text(f"{v}\n")
+        (Path(raiz) / "drm" / card).mkdir(parents=True)
+        (Path(raiz) / "drm" / card / "device").symlink_to(dev)
+    (Path(raiz) / "drm" / "card1-DP-1").mkdir(parents=True, exist_ok=True)   # conector: se ignora
+    return Path(raiz) / "drm"
+
+
+IGPU = {"mem_info_vram_used": 512 * 2**20, "mem_info_gtt_used": 1024 * 2**20, "mem_info_vram_total": 2048 * 2**20,
+        "mem_info_gtt_total": 24 * 2**30, "gpu_busy_percent": 3}
+IGPU_HW = {"temp1_input": 41000, "power1_input": 12500000}
+
+
+@unittest.skipIf(sys.platform == "win32", "los enlaces simbolicos piden permisos en Windows")
+class Amd(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.drm = sysfs_falso(self.tmp, {
+            "card0": ("0000:01:00.0", "0x10de", {}, {}),                       # NVIDIA T400: no es amdgpu
+            "card1": ("0000:c5:00.0", "0x1002", IGPU, IGPU_HW),               # Radeon 780M
+        })
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_solo_tarjetas_amdgpu(self):
+        t = chk.tarjetas_amd(self.drm)
+        self.assertEqual([x.parent.name for x in t], ["card1"])
+        self.assertEqual(chk.tarjetas_amd(self.tmp / "no-existe"), [])
+
+    def test_lectura(self):
+        r = chk.leer_amd(chk.tarjetas_amd(self.drm)[0])
+        self.assertEqual(r, {"temp_c": 41.0, "power_w": 12.5, "mem_used_mib": 1536.0,
+                             "mem_total_mib": 2048.0 + 24 * 1024, "util_pct": 3.0})
+
+    def test_potencia_media_y_faltantes(self):
+        dev = chk.tarjetas_amd(self.drm)[0]
+        hw = dev / "hwmon" / "hwmon3"
+        (hw / "power1_input").unlink()
+        (hw / "power1_average").write_text("9000000\n")
+        (dev / "gpu_busy_percent").unlink()
+        r = chk.leer_amd(dev)
+        self.assertEqual(r["power_w"], 9.0)
+        self.assertIsNone(r["util_pct"])
+
+    def test_emparejar_con_llama(self):
+        t = chk.tarjetas_amd(self.drm)
+        devs = [{"id": "Vulkan0", "backend": "Vulkan", "desc": "NVIDIA T400 4GB"},
+                {"id": "Vulkan1", "backend": "Vulkan", "desc": "AMD Radeon 780M Graphics (RADV PHOENIX)"}]
+        self.assertEqual(chk.tarjeta_amd(devs, devs[1], t), t[0])
+        self.assertIsNone(chk.tarjeta_amd(devs, devs[0], t))          # la T400 no es AMD
+        # Dos AMD de llama.cpp y dos tarjetas: en orden
+        dos = [{"id": "ROCm0", "backend": "ROCm", "desc": "AMD Radeon RX 7900 XTX"},
+               {"id": "ROCm1", "backend": "ROCm", "desc": "AMD Radeon RX 7900 XTX"}]
+        self.assertEqual(chk.tarjeta_amd(dos, dos[1], ["a", "b"]), "b")
+        self.assertIsNone(chk.tarjeta_amd(dos, dos[1], ["a", "b", "c"]))   # no se sabe cual es
+
+    def test_controles(self):
+        g = chk.estado_amd(chk.tarjetas_amd(self.drm), {})
+        self.assertEqual(g[0]["index"], "card1")
+        res = chk.evaluar({}, g)
+        self.assertEqual(avisos(res), [])
+        self.assertIn("GPU card1 (AMD): 41 C, 1.5 GiB GPU memory in use", [t for n, t in res])
+        dev = chk.tarjetas_amd(self.drm)[0]
+        (dev / "hwmon" / "hwmon3" / "temp1_input").write_text("72000\n")
+        (dev / "mem_info_gtt_used").write_text(f"{3 * 2**30}\n")
+        res = chk.evaluar({}, chk.estado_amd([dev], {str(dev): "Radeon 780M"}))
+        a = avisos(res)
+        self.assertEqual(len(a), 2)
+        self.assertIn("GPU card1 (Radeon 780M) is at 72 C", a[0])
+        self.assertIn("GiB of GPU memory (VRAM + GTT) in use", a[1])
+
+
 if __name__ == "__main__":
     unittest.main()
