@@ -111,7 +111,11 @@ Las opciones son las mismas que las de `quick_bench`, en minúscula y con guione
 `nvidia-smi` solo se usa, si está, para el driver, NVLink y la telemetría de la GPU: con NVIDIA la muestrea unas 10 veces
 por segundo mientras corre `llama-bench` y guarda, en cada fila, la VRAM máxima (`vram_gib`), la potencia media al leer
 y al generar (`pp_power_w`, `tg_power_w`) y la temperatura máxima (`temp_max_c`). La página las muestra en
-**Memoria y consumo**. `--no-telemetry` la desactiva. En Linux, la velocidad de la RAM sale de `dmidecode`, que
+**Memoria y consumo**. `--no-telemetry` la desactiva. En Linux la misma telemetría funciona con GPUs **AMD** (Vulkan o
+ROCm) sin programas extra: lee los sensores del driver `amdgpu` en `/sys/class/drm/cardN/device` (temperatura, potencia,
+uso de la GPU, VRAM + GTT). En una iGPU como la Radeon 780M, la "VRAM" es la VRAM reservada más la memoria compartida (GTT),
+y la potencia es la de todo el chip (CPU incluida). La línea `Sensors:` del inicio muestra qué tarjeta se asoció a cada
+dispositivo de llama.cpp. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
 Antes de medir, `tools/checks.py` busca lo que hace que una corrida dé menos de lo que el equipo puede, y avisa:
