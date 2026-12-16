@@ -135,7 +135,7 @@ class Resultados(unittest.TestCase):
         self.assertEqual(f["id"], "E:lfm2.5-8b-q4-on-0-2")
         self.assertEqual((f["run"], f["pp_tps"], f["tg_tps"], f["date"]), (2, 15000.12, 420.46, "2026-12-11"))
         self.assertEqual((build, cuant, f["size_gib"]), ("756aea708 (13132)", "Q4_K_M", 4.79))
-        # mismo orden de campos que quick_bench.ps1
+        # mismo orden de campos que measure.ps1
         self.assertEqual(list(f), ["id", "machine", "model", "quant", "size_gib", "params_b", "flash_attn", "depth", "run",
                                    "pp_tps", "pp_sd", "tg_tps", "tg_sd", "date", "build", "args", "gpu_mode", "nvlink"])
 
@@ -345,7 +345,7 @@ class Fichas(unittest.TestCase):
         self.assertEqual(errores, [])
 
     def test_reproduce_la_ficha_de_la_3090(self):
-        """Con los datos de esta PC, measure.py tiene que generar la misma ficha que quick_bench.ps1."""
+        """Con los datos de esta PC, measure.py tiene que generar la misma ficha que measure.ps1."""
         archivo = AQUI.parent / "data" / "machines" / "7800X3D-32GB-RTX3090.json"
         if not archivo.exists():
             self.skipTest("no esta el archivo de la 3090")

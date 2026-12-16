@@ -41,7 +41,7 @@ with the Radeon 780M iGPU. The following was brought over:
 
 - **The same models**, with the same repos and quantizations: they are at the end of `models.txt`.
 - **The HP measurements**, now in `data/machines/HP-805G9-780M.json`.
-- **`quick_bench.ps1`**, which repeats on the 3090 the exact command used on the HP
+- **`measure.ps1`** (formerly `quick_bench.ps1`), which repeats on the 3090 the exact command used on the HP
   (`llama-bench -fa on -p 512 -n 128 -d 0,4096,16384`) and saves the results in the same format.
   That way the numbers from both machines can be compared.
 - **`index.html`**, the HP chart page, now with a machine selector, a comparison table and a language selector.
@@ -52,7 +52,7 @@ with the Radeon 780M iGPU. The following was brought over:
 
 | Component | Supported |
 |---|---|
-| **Operating system** | Windows, Linux and macOS (`measure.py`); `quick_bench` is Windows only |
+| **Operating system** | Windows, Linux and macOS (`measure.py`); `measure.ps1` is Windows only |
 | **GPU** | Any GPU supported by llama.cpp (CUDA, ROCm, Vulkan, Metal, SYCL) or CPU only. 1 or 2 GPUs; with NVIDIA, with or without NVLink. |
 | **CPU** | Any. Tested on AMD Ryzen 7 7800X3D and Ryzen 7 8700G. |
 | **RAM** | Models that need more RAM than the machine has are skipped automatically. |
@@ -64,8 +64,8 @@ with the Radeon 780M iGPU. The following was brought over:
 |---|---|
 | `models.txt` | Editable list of models, context, minimum RAM and per-model flags |
 | `tools/measure.py` | **Cross-platform quick measurement** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL or CPU only) with `llama-bench`, comparable across all machines |
-| `quick_bench.ps1` / `quick_bench.bat` | The original Windows + NVIDIA version of the quick measurement; same results and format as `measure.py`. With 2 GPUs it measures the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes |
-| `data/machines/<machine>.json` | One file per machine: its card (hardware, command used, notes) and all its `quick_bench` measurements |
+| `measure.ps1` / `measure.bat` | The original Windows + NVIDIA version of the quick measurement; same results and format as `measure.py`. With 2 GPUs it measures the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes |
+| `data/machines/<machine>.json` | One file per machine: its card (hardware, command used, notes) and all its measurements |
 | `data/schema.json` | Data format (JSON Schema), versioned |
 | `data/index.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
@@ -130,16 +130,16 @@ and `data/index.json` is rebuilt automatically.
 | `--data DIR` | `data/` | Alternative data folder |
 | `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` | Benchmark parameters. **Keep the defaults** so results stay comparable |
 
-On **Windows with NVIDIA** there is also `quick_bench.bat`, the original PowerShell version. It produces the same files
+On **Windows with NVIDIA** there is also `measure.bat`, the original PowerShell version. It produces the same files
 and accepts the same options with PowerShell names: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
 `-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
 (`-Only all` = every model). Like `measure.py`, it samples the GPU (VRAM, power, temperature) while measuring; `-Suite server`
 runs `tools/measure.py --suite server` with the same machine, models and modes (needs Python).
 
 ```bat
-quick_bench.bat
-quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"
-quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"
+measure.bat
+measure.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"
+measure.bat -GpuModes "2gpu-layer 2gpu-tensor"
 ```
 
 ### 2. See the results page
@@ -193,7 +193,7 @@ Run it after editing a machine file by hand. With the `jsonschema` package insta
 
 The data format is at version 2, with English keys (`schema_version`, `machine`, `measurements`, `name`, `notes`…).
 Version 1 used the same structure with Spanish keys (`version_esquema`, `equipo`, `mediciones`, `nombre`, `notas`…).
-Files in v1 are still accepted: `measure.py`, `quick_bench.ps1`, the hub and the GitHub form convert them on their own,
+Files in v1 are still accepted: `measure.py`, `measure.ps1`, the hub and the GitHub form convert them on their own,
 and `--migrate` converts the ones in `data/machines/`.
 
 ### 5. Everyday server: `server/`
@@ -209,7 +209,7 @@ On Linux or macOS use `server/download-models.sh` and `server/run.sh`.
 
 ### 6. Two GPUs and NVLink
 
-With two GPUs of the same backend, `measure.py` and `quick_bench` measure each model in the `1gpu`, `2gpu-layer`
+With two GPUs of the same backend, `measure.py` and `measure.ps1` measure each model in the `1gpu`, `2gpu-layer`
 and (CUDA only) `2gpu-tensor` modes, and each mode is saved as a separate machine ending in `-NVLink` or `-PCIe`.
 To compare with and without NVLink, run twice: with the bridge and without it. The step-by-step is in section 3 of
 [GUIDE.md](GUIDE.md).
@@ -269,11 +269,11 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 
 ## Adding a machine
 
-1. Run `python tools/measure.py` on your PC (or `quick_bench.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
+1. Run `python tools/measure.py` on your PC (or `measure.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
 2. Check the page locally (see [Usage, section 2](#2-see-the-results-page)).
 3. Share it:
    - **Without git:** paste `<machine>.share.json` in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
-     `measure.py` and `quick_bench` write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
+     `measure.py` and `measure.ps1` write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
      only that run's measurements, so it fits in an issue (GitHub allows 65,536 characters). A bot validates it and opens the pull request.
    - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
    - **Only on your network:** upload it to a local hub with `--upload` (see [Usage, section 3](#3-collect-results-from-several-pcs-toolshubpy)).

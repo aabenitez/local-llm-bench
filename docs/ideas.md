@@ -76,7 +76,7 @@ Detalles de diseño que valía la pena conservar:
 ## Orden sugerido si se retoma
 
 1. ~~**VRAM máxima y consumo** durante `measure.py`~~: hecho para NVIDIA (`vram_gib`, `pp_power_w`, `tg_power_w`,
-   `temp_max_c`, opcionales en `data/schema.json`), también en `quick_bench.ps1`. Falta AMD.
+   `temp_max_c`, opcionales en `data/schema.json`), también en `measure.ps1`. AMD en Linux: `measure.py` lee los sensores de `amdgpu` en sysfs.
 2. ~~**Gráficos 07, 08 y 10 en la página**~~: hecho en la tarjeta "Memoria y consumo".
 3. ~~**TTFT y concurrencia**~~: hecho con `measure.py --suite server`, guardado aparte en `server_measurements`
-   y mostrado en la tarjeta "Como servidor". `quick_bench.ps1 -Suite server` lo delega en `measure.py`.
+   y mostrado en la tarjeta "Como servidor". `measure.ps1 -Suite server` lo delega en `measure.py`.

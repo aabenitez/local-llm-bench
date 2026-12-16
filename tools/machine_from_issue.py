@@ -3,7 +3,7 @@
 
 It is run by the GitHub Action .github/workflows/machine-from-issue.yml when
 someone fills in the issue form and pastes their machine file: usually the
-<machine>.share.json that tools/measure.py or quick_bench write for each run
+<machine>.share.json that tools/measure.py or measure.ps1 write for each run
 (only that run's measurements), or the whole data/machines/<machine>.json while
 it fits in an issue. The script:
 

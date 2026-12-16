@@ -1,6 +1,6 @@
 <#
 =============================================================================
- quick_bench.ps1 - Quick benchmark with llama-bench, comparable with the HP 805 G9
+ measure.ps1 - Quick benchmark with llama-bench, comparable with the HP 805 G9
 
  Repeats exactly the measurement made on the HP Elite SFF 805 G9
  (llama-bench -fa on -p 512 -n 128 -d 0,4096,16384) on this PC's GPU, and saves
@@ -27,15 +27,15 @@
  automatically; to measure "without NVLink" disable it first (see GUIDE.md, section 3).
 
  Examples:
-   .\quick_bench.ps1                                # HP models; with 2 GPUs, every mode
-   .\quick_bench.ps1 -Only "gpt-oss-20b,lfm2.5-8b-q4"
-   .\quick_bench.ps1 -Only all                      # the whole models.txt list
-   .\quick_bench.ps1 -FlashAttn "on,off"            # also measures without flash attention
-   .\quick_bench.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
-   .\quick_bench.ps1 -Machine 7800X3D-32GB-6000-RTX3090
-   .\quick_bench.ps1 -Suite all                     # also load time, time to first token and concurrency
-   .\quick_bench.ps1 -NoLive                        # without the live status line (temperature, power, VRAM)
-   .\quick_bench.ps1 -Strict                        # stops if a check before measuring gives a warning
+   .\measure.ps1                                # HP models; with 2 GPUs, every mode
+   .\measure.ps1 -Only "gpt-oss-20b,lfm2.5-8b-q4"
+   .\measure.ps1 -Only all                      # the whole models.txt list
+   .\measure.ps1 -FlashAttn "on,off"            # also measures without flash attention
+   .\measure.ps1 -GpuModes "2gpu-layer 2gpu-tensor"
+   .\measure.ps1 -Machine 7800X3D-32GB-6000-RTX3090
+   .\measure.ps1 -Suite all                     # also load time, time to first token and concurrency
+   .\measure.ps1 -NoLive                        # without the live status line (temperature, power, VRAM)
+   .\measure.ps1 -Strict                        # stops if a check before measuring gives a warning
 
  While llama-bench runs it samples the GPU with nvidia-smi (about 10 times per
  second) and saves, per row, the peak VRAM, the average power while reading and

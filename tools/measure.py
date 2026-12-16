@@ -547,7 +547,7 @@ def armar_ficha(ctx, modo, build, previo):
 
 def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, previas, args_txt, modo, nvlink,
                        telemetria=None):
-    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que quick_bench.ps1.
+    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que measure.ps1.
 
     telemetria: (muestras, base_mib) de Telemetria, para sumar VRAM, potencia y temperatura.
     Los benchmarks de llama-bench se numeran en el mismo orden que los resultados del JSON."""
@@ -939,7 +939,7 @@ def main():
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
     ap.add_argument("--strict", action="store_true", help="stop if a check before measuring gives a warning")
     ap.add_argument("--no-share", action="store_true",
-                    help="do not write <machine>.share.json nor print the form instructions (quick_bench does it)")
+                    help="do not write <machine>.share.json nor print the form instructions (measure.ps1 does it)")
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
