@@ -70,6 +70,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `data/index.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
+| `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
@@ -116,6 +117,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
+| `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
 | `--suite bench\|server\|all` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both |
@@ -244,6 +246,26 @@ The test files (about 13.5 MB) are downloaded the first time to `results/dataset
 These are multiple-choice tests scored with the model's probabilities, designed for base models: for instruct or
 thinking models they are a general indicator, and they are most useful to compare quantizations of the same model.
 The page shows them in **Answer quality**. A 7B model takes about 2 minutes on an RTX 3090.
+
+### 9. Control panel in the browser: `tools/panel.py`
+
+A local web page to measure without the console: it shows the machine and the checks before measuring, lists the
+models of `models.txt` with their size, where they run (all in VRAM, VRAM + RAM, or they do not fit), whether they are
+already downloaded and the last result on this machine, and suggests which ones to measure.
+
+```bash
+python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows also: panel.bat)
+```
+
+- **Suggested models**: the reference models (the ones measured on the HP and on every machine, so they compare) that
+  fit entirely in the GPU's VRAM with room for 16k of context, and that the RAM and number of GPUs allow. With no GPU,
+  the small ones. The buttons pick the suggested ones, the downloaded ones or all that fit; you can add or remove any.
+- Before starting it shows the estimated time and, if some model is not downloaded, asks for confirmation with the
+  list and the size to download.
+- While it measures: model and phase, time, temperature, power and VRAM every second, and the results as they come
+  out, compared with the previous run of the same model. **Stop** cuts the measurement (and llama-bench/llama-server).
+- It runs `tools/measure.py --events` with the selected models, so it saves the same files and the same way.
+- It only listens on 127.0.0.1 and does not accept requests from other pages.
 
 ## Adding a machine
 

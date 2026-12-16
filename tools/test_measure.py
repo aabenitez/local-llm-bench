@@ -240,7 +240,7 @@ class EnVivo(unittest.TestCase):
         with mock.patch("sys.stdout", salida):
             estado = medir.EstadoEnVivo(Tel(), True)
             self.assertFalse(estado.activo)          # sin consola interactiva no se muestra
-            estado.activo = True
+            estado.activo = estado.consola = True
             with estado:
                 import time
                 time.sleep(1.3)
@@ -251,6 +251,40 @@ class EnVivo(unittest.TestCase):
         self.assertTrue(m, txt)
         # La linea normal sale entera, despues de borrar la de estado
         self.assertIn("\r" + " " * len(m.group(1)) + "\r    llama-bench: benchmark 3/6: starting\n", txt)
+
+    def test_eventos(self):
+        """Con --events (sin consola) imprime lineas @@{json} "live" y ninguna linea con \\r."""
+        import io
+        import json
+        import time
+        from unittest import mock
+
+        class Tel:
+            muestras = [(2, "generation", 6000.0, 300.4, 60.0)]
+            base_mib = 1000.0
+        salida = io.StringIO()
+        with mock.patch("sys.stdout", salida), mock.patch.object(medir, "EVENTOS", True):
+            estado = medir.EstadoEnVivo(Tel(), True, eventos=True)
+            self.assertTrue(estado.activo)
+            self.assertFalse(estado.consola)
+            with estado:
+                time.sleep(1.3)
+        txt = salida.getvalue()
+        self.assertNotIn("\r", txt)
+        ev = json.loads(txt.splitlines()[0][2:])
+        self.assertEqual(ev, {"type": "live", "seconds": 1, "temp_c": 60.0, "power_w": 300, "gpu_pct": None,
+                              "vram_gib": 4.88, "benchmark": 2, "phase": "tg"})
+
+    def test_evento_apagado(self):
+        import io
+        from unittest import mock
+        salida = io.StringIO()
+        with mock.patch("sys.stdout", salida):
+            medir.evento("done", ok=1)
+        self.assertEqual(salida.getvalue(), "")
+        with mock.patch("sys.stdout", salida), mock.patch.object(medir, "EVENTOS", True):
+            medir.evento("done", ok=1)
+        self.assertEqual(salida.getvalue(), '@@{"ok": 1, "type": "done"}\n')
 
 
 class Compartir(unittest.TestCase):
