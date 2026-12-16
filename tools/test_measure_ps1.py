@@ -1,4 +1,4 @@
-"""Pruebas de la telemetria de GPU de quick_bench.ps1 (solo en Windows, con PowerShell).
+"""Pruebas de la telemetria de GPU de measure.ps1 (solo en Windows, con PowerShell).
 
 Carga las funciones del script (sin correrlo) y les pasa muestras de nvidia-smi y lineas de
 progreso armadas a mano; el resultado tiene que ser el mismo que calcula tools/measure.py.
@@ -67,7 +67,7 @@ class TelemetriaPowerShell(unittest.TestCase):
         (tmp / "smi.csv").write_text("\n".join(filas) + "\n", encoding="utf-8")
         (tmp / "arnes.ps1").write_text(ARNES, encoding="utf-8")
         r = subprocess.run([PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(tmp / "arnes.ps1"),
-                            "-Script", str(AQUI.parent / "quick_bench.ps1"), "-Csv", str(tmp / "smi.csv"),
+                            "-Script", str(AQUI.parent / "measure.ps1"), "-Csv", str(tmp / "smi.csv"),
                             "-Fases", str(tmp / "fases.txt")], capture_output=True, text=True, timeout=120)
         self.assertEqual(r.returncode, 0, r.stderr)
         ps = json.loads(r.stdout)

@@ -12,7 +12,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 | `models.txt` | Lista de modelos a probar (editable). |
 | `tools/measure.py` | Medición en cualquier sistema (sección 4). |
 | `tools/panel.py` / `panel.bat` | Panel de control en el navegador: elegir los modelos (con sugerencias según el hardware) y seguir la medición en vivo (sección 4). |
-| `quick_bench.ps1` / `quick_bench.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
+| `measure.ps1` / `measure.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
 | `index.html` + `data/` | Página y datos de todos los equipos (sección 4). |
 | `tools/build_index.py` | Valida los datos y arma `data/index.json`, que es lo que lee la página. |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad); ver el README, sección 8. |
@@ -49,7 +49,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 
 ## 3. Dos GPUs, con y sin NVLink
 
-Con 2 GPUs del mismo backend, `measure.py` y `quick_bench` prueban cada modelo en varios **modos de GPU**:
+Con 2 GPUs del mismo backend, `measure.py` y `measure.ps1` prueban cada modelo en varios **modos de GPU**:
 
 | Modo | Flags de llama-bench | Qué mide |
 |---|---|---|
@@ -60,7 +60,7 @@ Con 2 GPUs del mismo backend, `measure.py` y `quick_bench` prueban cada modelo e
 
 Puntos importantes:
 - En los modos de 2 GPUs con NVIDIA se exporta `GGML_CUDA_P2P=1`, que permite copias directas entre GPUs.
-  Si ves cuelgues o resultados raros, usá `--no-p2p` (en `quick_bench`: `-NoP2P`).
+  Si ves cuelgues o resultados raros, usá `--no-p2p` (en `measure.ps1`: `-NoP2P`).
 - El modo tensor no admite caché KV cuantizada (se quitan `-ctk`/`-ctv` automáticamente) ni muchos modelos MoE.
   Esos casos quedan registrados como error y la medición sigue con el resto.
 - En `models.txt` hay modelos que **solo** entran en 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 y GLM-4.5-Air.
@@ -86,7 +86,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
      Para volver a activarlo, borrá ese archivo, regenerá el initramfs y reiniciá.
    - **Windows:** en muchas GeForce el NVLink solo funciona con SLI activado en *Panel de control de NVIDIA → Configurar SLI*. Desactivar SLI suele equivaler a "sin NVLink".
      Confirmalo con `nvidia-smi nvlink -s`.
-3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no` (en `quick_bench`: `-NvLink no`).
+3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no` (en `measure.ps1`: `-NvLink no`).
 4. Como los ids terminan distinto (`-NVLink` y `-PCIe`), las dos corridas no se pisan y la página las compara.
    El modo `1gpu` funciona como control: debería dar casi lo mismo en las dos.
 
@@ -94,7 +94,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 
 ### En cualquier sistema: `tools/measure.py`
 
-`measure.py` hace la misma medición que `quick_bench` (abajo) en Windows, Linux o macOS, con cualquier backend de
+`measure.py` hace la misma medición que `measure.ps1` (abajo) en Windows, Linux o macOS, con cualquier backend de
 llama.cpp: CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU. Necesita Python 3.8 o más nuevo (sin paquetes extra) y `llama-bench`.
 
 ```bash
@@ -107,7 +107,7 @@ python tools/measure.py --device none                     # solo CPU
 python tools/measure.py --modes "1gpu 2gpu-layer"         # con 2 GPUs
 ```
 
-Las opciones son las mismas que las de `quick_bench`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
+Las opciones son las mismas que las de `measure.ps1`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
 `--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); la tabla completa está en el [README](README.es.md#uso). Detecta las GPUs con `llama-bench --list-devices`;
 `nvidia-smi` solo se usa, si está, para el driver, NVLink y la telemetría de la GPU: con NVIDIA la muestrea unas 10 veces
 por segundo mientras corre `llama-bench` y guarda, en cada fila, la VRAM máxima (`vram_gib`), la potencia media al leer
@@ -134,7 +134,7 @@ y mide:
 Estos números incluyen el servidor HTTP y el reparto entre slots, así que se guardan aparte, en
 `server_measurements` del archivo del equipo, y la página los muestra en su propia tarjeta.
 
-En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que
+En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `measure.ps1`, así que
 se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
 
 ### En el navegador: el panel de control
@@ -143,9 +143,9 @@ se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python
 equipo y cuáles se sugieren, y lanzar y seguir la medición en vivo. Por debajo corre `measure.py`; ver el README,
 sección 9.
 
-### En Windows con NVIDIA: `quick_bench`
+### En Windows con NVIDIA: `measure.ps1`
 
-`quick_bench.ps1` repite en esta PC la medición que se hizo en la HP Elite SFF 805 G9
+`measure.ps1` repite en esta PC la medición que se hizo en la HP Elite SFF 805 G9
 (repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)):
 
 ```
@@ -155,11 +155,11 @@ llama-bench -hf <repo:cuant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,1
 La única diferencia con la HP es el dispositivo: allá era `-dev Vulkan1` (la Radeon 780M).
 
 ```bat
-quick_bench.bat                                       :: los 11 modelos de la HP
-quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: solo esos
-quick_bench.bat -Only all                             :: toda la lista de models.txt
-quick_bench.bat -FlashAttn "on,off"                   :: también sin flash attention
-quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos modos
+measure.bat                                       :: los 11 modelos de la HP
+measure.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: solo esos
+measure.bat -Only all                             :: toda la lista de models.txt
+measure.bat -FlashAttn "on,off"                   :: también sin flash attention
+measure.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos modos
 ```
 
 | Opción | Defecto | Qué hace |
@@ -205,7 +205,7 @@ Los JSON crudos de llama-bench y los logs quedan en `results/quick/<fecha>_<equi
 
 ### Con dos GPUs
 
-Con 2 GPUs, `quick_bench` mide cada modelo en los modos de la sección 3:
+Con 2 GPUs, `measure.ps1` mide cada modelo en los modos de la sección 3:
 
 | Modo | Flags de llama-bench | Equipo en los resultados |
 |---|---|---|
@@ -306,5 +306,5 @@ dentro de `server\` y en el PATH.
 2. **llama.cpp con CUDA** (sección 1). En la carpeta tienen que quedar `llama-server.exe` y `llama-bench.exe`.
 3. **Python 3.8+** para `measure.py` (sección 1) y, opcional, **uv** para servir la página.
 4. Descargar los modelos con `server\download-models.bat` (unos 135 GB con Nemotron Lightning).
-5. Medir con `python tools/measure.py` o `quick_bench.bat` y abrir la página (sección 4).
+5. Medir con `python tools/measure.py` o `measure.bat` y abrir la página (sección 4).
    El tiempo hasta el primer token, la VRAM y el consumo quedan como ideas en `docs/ideas.md`.

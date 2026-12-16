@@ -12,7 +12,7 @@ command, and shows the results of every machine on a page with tables and charts
 | `models.txt` | List of models to test (editable). |
 | `tools/measure.py` | Measurement on any OS (section 4). |
 | `tools/panel.py` / `panel.bat` | Control panel in the browser: pick the models (with suggestions for the hardware) and follow the measurement live (section 4). |
-| `quick_bench.ps1` / `quick_bench.bat` | The same measurement, original version for Windows + NVIDIA (section 4). |
+| `measure.ps1` / `measure.bat` | The same measurement, original version for Windows + NVIDIA (section 4). |
 | `index.html` + `data/` | Page and data of every machine (section 4). |
 | `tools/build_index.py` | Validates the data and builds `data/index.json`, which is what the page reads. |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity); see the README, section 8. |
@@ -49,7 +49,7 @@ command, and shows the results of every machine on a page with tables and charts
 
 ## 3. Two GPUs, with and without NVLink
 
-With 2 GPUs of the same backend, `measure.py` and `quick_bench` test each model in several **GPU modes**:
+With 2 GPUs of the same backend, `measure.py` and `measure.ps1` test each model in several **GPU modes**:
 
 | Mode | llama-bench flags | What it measures |
 |---|---|---|
@@ -60,7 +60,7 @@ With 2 GPUs of the same backend, `measure.py` and `quick_bench` test each model 
 
 Important points:
 - In 2-GPU modes with NVIDIA, `GGML_CUDA_P2P=1` is set, which allows direct copies between GPUs.
-  If you see hangs or odd results, use `--no-p2p` (in `quick_bench`: `-NoP2P`).
+  If you see hangs or odd results, use `--no-p2p` (in `measure.ps1`: `-NoP2P`).
 - Tensor mode does not support a quantized KV cache (`-ctk`/`-ctv` are removed automatically) or many MoE models.
   Those cases are logged as errors and the run continues with the rest.
 - `models.txt` has models that **only** fit in 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 and GLM-4.5-Air.
@@ -86,7 +86,7 @@ It cannot be turned off from the script, so you need **two runs**:
      To enable it again, delete that file, rebuild the initramfs and reboot.
    - **Windows:** on many GeForce cards NVLink only works with SLI enabled in *NVIDIA Control Panel → Configure SLI*. Disabling SLI is usually equivalent to "without NVLink".
      Confirm it with `nvidia-smi nvlink -s`.
-3. Check that the header shows `NVLink=no`. If detection fails, force it with `--nvlink no` (in `quick_bench`: `-NvLink no`).
+3. Check that the header shows `NVLink=no`. If detection fails, force it with `--nvlink no` (in `measure.ps1`: `-NvLink no`).
 4. Since the ids end differently (`-NVLink` and `-PCIe`), the two runs do not overwrite each other and the page compares them.
    The `1gpu` mode works as a control: it should give almost the same in both.
 
@@ -94,7 +94,7 @@ It cannot be turned off from the script, so you need **two runs**:
 
 ### On any OS: `tools/measure.py`
 
-`measure.py` makes the same measurement as `quick_bench` (below) on Windows, Linux or macOS, with any llama.cpp
+`measure.py` makes the same measurement as `measure.ps1` (below) on Windows, Linux or macOS, with any llama.cpp
 backend: CUDA, ROCm, Vulkan, Metal, SYCL or CPU only. It needs Python 3.8 or newer (no extra packages) and `llama-bench`.
 
 ```bash
@@ -107,7 +107,7 @@ python tools/measure.py --device none                     # CPU only
 python tools/measure.py --modes "1gpu 2gpu-layer"         # with 2 GPUs
 ```
 
-The options are the same as `quick_bench`'s, in lowercase with hyphens (`--fa`, `--reps`, `--depth`,
+The options are the same as `measure.ps1`'s, in lowercase with hyphens (`--fa`, `--reps`, `--depth`,
 `--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); the full table is in the [README](README.md#usage).
 It detects the GPUs with `llama-bench --list-devices`; `nvidia-smi` is only used, if present, for the driver, NVLink
 and the GPU telemetry: with NVIDIA it samples the GPU about 10 times per second while `llama-bench` runs and saves,
@@ -135,7 +135,7 @@ and measures:
 These numbers include the HTTP server and the sharing between slots, so they are saved apart, in
 `server_measurements` of the machine file, and the page shows them in their own card.
 
-On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `quick_bench`,
+On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `measure.ps1`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
 
 ### In the browser: the control panel
@@ -144,9 +144,9 @@ so they can be used interchangeably. The tests are in `tools/test_*.py` (`python
 machine and which are suggested, and start and follow the measurement live. It runs `measure.py` underneath; see the
 README, section 9.
 
-### On Windows with NVIDIA: `quick_bench`
+### On Windows with NVIDIA: `measure.ps1`
 
-`quick_bench.ps1` repeats on this PC the measurement made on the HP Elite SFF 805 G9
+`measure.ps1` repeats on this PC the measurement made on the HP Elite SFF 805 G9
 (repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)):
 
 ```
@@ -156,11 +156,11 @@ llama-bench -hf <repo:quant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,1
 The only difference with the HP is the device: there it was `-dev Vulkan1` (the Radeon 780M).
 
 ```bat
-quick_bench.bat                                       :: the 11 HP models
-quick_bench.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: only those
-quick_bench.bat -Only all                             :: the whole models.txt list
-quick_bench.bat -FlashAttn "on,off"                   :: also without flash attention
-quick_bench.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: with 2 GPUs, only those modes
+measure.bat                                       :: the 11 HP models
+measure.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: only those
+measure.bat -Only all                             :: the whole models.txt list
+measure.bat -FlashAttn "on,off"                   :: also without flash attention
+measure.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: with 2 GPUs, only those modes
 ```
 
 | Option | Default | What it does |
@@ -206,7 +206,7 @@ The raw llama-bench JSON files and the logs stay in `results/quick/<date>_<machi
 
 ### With two GPUs
 
-With 2 GPUs, `quick_bench` measures each model in the modes of section 3:
+With 2 GPUs, `measure.ps1` measures each model in the modes of section 3:
 
 | Mode | llama-bench flags | Machine in the results |
 |---|---|---|
@@ -306,5 +306,5 @@ inside `server\` and in the PATH.
 2. **llama.cpp with CUDA** (section 1). The folder must contain `llama-server.exe` and `llama-bench.exe`.
 3. **Python 3.8+** for `measure.py` (section 1) and, optionally, **uv** to serve the page.
 4. Download the models with `server\download-models.bat` (about 135 GB with Nemotron Lightning).
-5. Measure with `python tools/measure.py` or `quick_bench.bat` and open the page (section 4).
+5. Measure with `python tools/measure.py` or `measure.bat` and open the page (section 4).
    Time to first token, VRAM and power draw are kept as ideas in `docs/ideas.md`.
