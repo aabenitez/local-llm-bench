@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local LLM Bench · Panel</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f6f2; --panel: #ffffff; --fg: #1d1c1a; --muted: #6a675f; --line: #e2dfd6;
+    --grid: #ebe8df; --ok: #2f7d4f; --warn: #a9690a; --bad: #b83a3a; --accent: #2b5fa8;
+    --accent-fg: #ffffff; --soft: #f0eee7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161614; --panel: #1f1f1c; --fg: #ecebe6; --muted: #a09d94; --line: #33322e;
+      --grid: #2a2926; --ok: #6cc08b; --warn: #e0a84a; --bad: #ef7f7f; --accent: #7fa8e8;
+      --accent-fg: #10151d; --soft: #282825;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 18px 60px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 1.45rem; margin: 0 0 4px; }
+  h2 { font-size: 1.08rem; margin: 0 0 12px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  a { color: var(--accent); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+  .chip { background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: .88rem; }
+  .chip b { font-weight: 600; }
+  ul.checks { list-style: none; margin: 8px 0 0; padding: 0; }
+  ul.checks li { padding: 3px 0 3px 24px; position: relative; }
+  ul.checks li::before { position: absolute; left: 2px; top: 3px; font-weight: 700; }
+  ul.checks li.ok::before { content: "✓"; color: var(--ok); }
+  ul.checks li.warning::before { content: "!"; color: var(--warn); left: 6px; }
+  ul.checks li.warning { color: var(--warn); }
+  button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+           padding: 6px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 600; padding: 9px 18px; }
+  button.danger { color: var(--bad); border-color: var(--bad); }
+  button.link { border: 0; background: none; color: var(--accent); padding: 0 4px; text-decoration: underline; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .between { justify-content: space-between; }
+  .muted { color: var(--muted); }
+  .small { font-size: .86rem; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.off td { color: var(--muted); }
+  tr.sel td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+  .tabla { overflow-x: auto; }
+  .badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: .8rem; white-space: nowrap; border: 1px solid; }
+  .b-vram { color: var(--ok); border-color: var(--ok); }
+  .b-tight, .b-mix { color: var(--warn); border-color: var(--warn); }
+  .b-ram { color: var(--muted); border-color: var(--muted); }
+  .b-no { color: var(--bad); border-color: var(--bad); }
+  .b-sug { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .b-ref { color: var(--accent); border-color: var(--accent); }
+  .nombre small { color: var(--muted); display: block; font-size: .78rem; }
+  .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 22px; }
+  .opciones label { display: block; margin: 3px 0; }
+  .opciones .titulo { font-weight: 600; margin-bottom: 4px; }
+  input[type=number] { width: 70px; font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line);
+                       background: var(--panel); color: var(--fg); }
+  .resumen { position: sticky; bottom: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+             padding: 12px 18px; margin-top: 14px; box-shadow: 0 -4px 18px rgba(0,0,0,.08); }
+  .barra { height: 10px; background: var(--soft); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; border: 1px solid var(--line); }
+  .barra > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin: 10px 0 6px; }
+  .tile { background: var(--soft); border-radius: 10px; padding: 8px 12px; }
+  .tile .v { font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .k { color: var(--muted); font-size: .8rem; }
+  .hot .v { color: var(--warn); }
+  pre.log { max-height: 320px; overflow: auto; background: var(--soft); border-radius: 8px; padding: 10px; font-size: .8rem;
+            white-space: pre-wrap; word-break: break-word; margin: 8px 0 0; }
+  .aviso { border-left: 3px solid var(--warn); padding: 6px 10px; background: color-mix(in srgb, var(--warn) 8%, transparent); margin: 8px 0; }
+  .error { border-left: 3px solid var(--bad); padding: 6px 10px; background: color-mix(in srgb, var(--bad) 8%, transparent); margin: 8px 0; }
+  .listo { border-left: 3px solid var(--ok); padding: 8px 12px; background: color-mix(in srgb, var(--ok) 9%, transparent); margin: 10px 0; }
+  .up { color: var(--ok); } .down { color: var(--bad); }
+  .hidden { display: none !important; }
+  .nowrap { white-space: nowrap; }
+  .cargando { color: var(--muted); padding: 20px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1 data-t="title">Panel de control</h1>
+      <p class="sub" data-t="subtitle">Elegí los modelos y lanzá el benchmark. Las mediciones son las mismas que las de tools/measure.py.</p>
+    </div>
+    <div class="row">
+      <a href="/index.html" target="_blank" data-t="see_results">Ver resultados</a>
+      <select id="idioma" aria-label="Idioma / Language">
+        <option value="es">Español</option><option value="en">English</option>
+      </select>
+    </div>
+  </header>
+
+  <section class="card" id="equipo">
+    <div class="row between">
+      <h2 data-t="machine">Equipo</h2>
+      <button id="revisar" class="small" data-t="recheck">Revisar de nuevo</button>
+    </div>
+    <div id="hw" class="cargando" data-t="reading_hw">Leyendo el hardware…</div>
+    <div class="small muted" data-t="checks_title" id="checks-titulo">Controles antes de medir</div>
+    <ul class="checks" id="checks"></ul>
+  </section>
+
+  <section class="card" id="modelos-card">
+    <div class="row between">
+      <h2 data-t="models">Modelos</h2>
+      <div class="row small">
+        <button data-preset="suggested" data-t="p_suggested">Sugeridos</button>
+        <button data-preset="downloaded" data-t="p_downloaded">Ya descargados</button>
+        <button data-preset="fits" data-t="p_fits">Todos los que entran</button>
+        <button data-preset="none" data-t="p_none">Ninguno</button>
+        <label class="muted"><input type="checkbox" id="ver-no"> <span data-t="show_no">ver los que no entran</span></label>
+      </div>
+    </div>
+    <p class="small muted" id="explica-sug"></p>
+    <div class="tabla">
+      <table>
+        <thead><tr>
+          <th></th><th data-t="c_model">Modelo</th><th data-t="c_quant">Cuant.</th><th class="num" data-t="c_size">Tamaño</th>
+          <th data-t="c_where">Dónde corre</th><th data-t="c_dl">Descarga</th><th class="num" data-t="c_last">Último tg</th><th data-t="c_note">Nota</th>
+        </tr></thead>
+        <tbody id="modelos"><tr><td colspan="8" class="cargando" data-t="loading">Cargando…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2 data-t="options">Opciones</h2>
+    <div class="opciones">
+      <div>
+        <div class="titulo" data-t="o_tests">Pruebas</div>
+        <label><input type="radio" name="suite" value="bench" checked> <span data-t="o_bench">Velocidad (llama-bench)</span></label>
+        <label><input type="radio" name="suite" value="server"> <span data-t="o_server">Como servidor (carga, primer token, usuarios)</span></label>
+        <label><input type="radio" name="suite" value="all"> <span data-t="o_all">Las dos</span></label>
+      </div>
+      <div id="modos-box">
+        <div class="titulo" data-t="o_modes">Modos de GPU</div>
+        <div id="modos"></div>
+      </div>
+      <div>
+        <div class="titulo" data-t="o_reps">Repeticiones</div>
+        <label><input type="number" id="reps" min="1" max="10" value="5"> <span class="small muted" data-t="o_reps_hint">5 para comparar con otros equipos</span></label>
+        <label><input type="checkbox" id="guardar" checked> <span data-t="o_save">Guardar en data/ (se ve en la página de resultados)</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="progreso">
+    <div class="row between">
+      <h2 data-t="progress">Medición</h2>
+      <button id="detener" class="danger" data-t="stop">Detener</button>
+    </div>
+    <div id="actual" class="small"></div>
+    <div class="barra"><div id="barra"></div></div>
+    <div class="tiles" id="tiles"></div>
+    <div id="mensajes"></div>
+    <div class="tabla">
+      <table id="tabla-res" class="hidden">
+        <thead><tr>
+          <th data-t="c_model">Modelo</th><th data-t="r_mode">Modo</th>
+          <th class="num">tg 0 / 4k / 16k</th><th class="num">pp 0 / 4k / 16k</th>
+          <th class="num" data-t="r_vram">VRAM máx.</th><th class="num" data-t="r_power">Potencia tg</th>
+          <th class="num" data-t="r_temp">Temp. máx.</th><th class="num" data-t="r_vs">vs. anterior</th>
+        </tr></thead>
+        <tbody id="resultados"></tbody>
+      </table>
+    </div>
+    <details id="log-box"><summary class="small muted" data-t="log">Salida completa</summary><pre class="log" id="log"></pre></details>
+  </section>
+
+  <div class="resumen">
+    <div class="row between">
+      <div id="resumen" class="small"></div>
+      <button class="primary" id="iniciar" disabled data-t="start">Iniciar medición</button>
+    </div>
+    <div id="error" class="error hidden"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+const T = {
+  es: {
+    title: "Panel de control", subtitle: "Elegí los modelos y lanzá el benchmark. Las mediciones son las mismas que las de tools/measure.py.",
+    see_results: "Ver resultados", machine: "Equipo", recheck: "Revisar de nuevo", reading_hw: "Leyendo el hardware…",
+    checks_title: "Controles antes de medir", models: "Modelos", p_suggested: "Sugeridos", p_downloaded: "Ya descargados",
+    p_fits: "Todos los que entran", p_none: "Ninguno", show_no: "ver los que no entran", c_model: "Modelo", c_quant: "Cuant.",
+    c_size: "Tamaño", c_where: "Dónde corre", c_dl: "Descarga", c_last: "Último tg", c_note: "Nota", loading: "Cargando…",
+    options: "Opciones", o_tests: "Pruebas", o_bench: "Velocidad (llama-bench)", o_server: "Como servidor (carga, primer token, usuarios)",
+    o_all: "Las dos", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
+    o_save: "Guardar en data/ (se ve en la página de resultados)", progress: "Medición", stop: "Detener", r_mode: "Modo",
+    r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
+    start: "Iniciar medición", running: "Midiendo…",
+    f_vram: "VRAM", f_tight: "VRAM (justo)", f_mix: "VRAM + RAM", f_ram: "CPU y RAM", f_no: "No entra", f_unknown: "¿?",
+    suggested: "sugerido", reference: "referencia", downloaded: "descargado", to_download: "bajar {0}",
+    explain: "Sugeridos: los modelos de referencia (los que se midieron en la HP y en todos los equipos, así se pueden comparar) que entran enteros en la VRAM de tu GPU ({0}). Podés sumar o sacar los que quieras.",
+    explain_cpu: "Sin GPU: se sugieren los modelos de referencia chicos (hasta 8 GB), que corren en la CPU.",
+    summary: "{0} modelos · ≈ {1}", summary_dl: " · {0} para bajar de Hugging Face", none_sel: "Elegí al menos un modelo.",
+    confirm_dl: "Se van a descargar {0} modelos de Hugging Face ({1} en total):\n\n{2}\n\nLa descarga puede tardar bastante. ¿Seguir?",
+    confirm_stop: "¿Detener la medición? Lo que ya terminó queda guardado.",
+    model_of: "Modelo {0} de {1}: {2}", ph_bench: "midiendo con llama-bench", ph_server: "midiendo como servidor",
+    ph_download: "descargando…", ph_prepare: "preparando (controles y lectura del equipo)…",
+    t_time: "tiempo", t_temp: "temperatura", t_power: "potencia", t_vram: "VRAM", t_gpu: "uso GPU", t_phase: "fase",
+    phase_pp: "lectura (pp)", phase_tg: "generación (tg)",
+    done: "Listo: {0} bien, {1} con error, {2} salteados.", done_saved: " Guardado en data/.", stopped: "Medición detenida.",
+    see: "Ver resultados", failed: "{0} ({1}) falló: {2}", skipped: "{0} salteado: {1}", min: "min", s: "s",
+    no_bench: "No se encontró llama-bench: el panel no puede medir. Ver el README (LLAMA_BENCH o LLAMA_DIR).",
+    two_gpu_needed: "Algún modelo elegido necesita 2 GPUs: sumá un modo de 2 GPUs.", plus_dl: " + descarga",
+    exit_err: "measure.py terminó con código {0}. Mirá la salida completa.", only1: "solo hay 1 GPU",
+    m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, por capas", "m_2gpu-tensor": "2 GPUs, tensores (experimental)",
+  },
+  en: {
+    title: "Control panel", subtitle: "Pick the models and start the benchmark. The measurements are the same as tools/measure.py's.",
+    see_results: "See results", machine: "Machine", recheck: "Check again", reading_hw: "Reading the hardware…",
+    checks_title: "Checks before measuring", models: "Models", p_suggested: "Suggested", p_downloaded: "Already downloaded",
+    p_fits: "All that fit", p_none: "None", show_no: "show the ones that do not fit", c_model: "Model", c_quant: "Quant",
+    c_size: "Size", c_where: "Runs on", c_dl: "Download", c_last: "Last tg", c_note: "Note", loading: "Loading…",
+    options: "Options", o_tests: "Tests", o_bench: "Speed (llama-bench)", o_server: "As a server (load, first token, users)",
+    o_all: "Both", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
+    o_save: "Save in data/ (shows up in the results page)", progress: "Measurement", stop: "Stop", r_mode: "Mode",
+    r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
+    start: "Start measuring", running: "Measuring…",
+    f_vram: "VRAM", f_tight: "VRAM (tight)", f_mix: "VRAM + RAM", f_ram: "CPU and RAM", f_no: "Does not fit", f_unknown: "?",
+    suggested: "suggested", reference: "reference", downloaded: "downloaded", to_download: "get {0}",
+    explain: "Suggested: the reference models (the ones measured on the HP and on every machine, so they can be compared) that fit entirely in your GPU's VRAM ({0}). Add or remove whatever you want.",
+    explain_cpu: "No GPU: the small reference models (up to 8 GB), which run on the CPU, are suggested.",
+    summary: "{0} models · ≈ {1}", summary_dl: " · {0} to download from Hugging Face", none_sel: "Pick at least one model.",
+    confirm_dl: "{0} models will be downloaded from Hugging Face ({1} in total):\n\n{2}\n\nThe download can take a while. Continue?",
+    confirm_stop: "Stop the measurement? What already finished stays saved.",
+    model_of: "Model {0} of {1}: {2}", ph_bench: "measuring with llama-bench", ph_server: "measuring as a server",
+    ph_download: "downloading…", ph_prepare: "preparing (checks and reading the machine)…",
+    t_time: "time", t_temp: "temperature", t_power: "power", t_vram: "VRAM", t_gpu: "GPU use", t_phase: "phase",
+    phase_pp: "prompt (pp)", phase_tg: "generation (tg)",
+    done: "Done: {0} ok, {1} failed, {2} skipped.", done_saved: " Saved in data/.", stopped: "Measurement stopped.",
+    see: "See results", failed: "{0} ({1}) failed: {2}", skipped: "{0} skipped: {1}", min: "min", s: "s",
+    no_bench: "llama-bench was not found: the panel cannot measure. See the README (LLAMA_BENCH or LLAMA_DIR).",
+    two_gpu_needed: "A selected model needs 2 GPUs: add a 2-GPU mode.", plus_dl: " + download",
+    exit_err: "measure.py ended with code {0}. See the full output.", only1: "there is only 1 GPU",
+    m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, by layers", "m_2gpu-tensor": "2 GPUs, tensor (experimental)",
+  },
+};
+// Motivos que manda el servidor (en ingles) -> espanol
+const MOTIVOS_ES = [
+  [/^needs (\d+) GPUs$/, "necesita $1 GPUs"], [/^needs ([\d.]+) GB of RAM$/, "necesita $1 GB de RAM"],
+  [/^([\d.]+) GiB does not fit in ([\d.]+) GB of VRAM$/, "$1 GiB no entran en $2 GB de VRAM"],
+  [/^([\d.]+) GiB does not fit in ([\d.]+) GB of RAM$/, "$1 GiB no entran en $2 GB de RAM"],
+  [/^just fits in ([\d.]+) GB of VRAM$/, "entra justo en $1 GB de VRAM: puede fallar con 16k de contexto"],
+  [/^part of the MoE experts goes to the CPU and RAM \(--n-cpu-moe\)$/, "parte de los expertos MoE va a la CPU y la RAM (--n-cpu-moe)"],
+  [/^does not fit in VRAM \+ RAM$/, "no entra en VRAM + RAM"], [/^reference model$/, ""], [/^size unknown$/, "tamaño desconocido"],
+  [/^already measured on this machine$/, "ya se midió en este equipo"],
+  [/^CPU only: slow, it is big$/, "solo CPU: lento, es grande"], [/^CPU only$/, "solo CPU"],
+];
+
+let lang = localStorage.getItem("panel-lang") || ((navigator.language || "es").startsWith("es") ? "es" : "en");
+const $ = (id) => document.getElementById(id);
+const t = (k, ...a) => (T[lang][k] ?? T.en[k] ?? k).replace(/\{(\d)\}/g, (_, i) => a[+i]);
+const motivo = (r) => {
+  if (!r || lang !== "es") return r === "reference model" ? "" : (r || "");
+  for (const [re, es] of MOTIVOS_ES) if (re.test(r)) return r.replace(re, es);
+  return r;
+};
+const el = (tag, attrs = {}, ...hijos) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos) if (h != null) e.append(h);
+  return e;
+};
+const gb = (x) => x == null ? "?" : `${x < 10 ? x.toFixed(1) : Math.round(x)} GiB`;
+const fmtT = (s) => s >= 90 ? `${Math.round(s / 60)} ${t("min")}` : `${Math.round(s)} ${t("s")}`;
+const reloj = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+let info = null, elegidos = new Set(), estado = null, ultimaLinea = 0, sondeo = null, verNo = false;
+
+async function api(ruta, cuerpo) {
+  const op = cuerpo === undefined ? { cache: "no-cache" }
+    : { method: "POST", headers: { "Content-Type": "application/json", "X-Panel": "1" }, body: JSON.stringify(cuerpo) };
+  const r = await fetch(ruta, op);
+  return r.json();
+}
+
+function traducir() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t(e.dataset.t); });
+  $("idioma").value = lang;
+  if (info) { pintarHw(); pintarModelos(); pintarModos(); }
+  if (estado) pintarEstado(estado);
+  resumen();
+}
+
+// ------------------------------------------------------------------ equipo
+function pintarHw() {
+  const h = info.hardware, box = $("hw");
+  box.className = ""; box.textContent = "";
+  const chips = el("div", { class: "chips" });
+  const chip = (k, v) => chips.append(el("span", { class: "chip" }, k ? el("b", { text: k + " " }) : null, v));
+  chip("", h.machine);
+  chip("CPU", h.cpu);
+  chip("RAM", `${h.ram_gb} GB` + (h.ram_mts ? ` @ ${h.ram_mts} MT/s` : ""));
+  if (h.gpus.length) h.gpus.forEach((g) => chip(g.id, `${g.name.replace(/^NVIDIA (GeForce )?/, "")} · ${g.vram_gib} GB`));
+  else chip("GPU", "—");
+  chip("", h.os);
+  chip("backend", h.backend);
+  box.append(chips);
+  if (!h.bench) box.append(el("div", { class: "error", text: t("no_bench") }));
+}
+
+function pintarChecks(lista) {
+  const ul = $("checks"); ul.textContent = "";
+  (lista || []).forEach((c) => ul.append(el("li", { class: c.level, text: c.text })));
+}
+
+async function revisar() {
+  $("revisar").disabled = true;
+  try { const r = await api("/api/checks"); if (r.ready) pintarChecks(r.checks); }
+  finally { $("revisar").disabled = false; }
+}
+
+// ------------------------------------------------------------------ modelos
+const ENTRA = (m) => m.fit !== "no";
+function badgeFit(m) {
+  const c = { vram: "b-vram", tight: "b-tight", "vram+ram": "b-mix", ram: "b-ram", no: "b-no", unknown: "b-ram" }[m.fit];
+  const k = { vram: "f_vram", tight: "f_tight", "vram+ram": "f_mix", ram: "f_ram", no: "f_no", unknown: "f_unknown" }[m.fit];
+  return el("span", { class: "badge " + c, text: t(k) });
+}
+
+function pintarModelos() {
+  const tb = $("modelos"); tb.textContent = "";
+  const h = info.hardware, g = h.gpus[0];
+  $("explica-sug").textContent = g ? t("explain", `${g.vram_gib} GB`) : t("explain_cpu");
+  const orden = [...info.models].sort((a, b) => (b.suggested - a.suggested) || (ENTRA(b) - ENTRA(a)) || ((a.size_gib ?? 999) - (b.size_gib ?? 999)));
+  for (const m of orden) {
+    if (!ENTRA(m) && !verNo && !elegidos.has(m.name)) continue;
+    const cb = el("input", { type: "checkbox", disabled: !ENTRA(m), "aria-label": m.visible });
+    cb.checked = elegidos.has(m.name);
+    cb.addEventListener("change", () => { cb.checked ? elegidos.add(m.name) : elegidos.delete(m.name); tr.classList.toggle("sel", cb.checked); resumen(); });
+    const etiquetas = el("span", {});
+    if (m.suggested) etiquetas.append(el("span", { class: "badge b-sug", text: t("suggested") }), " ");
+    else if (m.reference) etiquetas.append(el("span", { class: "badge b-ref", text: t("reference") }), " ");
+    const nota = el("td", { class: "small muted" }, etiquetas, motivo(m.reason) || "");
+    const last = m.last && m.last.tg_tps != null ? el("span", { title: m.last.date, text: `${m.last.tg_tps.toFixed(0)} tok/s` }) : "—";
+    const tr = el("tr", { class: (ENTRA(m) ? "" : "off ") + (cb.checked ? "sel" : "") },
+      el("td", {}, cb),
+      el("td", { class: "nombre" }, el("label", {}, m.visible), el("small", { text: m.name })),
+      el("td", { class: "small", text: m.quant || "—" }),
+      el("td", { class: "num", text: gb(m.size_gib) }),
+      el("td", {}, badgeFit(m)),
+      el("td", { class: "small nowrap" + (m.downloaded ? " muted" : ""), text: m.downloaded ? "✓ " + t("downloaded") : t("to_download", gb(m.size_gib)) }),
+      el("td", { class: "num" }, last),
+      nota);
+    tr.querySelector("label").addEventListener("click", () => { if (!cb.disabled) { cb.click(); } });
+    tb.append(tr);
+  }
+}
+
+function preset(tipo) {
+  elegidos = new Set(info.models.filter((m) => ENTRA(m) && (
+    tipo === "suggested" ? m.suggested : tipo === "downloaded" ? m.downloaded && m.fit !== "tight" : tipo === "fits" ? m.fit !== "unknown" : false
+  )).map((m) => m.name));
+  pintarModelos(); resumen();
+}
+
+function pintarModos() {
+  const box = $("modos"); box.textContent = "";
+  const modos = info.hardware.modes;
+  modos.forEach((mo) => {
+    const cb = el("input", { type: "checkbox", value: mo, name: "modo" });
+    cb.checked = mo === "1gpu";
+    cb.addEventListener("change", resumen);
+    box.append(el("label", {}, cb, " " + t("m_" + mo)));
+  });
+  if (modos.length === 1) box.append(el("div", { class: "small muted", text: t("only1") }));
+}
+
+// Tiempo aproximado por modelo con llama-bench: ~10 s de carga y, con 5 repeticiones y 3 contextos,
+// ~20 s + 4 s por GiB (medido en la RTX 3090)
+function estimar(m, reps, suite) {
+  let s = 0;
+  if (suite !== "server") s += 10 + (20 + 4 * (m.size_gib || 10)) * reps / 5;
+  if (suite !== "bench") s += 60 + 2 * (m.size_gib || 10);
+  return s;
+}
+
+function opciones() {
+  return {
+    suite: document.querySelector("input[name=suite]:checked").value,
+    modes: [...document.querySelectorAll("input[name=modo]:checked")].map((c) => c.value),
+    reps: Math.max(1, Math.min(10, parseInt($("reps").value, 10) || 5)),
+    no_save: !$("guardar").checked,
+  };
+}
+
+function resumen() {
+  if (!info) return;
+  const o = opciones(), sel = info.models.filter((m) => elegidos.has(m.name));
+  const nModos = Math.max(1, o.modes.length);
+  const seg = sel.reduce((a, m) => a + estimar(m, o.reps, o.suite) * (m.gpus_min > 1 ? 1 : nModos), 0);
+  const bajar = sel.filter((m) => !m.downloaded);
+  const gbBajar = bajar.reduce((a, m) => a + (m.size_gib || 0), 0);
+  let txt = t("summary", sel.length, fmtT(seg)) + (bajar.length ? t("plus_dl") + t("summary_dl", gb(gbBajar)) : "");
+  $("resumen").textContent = sel.length ? txt : t("none_sel");
+  const corriendo = estado && estado.running;
+  $("iniciar").disabled = corriendo || !sel.length || !info.hardware.bench || !o.modes.length;
+  $("iniciar").textContent = corriendo ? t("running") : t("start");
+}
+
+async function iniciar() {
+  const o = opciones(), sel = info.models.filter((m) => elegidos.has(m.name));
+  ocultarError();
+  if (sel.some((m) => m.gpus_min > 1) && !o.modes.some((x) => x !== "1gpu")) return mostrarError(t("two_gpu_needed"));
+  const bajar = sel.filter((m) => !m.downloaded);
+  if (bajar.length) {
+    const total = gb(bajar.reduce((a, m) => a + (m.size_gib || 0), 0));
+    const lista = bajar.map((m) => `• ${m.visible} — ${gb(m.size_gib)} (${m.repo})`).join("\n");
+    if (!confirm(t("confirm_dl", bajar.length, total, lista))) return;
+  }
+  const r = await api("/api/run", { models: sel.map((m) => m.name), ...o });
+  if (!r.ok) return mostrarError(r.error);
+  ultimaLinea = 0; $("log").textContent = ""; $("resultados").textContent = "";
+  $("progreso").classList.remove("hidden");
+  $("progreso").scrollIntoView({ behavior: "smooth", block: "start" });
+  arrancarSondeo();
+}
+
+async function detener() {
+  if (!confirm(t("confirm_stop"))) return;
+  await api("/api/stop", {});
+}
+
+function mostrarError(m) { const e = $("error"); e.textContent = m; e.classList.remove("hidden"); }
+function ocultarError() { $("error").classList.add("hidden"); }
+
+// ------------------------------------------------------------------ progreso
+function arrancarSondeo() {
+  clearTimeout(sondeo);
+  const paso = async () => {
+    try {
+      const e = await api("/api/status?since=" + ultimaLinea);
+      pintarEstado(e);
+      if (e.running) { sondeo = setTimeout(paso, 1000); return; }
+      if (info) { const r = await api("/api/info"); if (r.ready) { info = r; pintarModelos(); } }
+    } catch (err) { sondeo = setTimeout(paso, 3000); }
+  };
+  paso();
+}
+
+function tile(k, v, clase) { return el("div", { class: "tile " + (clase || "") }, el("div", { class: "v", text: v }), el("div", { class: "k", text: k })); }
+
+function pintarEstado(e) {
+  estado = e;
+  const visto = e.running || e.done || e.results.length || e.lines.length || e.exit_code != null;
+  if (!visto) { resumen(); return; }
+  $("progreso").classList.remove("hidden");
+  $("detener").classList.toggle("hidden", !e.running);
+  const plan = e.plan, total = plan ? plan.models.length : 0;
+  const hechos = new Set([...e.results.map((r) => r.name), ...e.fails.map((f) => f.name), ...e.skips.map((s) => s.name)]).size;
+  $("barra").style.width = total ? `${Math.round(100 * (e.done ? total : hechos) / total)}%` : (e.running ? "3%" : "100%");
+
+  const act = $("actual"); act.textContent = "";
+  if (e.running) {
+    if (e.current) {
+      const fase = e.phase ? t("ph_" + e.phase.what) + (e.phase.mode && e.phase.mode !== "1gpu" ? ` (${e.phase.mode})` : "") : "";
+      act.append(el("b", { text: t("model_of", e.current.index, e.current.total, e.current.visible) }), fase ? " — " + fase : "");
+    } else act.append(t("ph_prepare"));
+  }
+  const tiles = $("tiles"); tiles.textContent = "";
+  if (e.running) {
+    const L = e.live || {};
+    tiles.append(tile(t("t_time"), reloj(e.elapsed || 0)));
+    if (L.temp_c != null) tiles.append(tile(t("t_temp"), `${Math.round(L.temp_c)} °C`, L.temp_c >= 80 ? "hot" : ""));
+    if (L.power_w != null) tiles.append(tile(t("t_power"), `${L.power_w} W`));
+    if (L.vram_gib != null) tiles.append(tile(t("t_vram"), `${L.vram_gib.toFixed(1)} GiB`));
+    if (L.gpu_pct != null) tiles.append(tile(t("t_gpu"), `${Math.round(L.gpu_pct)} %`));
+    if (L.phase) tiles.append(tile(t("t_phase"), t("phase_" + L.phase) + (L.benchmark ? ` · #${L.benchmark}` : "")));
+  }
+
+  const msg = $("mensajes"); msg.textContent = "";
+  (e.checks || []).filter((c) => c.level === "warning").forEach((c) => msg.append(el("div", { class: "aviso", text: c.text })));
+  e.fails.forEach((f) => msg.append(el("div", { class: "error", text: t("failed", f.name, f.mode || "-", f.reason) })));
+  e.skips.forEach((s) => msg.append(el("div", { class: "aviso", text: t("skipped", s.name, motivo(s.reason)) })));
+  if (!e.running) {
+    if (e.stopped) msg.append(el("div", { class: "aviso", text: t("stopped") }));
+    else if (e.done) {
+      const d = e.done, ok = el("div", { class: "listo" }, t("done", d.ok, d.failed, d.skipped) + (d.saved ? t("done_saved") : "") + " ");
+      if (d.saved) ok.append(el("a", { href: "/index.html", target: "_blank", text: t("see") }));
+      msg.append(ok);
+    } else if (e.exit_code) msg.append(el("div", { class: "error", text: t("exit_err", e.exit_code) }));
+  }
+
+  pintarResultados(e.results);
+  if (e.lines.length) {
+    const pre = $("log"), abajo = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    pre.textContent += e.lines.map((l) => l.text).join("\n") + "\n";
+    ultimaLinea = e.last_line;
+    if (abajo) pre.scrollTop = pre.scrollHeight;
+  }
+  resumen();
+}
+
+function pintarResultados(res) {
+  const tb = $("resultados"); tb.textContent = "";
+  $("tabla-res").classList.toggle("hidden", !res.length);
+  const prev = Object.fromEntries((info ? info.models : []).map((m) => [m.name, m.last]));
+  for (const r of res) {
+    const filas = r.rows.filter((f) => f.flash_attn === r.rows[0].flash_attn).sort((a, b) => a.depth - b.depth);
+    const v = (k, dec = 0) => filas.map((f) => f[k] == null ? "–" : f[k].toFixed(dec)).join(" / ");
+    const mx = (k) => { const xs = filas.map((f) => f[k]).filter((x) => x != null); return xs.length ? Math.max(...xs) : null; };
+    const p = prev[r.name], tg0 = filas[0] && filas[0].tg_tps;
+    let vs = "—";
+    if (p && p.tg_tps && tg0 && r.mode === "1gpu") {
+      const d = 100 * (tg0 / p.tg_tps - 1);
+      vs = el("span", { class: Math.abs(d) < 3 ? "" : d > 0 ? "up" : "down", title: p.date, text: `${d >= 0 ? "+" : ""}${d.toFixed(1)} %` });
+    }
+    const vram = mx("vram_gib"), w = mx("tg_power_w"), temp = mx("temp_max_c");
+    tb.append(el("tr", {},
+      el("td", { class: "nombre" }, r.visible, el("small", { text: `${r.quant} · ${gb(r.size_gib)}` })),
+      el("td", { class: "small", text: r.mode }),
+      el("td", { class: "num", text: v("tg_tps", 1) }),
+      el("td", { class: "num", text: v("pp_tps") }),
+      el("td", { class: "num", text: vram == null ? "—" : `${vram.toFixed(1)} GiB` }),
+      el("td", { class: "num", text: w == null ? "—" : `${Math.round(w)} W` }),
+      el("td", { class: "num", text: temp == null ? "—" : `${Math.round(temp)} °C` }),
+      el("td", { class: "num" }, vs)));
+  }
+}
+
+// ------------------------------------------------------------------ arranque
+async function cargar() {
+  const r = await api("/api/info");
+  if (!r.ready) {
+    if (r.error) { $("hw").className = "error"; $("hw").textContent = r.error; return; }
+    return setTimeout(cargar, 700);
+  }
+  const primeraVez = !info;
+  info = r;
+  if (primeraVez) elegidos = new Set(info.models.filter((m) => m.suggested).map((m) => m.name));
+  pintarHw(); pintarModos(); pintarModelos(); resumen();
+  revisar();
+}
+
+$("idioma").addEventListener("change", (e) => { lang = e.target.value; localStorage.setItem("panel-lang", lang); traducir(); });
+$("revisar").addEventListener("click", revisar);
+$("iniciar").addEventListener("click", iniciar);
+$("detener").addEventListener("click", detener);
+$("ver-no").addEventListener("change", (e) => { verNo = e.target.checked; pintarModelos(); });
+document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.preset)));
+document.querySelectorAll("input[name=suite], #reps, #guardar").forEach((x) => x.addEventListener("input", resumen));
+traducir();
+cargar();
+arrancarSondeo();   // si se recarga la pagina con una medicion en curso, la retoma
+</script>
+</body>
+</html>

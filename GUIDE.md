@@ -11,6 +11,7 @@ command, and shows the results of every machine on a page with tables and charts
 |---|---|
 | `models.txt` | List of models to test (editable). |
 | `tools/measure.py` | Measurement on any OS (section 4). |
+| `tools/panel.py` / `panel.bat` | Control panel in the browser: pick the models (with suggestions for the hardware) and follow the measurement live (section 4). |
 | `quick_bench.ps1` / `quick_bench.bat` | The same measurement, original version for Windows + NVIDIA (section 4). |
 | `index.html` + `data/` | Page and data of every machine (section 4). |
 | `tools/build_index.py` | Validates the data and builds `data/index.json`, which is what the page reads. |
@@ -136,6 +137,12 @@ These numbers include the HTTP server and the sharing between slots, so they are
 
 On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `quick_bench`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
+
+### In the browser: the control panel
+
+`python tools/panel.py` (or `panel.bat` on Windows) opens a page to pick the models, see which ones fit in the
+machine and which are suggested, and start and follow the measurement live. It runs `measure.py` underneath; see the
+README, section 9.
 
 ### On Windows with NVIDIA: `quick_bench`
 

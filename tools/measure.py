@@ -113,6 +113,24 @@ def error(m):
     print(f"[{_hora()}] ERROR: {m}", file=sys.stderr, flush=True)
 
 
+# Con --events, ademas de los mensajes se imprimen lineas "@@{json}" con el progreso (las lee tools/panel.py)
+EVENTOS = False
+
+
+def evento(tipo, **datos):
+    if EVENTOS:
+        print("@@" + json.dumps(dict(datos, type=tipo), ensure_ascii=False), flush=True)
+
+
+def datos_muestra(muestra, base_mib, segundos):
+    """Ultima muestra de la telemetria como dict, para el evento "live"."""
+    n, tipo, mem, w, temp = muestra[:5]
+    uso = muestra[5] if len(muestra) > 5 else None
+    return {"seconds": round(segundos), "temp_c": temp, "power_w": None if w is None else round(w),
+            "gpu_pct": uso, "vram_gib": None if mem is None else round(max(0.0, mem - (base_mib or 0)) / 1024, 2),
+            "benchmark": n or None, "phase": ("pp" if tipo == "prompt" else "tg") if tipo else None}
+
+
 def correr(cmd, timeout=30):
     """Corre un comando y devuelve su salida (texto) o "" si falla."""
     try:
@@ -820,9 +838,11 @@ class EstadoEnVivo:
     No agrega consultas a la GPU: solo lee lo que Telemetria ya junta. Antes de imprimir una linea
     normal (con imprimir) borra la de estado, asi no se mezclan."""
 
-    def __init__(self, telemetria, activo=True):
+    def __init__(self, telemetria, activo=True, eventos=False):
         self.tel = telemetria
-        self.activo = bool(activo and telemetria is not None and sys.stdout.isatty())
+        self.eventos = bool(eventos and telemetria is not None)
+        self.consola = bool(activo and telemetria is not None and sys.stdout.isatty())
+        self.activo = self.consola or self.eventos
         self._lock = threading.Lock()
         self._ancho = 0
         self._fin = threading.Event()
@@ -852,6 +872,11 @@ class EstadoEnVivo:
         while not self._fin.wait(1.0):
             if not self.tel.muestras:
                 continue
+            if self.eventos:
+                with self._lock:
+                    evento("live", **datos_muestra(self.tel.muestras[-1], self.tel.base_mib, time.time() - self._t0))
+            if not self.consola:
+                continue
             txt = texto_estado(self.tel.muestras[-1], self.tel.base_mib, time.time() - self._t0)
             with self._lock:
                 sys.stdout.write("\r" + txt.ljust(self._ancho))
@@ -870,7 +895,7 @@ def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
     Con telemetria y una consola interactiva, muestra una linea de estado en vivo (temperatura,
     potencia, VRAM y fase), salvo con en_vivo=False."""
     with open(crudo, "w", encoding="utf-8") as out, open(ruta_log, "w", encoding="utf-8") as lg, \
-            EstadoEnVivo(telemetria, en_vivo) as estado:
+            EstadoEnVivo(telemetria, en_vivo, EVENTOS) as estado:
         p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, env=env,
                              text=True, encoding="utf-8", errors="replace")
         for l in p.stderr:
@@ -915,6 +940,8 @@ def main():
     ap.add_argument("--strict", action="store_true", help="stop if a check before measuring gives a warning")
     ap.add_argument("--no-share", action="store_true",
                     help="do not write <machine>.share.json nor print the form instructions (quick_bench does it)")
+    ap.add_argument("--events", action="store_true",
+                    help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
@@ -927,6 +954,8 @@ def main():
     ap.add_argument("--upload", default="", help="when done, sends the results to a hub (tools/hub.py), e.g. http://192.168.0.10:8000")
     ap.add_argument("--token", default=None, help="hub token (shown by 'hub.py serve --lan')")
     a = ap.parse_args()
+    global EVENTOS
+    EVENTOS = a.events
 
     fas = [x.strip().lower() for x in a.fa.split(",") if x.strip()]
     if any(f not in ("on", "off") for f in fas):
@@ -1030,6 +1059,7 @@ def main():
         controles = chk.controlar(ram_mts, Path(a.data) / "machines", base, indices,
                                   amd=[t for t in tarjetas_uso if t], nombres_amd=nombres_amd)
         n_avisos = chk.mostrar(controles, log, aviso)
+        evento("checks", items=[{"level": n, "text": t} for n, t in controles])
         if n_avisos and a.strict and not a.list:
             error("Stopped by --strict: fix the warnings above, or run without --strict.")
             return 1
@@ -1053,6 +1083,8 @@ def main():
         chk.guardar(controles, salida / "checks.json")
     ok = fallos = saltados = 0
     build = "?"
+    evento("plan", machine=base, models=[{"name": m["nombre"], "visible": NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])}
+                                         for m in lista], modes=modos, suite=a.suite, output=str(salida))
 
     env = dict(os.environ)
     if backend == "CUDA":
@@ -1098,24 +1130,29 @@ def main():
                                   previas_srv + nuevas_srv, dt.date.today().isoformat())
         return filas, build_srv, cuant
 
-    for m in lista:
+    for i_m, m in enumerate(lista, 1):
         print()
         log(f"===================== {m['nombre']} =====================")
+        evento("model", index=i_m, total=len(lista), name=m["nombre"], visible=NOMBRE_VISIBLE.get(m["nombre"], m["nombre"]))
         modos_m = [mo for mo in modos if mo != "1gpu" or m["gpus_min"] <= 1]
         if not modos_m:
             aviso(f"Needs {m['gpus_min']} GPUs and only the 1gpu mode was requested. Skipped.")
+            evento("skip", name=m["nombre"], reason=f"needs {m['gpus_min']} GPUs")
             saltados += 1
             continue
         if ram_util and ram_util < m["ram_min"] * 0.9:
             aviso(f"Needs {m['ram_min']:g} GB of RAM and there are {ram_util} GB. Skipped.")
+            evento("skip", name=m["nombre"], reason=f"needs {m['ram_min']:g} GB of RAM")
             saltados += 1
             continue
         if not ya_descargado(m["repo"]):
             log(f"Not in the cache: downloading {m['repo']} ...")
+            evento("download", name=m["nombre"], repo=m["repo"])
             r = subprocess.run([bench, "-hf", m["repo"], "-ngl", "0", "-p", "16", "-n", "0", "-r", "1", "--no-warmup"],
                                stdout=subprocess.DEVNULL)
             if r.returncode != 0:
                 error(f"Download of {m['repo']} failed.")
+                evento("fail", name=m["nombre"], mode=None, reason="download failed")
                 fallos += 1
                 continue
 
@@ -1140,6 +1177,7 @@ def main():
                 ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
                 crudo, ruta_log = salida / f"{ident}.json", salida / f"{ident}.log"
                 log("llama-bench " + " ".join(cmd[1:]))
+                evento("bench", name=m["nombre"], mode=modo)
                 t0 = time.time()
                 tel = None
                 if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
@@ -1170,6 +1208,7 @@ def main():
                         print("    " + l)
                     if modo == "2gpu-tensor":
                         aviso("Tensor mode is experimental and does not support many MoE architectures; some failures are expected.")
+                    evento("fail", name=m["nombre"], mode=modo, reason=f"llama-bench exit code {codigo}", log=str(ruta_log))
                     fallos += 1
                     continue
 
@@ -1188,17 +1227,24 @@ def main():
                         + " / ".join(str(f.get("tg_power_w", "-")) for f in ult) + " W  pp power "
                         + " / ".join(str(f.get("pp_power_w", "-")) for f in ult) + " W  max temp "
                         + str(max(f.get("temp_max_c", 0) for f in ult)) + " C")
+                evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=ult[0]["size_gib"],
+                       rows=[{k: f.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib",
+                                                     "pp_power_w", "tg_power_w", "temp_max_c")} for f in filas],
+                       seconds=round(time.time() - t0))
                 ok += 1
             if hacer_srv:
                 args_txt = " ".join(x for x in extra_txt.split() if x != "-")
+                evento("server", name=m["nombre"], mode=modo)
                 r_srv = medir_servidor(m, modo, eq, extra_txt, env_m, visible, args_txt)
                 if r_srv is None:
+                    evento("fail", name=m["nombre"], mode=modo, reason="server measurement failed")
                     fallos += 1
                     if not filas:
                         continue
                 else:
                     filas_srv, build_srv, _ = r_srv
                     nuevas_srv += filas_srv
+                    evento("server_result", name=m["nombre"], visible=visible, mode=modo, rows=filas_srv)
                     if not hacer_bench:
                         build = build_srv
                         ok += 1
@@ -1222,6 +1268,7 @@ def main():
     if not a.no_save and medidos:
         actualizar_indice(datos, True)
     log(f"Done: {ok} ok, {fallos} failed, {saltados} skipped.")
+    evento("done", ok=ok, failed=fallos, skipped=saltados, saved=bool(not a.no_save and medidos), output=str(salida))
     if a.upload and medidos:
         import hub as central
         for eq in medidos:

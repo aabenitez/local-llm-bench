@@ -11,6 +11,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 |---|---|
 | `models.txt` | Lista de modelos a probar (editable). |
 | `tools/measure.py` | Medición en cualquier sistema (sección 4). |
+| `tools/panel.py` / `panel.bat` | Panel de control en el navegador: elegir los modelos (con sugerencias según el hardware) y seguir la medición en vivo (sección 4). |
 | `quick_bench.ps1` / `quick_bench.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
 | `index.html` + `data/` | Página y datos de todos los equipos (sección 4). |
 | `tools/build_index.py` | Valida los datos y arma `data/index.json`, que es lo que lee la página. |
@@ -135,6 +136,12 @@ Estos números incluyen el servidor HTTP y el reparto entre slots, así que se g
 
 En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `quick_bench`, así que
 se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
+
+### En el navegador: el panel de control
+
+`python tools/panel.py` (o `panel.bat` en Windows) abre una página para elegir los modelos, ver cuáles entran en el
+equipo y cuáles se sugieren, y lanzar y seguir la medición en vivo. Por debajo corre `measure.py`; ver el README,
+sección 9.
 
 ### En Windows con NVIDIA: `quick_bench`
 

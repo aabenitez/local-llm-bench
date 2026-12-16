@@ -69,6 +69,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `data/index.json` | Todos los equipos en un solo archivo, el que lee la página. Se genera solo: no editarlo a mano |
 | `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
+| `tools/panel.py` / `panel.bat` | **Panel de control en el navegador**: elegir los modelos (con sugerencias según tu hardware), lanzar la medición y seguirla en vivo |
 | `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe (NVIDIA; en Linux también AMD con `amdgpu`: temperatura, memoria en uso y uso de la GPU) |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
@@ -115,6 +116,7 @@ y `data/index.json` se regenera solo.
 | `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
 | `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura: con `nvidia-smi` (NVIDIA) o, en Linux, con los sensores del driver `amdgpu` en sysfs (AMD, incluidas iGPUs como la Radeon 780M, con Vulkan o ROCm) |
 | `--no-live` | | No muestra la línea de estado en vivo (tiempo, temperatura, potencia, uso de la GPU en AMD, VRAM y fase, cada un segundo). Usa las muestras de la telemetría; en las pruebas su efecto quedó dentro del ruido entre corridas |
+| `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
 | `--strict` | | Se detiene si un control antes de medir da una advertencia |
 | `--suite bench\|server\|all` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos |
@@ -243,6 +245,27 @@ Los archivos de prueba (unos 13,5 MB) se descargan la primera vez en `results/da
 Son pruebas de opción múltiple que se califican con las probabilidades del modelo, pensadas para modelos base: en modelos
 instruct o de razonamiento sirven como indicador general y, sobre todo, para comparar cuantizaciones del mismo modelo.
 La página las muestra en **Calidad de las respuestas**. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
+
+### 9. Panel de control en el navegador: `tools/panel.py`
+
+Una página web local para medir sin la consola: muestra el equipo y los controles antes de medir, lista los modelos de
+`models.txt` con su tamaño, dónde corren (todo en la VRAM, VRAM + RAM o no entran), si ya están descargados y el último
+resultado en este equipo, y sugiere cuáles medir.
+
+```bash
+python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows también: panel.bat)
+```
+
+- **Modelos sugeridos**: los de referencia (los que se midieron en la HP y en todos los equipos, así se pueden comparar)
+  que entran enteros en la VRAM de la GPU con lugar para 16k de contexto, y que la RAM y la cantidad de GPUs permiten.
+  Sin GPU, los chicos. Los botones eligen los sugeridos, los descargados o todos los que entran; se puede sumar o sacar
+  cualquiera.
+- Antes de arrancar muestra el tiempo estimado y, si algún modelo no está descargado, pide confirmación con la lista y
+  lo que hay que bajar.
+- Mientras mide: modelo y fase, tiempo, temperatura, potencia y VRAM cada un segundo, y los resultados a medida que
+  salen, comparados con la medición anterior del mismo modelo. **Detener** corta la medición (y llama-bench/llama-server).
+- Corre `tools/measure.py --events` con los modelos elegidos, así que guarda los mismos archivos y de la misma forma.
+- Solo escucha en 127.0.0.1 y no acepta pedidos de otras páginas.
 
 ## Agregar un equipo
 
