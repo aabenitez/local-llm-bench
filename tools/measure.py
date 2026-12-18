@@ -911,6 +911,23 @@ def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
         return p.wait()
 
 
+def archivar_fallo(crudo, ruta_log):
+    """Tras un llama-bench fallido, pasa su stdout (resultados parciales y, si crasheo, el backtrace
+    de gdb que imprime ggml) al final del log y borra el .json, para no dejar un JSON roto en la
+    carpeta de la corrida."""
+    try:
+        txt = crudo.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return
+    if txt.strip():
+        with open(ruta_log, "a", encoding="utf-8") as lg:
+            lg.write("\n----- llama-bench stdout (measurement failed, not saved) -----\n" + txt)
+    try:
+        crudo.unlink()
+    except OSError:
+        pass
+
+
 def main():
     for flujo in (sys.stdout, sys.stderr):
         try:
@@ -1206,6 +1223,7 @@ def main():
                     error(f"Measurement of {ident} failed. Last lines of {ruta_log}:")
                     for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
                         print("    " + l)
+                    archivar_fallo(crudo, ruta_log)
                     if modo == "2gpu-tensor":
                         aviso("Tensor mode is experimental and does not support many MoE architectures; some failures are expected.")
                     evento("fail", name=m["nombre"], mode=modo, reason=f"llama-bench exit code {codigo}", log=str(ruta_log))

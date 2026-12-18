@@ -396,5 +396,33 @@ class Fichas(unittest.TestCase):
         self.valida(f)
 
 
+class Fallo(unittest.TestCase):
+    """Un llama-bench que crashea no deja un .json roto: su stdout pasa al log."""
+
+    def test_archivar_fallo(self):
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        crudo, log = tmp / "m.json", tmp / "m.log"
+        crudo.write_text('[\n  {"avg_ts": 12.7},\n[New LWP 1]\n#0 ggml_print_backtrace ()\n', encoding="utf-8")
+        log.write_text("ggml_vulkan: device lost on Vulkan0\n", encoding="utf-8")
+        medir.archivar_fallo(crudo, log)
+        self.assertFalse(crudo.exists())
+        txt = log.read_text(encoding="utf-8")
+        self.assertTrue(txt.startswith("ggml_vulkan: device lost"))
+        self.assertIn("ggml_print_backtrace", txt)
+        self.assertIn('"avg_ts": 12.7', txt)
+
+    def test_archivar_fallo_sin_salida(self):
+        import tempfile
+        tmp = Path(tempfile.mkdtemp())
+        crudo, log = tmp / "m.json", tmp / "m.log"
+        crudo.write_text("", encoding="utf-8")
+        log.write_text("error\n", encoding="utf-8")
+        medir.archivar_fallo(crudo, log)
+        self.assertFalse(crudo.exists())
+        self.assertEqual(log.read_text(encoding="utf-8"), "error\n")
+        medir.archivar_fallo(crudo, log)   # sin .json: no falla
+
+
 if __name__ == "__main__":
     unittest.main()
