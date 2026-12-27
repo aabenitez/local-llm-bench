@@ -20,6 +20,7 @@ Examples:
   python tools/measure.py --list                          # shows GPUs, machine and models, without measuring
   python tools/measure.py --modes "1gpu 2gpu-layer"
   python tools/measure.py --suite server                  # load time, time to first token and concurrency (llama-server)
+  python tools/measure.py --only qwen3-30b-a3b-q8 --tune-moe   # first finds the best --n-cpu-moe for this machine
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
 
 Only uses the Python 3.8+ standard library.
@@ -44,6 +45,7 @@ RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
+import moe_tune as moe  # noqa: E402
 import runlock as rl  # noqa: E402
 import server_bench as sb  # noqa: E402
 
@@ -425,7 +427,8 @@ def info_nvidia():
     for l in out.splitlines():
         c = [x.strip() for x in l.split(",")]
         if len(c) >= 4 and c[0].isdigit():
-            gpus[int(c[0])] = {"nombre": c[1], "vram_gb": round(float(c[2]) / 1024), "driver": c[3]}
+            gpus[int(c[0])] = {"nombre": c[1], "vram_gb": round(float(c[2]) / 1024), "vram_mib": float(c[2]),
+                               "driver": c[3]}
     return gpus
 
 
@@ -965,6 +968,9 @@ def main():
                     help="do not write <machine>.share.json nor print the form instructions (measure.ps1 does it)")
     ap.add_argument("--wait", action="store_true",
                     help="if another measurement is running, wait until it ends (default: stop with a message)")
+    ap.add_argument("--tune-moe", action="store_true",
+                    help="for hybrid MoE models (--n-cpu-moe in models.txt), first find the lowest --n-cpu-moe that "
+                         "fits in VRAM on this machine and measure with it")
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
@@ -1078,6 +1084,8 @@ def main():
     log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
     log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
+    if a.tune_moe:
+        log(f"MoE tuning:  lowest --n-cpu-moe that fits at {max(depths)} context, leaving {moe.MARGEN_MIB} MiB of VRAM free")
     hacer_bench, hacer_srv = a.suite in ("bench", "all"), a.suite in ("server", "all")
     server_exe = None
     if hacer_srv:
@@ -1134,6 +1142,86 @@ def main():
         if modo == "1gpu":
             return ["-dev", d0["id"]]
         return ["-dev", f"{d0['id']}/{d1['id']}", "-sm", modo.replace("2gpu-", ""), "-ts", "1/1"]
+
+    def crear_telemetria(modo):
+        """Telemetria de la GPU para una corrida de llama-bench, o None si no se puede o no se pidio."""
+        if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
+            devs_tel = [d0] if modo == "1gpu" else [d0, d1]
+            tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
+            if not tel.iniciar():
+                aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
+                return None
+            return tel
+        if tarjetas_uso and not a.no_telemetry:
+            t_modo = tarjetas_uso[:1] if modo == "1gpu" else tarjetas_uso
+            tel = TelemetriaAMD(t_modo) if all(t_modo) and len(t_modo) == (1 if modo == "1gpu" else 2) else None
+            if tel is None or not tel.iniciar():
+                aviso("Could not read the AMD GPU sensors (amdgpu sysfs): no VRAM, power or temperature for this model.")
+                return None
+            return tel
+        return None
+
+    def ajustar_moe(m, modo, extra, env_m):
+        """Busca el --n-cpu-moe mas bajo que entra en la VRAM (moe_tune.py). Devuelve N o None."""
+        inicial = moe.valor(extra)
+        ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
+        devs_m = [d0] if modo == "1gpu" else [d0, d1]
+        idx = [int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_m]
+        total = sum(nvidia[i]["vram_mib"] for i in idx) if backend == "CUDA" and all(i in nvidia for i in idx) else None
+        if a.no_telemetry or total is None:
+            total = None
+            aviso("MoE tuning without NVIDIA telemetry: only a failed run counts as 'does not fit'. On Windows the "
+                  "driver may spill into shared memory instead of failing, so the result may be too low.")
+        log(f"Tuning --n-cpu-moe for {ident} (models.txt: {inicial}) ...")
+        evento("tune", name=m["nombre"], mode=modo, initial=inicial)
+
+        def probar(n):
+            cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
+                   "-n", "32", "-d", str(max(depths)), "-r", "1", "--progress", "-o", "json"] + moe.con_valor(extra, n)
+            crudo, ruta_log = salida / f"{ident}.tune-{n}.json", salida / f"{ident}.tune-{n}.log"
+            tel = crear_telemetria(modo) if total is not None else None
+            t0 = time.time()
+            try:
+                codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, False)
+            finally:
+                if tel:
+                    tel.detener()
+            try:
+                res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
+            except ValueError:
+                res = []
+            if codigo == 0 and not res:
+                codigo = -1
+            vram = [x[2] for x in tel.muestras if x[2] is not None] if tel else []
+            pico = max(vram) if vram else None
+            entra = moe.cabe(codigo, pico, total, len(devs_m))
+            tg = next((float(r["avg_ts"]) for r in res if int(r.get("n_gen", 0)) > 0), None)
+            partes = [("fits" if entra else "does not fit")]
+            if codigo != 0:
+                partes.append(f"llama-bench exit code {codigo}")
+            if pico is not None:
+                partes.append(f"peak VRAM {pico / 1024:.2f} of {total / 1024:.2f} GiB")
+            if tg is not None:
+                partes.append(f"tg {tg:.1f} tok/s")
+            log(f"   --n-cpu-moe {n}: " + ", ".join(partes) + f"  ({time.time() - t0:.0f} s)")
+            evento("tune_probe", name=m["nombre"], mode=modo, value=n, fits=entra, exit_code=codigo,
+                   peak_gib=round(pico / 1024, 2) if pico is not None else None, tg_tps=tg)
+            if codigo != 0:
+                archivar_fallo(crudo, ruta_log)
+            return entra
+
+        mejor, hechas = moe.buscar(probar, inicial)
+        with open(salida / "moe_tuning.json", "a", encoding="utf-8") as f:
+            f.write(json.dumps({"model": m["nombre"], "mode": modo, "initial": inicial, "best": mejor,
+                                "probes": {str(k): v for k, v in hechas.items()}}) + "\n")
+        evento("tuned", name=m["nombre"], mode=modo, initial=inicial, value=mejor)
+        if mejor is None:
+            error(f"{ident} does not fit even with --n-cpu-moe {moe.TOPE}.")
+        elif mejor != inicial:
+            log(f"Best for this machine: --n-cpu-moe {mejor} (models.txt has {inicial}; you can update it there)")
+        else:
+            log(f"Best for this machine: --n-cpu-moe {mejor}, the same as models.txt")
+        return mejor
 
     def medir_servidor(m, modo, eq, extra_txt, env_m, visible, args_txt):
         """Carga, TTFT y concurrencia con llama-server. Devuelve (filas, build, cuant) o None si falla."""
@@ -1208,6 +1296,14 @@ def main():
             else:
                 env_m.pop("GGML_CUDA_P2P", None)
             visible = NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])
+            if a.tune_moe and moe.valor(extra) is not None:
+                n_moe = ajustar_moe(m, modo, extra, env_m)
+                if n_moe is None:
+                    evento("fail", name=m["nombre"], mode=modo, reason="does not fit in VRAM with any --n-cpu-moe")
+                    fallos += 1
+                    continue
+                extra = moe.con_valor(extra, n_moe)
+                extra_txt = moe.con_valor_txt(extra_txt, n_moe)
             filas, filas_srv = [], []
             if hacer_bench:
                 cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
@@ -1217,19 +1313,7 @@ def main():
                 log("llama-bench " + " ".join(cmd[1:]))
                 evento("bench", name=m["nombre"], mode=modo)
                 t0 = time.time()
-                tel = None
-                if backend == "CUDA" and not a.no_telemetry and shutil.which("nvidia-smi"):
-                    devs_tel = [d0] if modo == "1gpu" else [d0, d1]
-                    tel = Telemetria(int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_tel)
-                    if not tel.iniciar():
-                        aviso("Could not sample the GPU with nvidia-smi: no VRAM, power or temperature for this model.")
-                        tel = None
-                elif tarjetas_uso and not a.no_telemetry:
-                    t_modo = tarjetas_uso[:1] if modo == "1gpu" else tarjetas_uso
-                    tel = TelemetriaAMD(t_modo) if all(t_modo) and len(t_modo) == (1 if modo == "1gpu" else 2) else None
-                    if tel is None or not tel.iniciar():
-                        aviso("Could not read the AMD GPU sensors (amdgpu sysfs): no VRAM, power or temperature for this model.")
-                        tel = None
+                tel = crear_telemetria(modo)
                 try:
                     codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live)
                 finally:

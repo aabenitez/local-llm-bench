@@ -153,6 +153,8 @@
         <div class="titulo" data-t="o_reps">Repeticiones</div>
         <label><input type="number" id="reps" min="1" max="10" value="5"> <span class="small muted" data-t="o_reps_hint">5 para comparar con otros equipos</span></label>
         <label><input type="checkbox" id="guardar" checked> <span data-t="o_save">Guardar en data/ (se ve en la página de resultados)</span></label>
+        <label><input type="checkbox" id="ajustar-moe"> <span data-t="o_tune">Ajustar --n-cpu-moe a este equipo</span>
+          <span class="small muted" data-t="o_tune_hint">(solo híbridos MoE; unos minutos de pruebas antes de medir)</span></label>
       </div>
     </div>
   </section>
@@ -204,7 +206,8 @@ const T = {
     c_size: "Tamaño", c_where: "Dónde corre", c_dl: "Descarga", c_last: "Último tg", c_note: "Nota", loading: "Cargando…",
     options: "Opciones", o_tests: "Pruebas", o_bench: "Velocidad (llama-bench)", o_server: "Como servidor (carga, primer token, usuarios)",
     o_all: "Las dos", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
-    o_save: "Guardar en data/ (se ve en la página de resultados)", progress: "Medición", stop: "Detener", r_mode: "Modo",
+    o_save: "Guardar en data/ (se ve en la página de resultados)", o_tune: "Ajustar --n-cpu-moe a este equipo",
+    o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
     r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
     start: "Iniciar medición", running: "Midiendo…",
     f_vram: "VRAM", f_tight: "VRAM (justo)", f_mix: "VRAM + RAM", f_ram: "CPU y RAM", f_no: "No entra", f_unknown: "¿?",
@@ -239,7 +242,8 @@ const T = {
     c_size: "Size", c_where: "Runs on", c_dl: "Download", c_last: "Last tg", c_note: "Note", loading: "Loading…",
     options: "Options", o_tests: "Tests", o_bench: "Speed (llama-bench)", o_server: "As a server (load, first token, users)",
     o_all: "Both", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
-    o_save: "Save in data/ (shows up in the results page)", progress: "Measurement", stop: "Stop", r_mode: "Mode",
+    o_save: "Save in data/ (shows up in the results page)", o_tune: "Tune --n-cpu-moe for this machine",
+    o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
     r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
     start: "Start measuring", running: "Measuring…",
     f_vram: "VRAM", f_tight: "VRAM (tight)", f_mix: "VRAM + RAM", f_ram: "CPU and RAM", f_no: "Does not fit", f_unknown: "?",
@@ -425,6 +429,7 @@ function opciones() {
     modes: [...document.querySelectorAll("input[name=modo]:checked")].map((c) => c.value),
     reps: Math.max(1, Math.min(10, parseInt($("reps").value, 10) || 5)),
     no_save: !$("guardar").checked,
+    tune_moe: $("ajustar-moe").checked,
   };
 }
 

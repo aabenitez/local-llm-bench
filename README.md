@@ -72,6 +72,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
+| `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
@@ -118,6 +119,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
+| `--tune-moe` | | For hybrid MoE models (`--n-cpu-moe` in `models.txt`), first finds the lowest `--n-cpu-moe` that fits in VRAM on this machine, with short probes at the longest context, and measures with it |
 | `--wait` | | If another measurement is running (console, panel or `measure.ps1`), waits until it ends. Without it, it stops with a message saying which one is running |
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
@@ -267,6 +269,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 - While it measures: model and phase, time, temperature, power and VRAM every second, and the results as they come
   out, compared with the previous run of the same model. **Stop** cuts the measurement (and llama-bench/llama-server).
 - It runs `tools/measure.py --events` with the selected models, so it saves the same files and the same way.
+- Optionally tunes `--n-cpu-moe` for this machine before measuring hybrid MoE models (`--tune-moe`).
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
@@ -358,7 +361,7 @@ They are the ones that show differences between processors and memory configurat
 
 - The first run downloads the models: about 250 GB with the full list. The load time of that run includes the download.
 - llama.cpp's `2gpu-tensor` mode is experimental: it does not support many MoE models or a quantized KV cache.
-- The `--n-cpu-moe` values are estimates and should be tuned for each machine.
+- The `--n-cpu-moe` values are estimates for a 24 GB GPU. `measure.py --tune-moe` finds the best one for each machine.
 
 ## License
 
