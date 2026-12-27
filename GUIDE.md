@@ -117,7 +117,10 @@ The options are the same as `measure.ps1`'s, in lowercase with hyphens (`--fa`, 
 It detects the GPUs with `llama-bench --list-devices`; `nvidia-smi` is only used, if present, for the driver, NVLink
 and the GPU telemetry: with NVIDIA it samples the GPU about 10 times per second while `llama-bench` runs and saves,
 for each row, the peak VRAM (`vram_gib`), the average power while reading and generating (`pp_power_w`, `tg_power_w`)
-and the highest temperature (`temp_max_c`). The page shows them in **Memory and power**. `--no-telemetry` turns it off.
+and the highest temperature (`temp_max_c`). It also reads why the GPU lowers its clocks (`clocks_throttle_reasons`) and
+saves the share of the measured time it did so because of heat or a hardware slowdown (`thermal_throttle_pct`) and because
+it reached its power limit (`power_cap_pct`, normal at full load). From 5 % of heat it warns that the result may be
+low, and the page marks the model. The page shows them in **Memory and power**. `--no-telemetry` turns it off.
 On Linux the same telemetry works with **AMD** GPUs (Vulkan or ROCm) without extra programs: it reads the `amdgpu`
 driver's sensors in `/sys/class/drm/cardN/device` (temperature, power, GPU use, VRAM + GTT). On an iGPU like the
 Radeon 780M the "VRAM" is the reserved VRAM plus the shared memory (GTT), and the power is the whole chip's (CPU included).

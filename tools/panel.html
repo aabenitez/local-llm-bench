@@ -222,6 +222,8 @@ const T = {
     model_of: "Modelo {0} de {1}: {2}", ph_bench: "midiendo con llama-bench", ph_server: "midiendo como servidor",
     ph_download: "descargando…", ph_prepare: "preparando (controles y lectura del equipo)…",
     t_time: "tiempo", t_temp: "temperatura", t_power: "potencia", t_vram: "VRAM", t_gpu: "uso GPU", t_phase: "fase",
+    t_clock: "frecuencia", lim_temp: "bajando por calor", lim_power: "en el límite de potencia",
+    thr_warn: "La GPU bajó la frecuencia por calor (o por la fuente) el {0} % del tiempo medido: el resultado puede estar bajo.",
     phase_pp: "lectura (pp)", phase_tg: "generación (tg)",
     done: "Listo: {0} bien, {1} con error, {2} salteados.", done_saved: " Guardado en data/.", stopped: "Medición detenida.",
     see: "Ver resultados", failed: "{0} ({1}) falló: {2}", skipped: "{0} salteado: {1}", min: "min", s: "s",
@@ -259,6 +261,8 @@ const T = {
     model_of: "Model {0} of {1}: {2}", ph_bench: "measuring with llama-bench", ph_server: "measuring as a server",
     ph_download: "downloading…", ph_prepare: "preparing (checks and reading the machine)…",
     t_time: "time", t_temp: "temperature", t_power: "power", t_vram: "VRAM", t_gpu: "GPU use", t_phase: "phase",
+    t_clock: "clocks", lim_temp: "slowing down from heat", lim_power: "at the power limit",
+    thr_warn: "The GPU lowered its clocks because of heat (or the power supply) during {0} % of the measured time: the result may be low.",
     phase_pp: "prompt (pp)", phase_tg: "generation (tg)",
     done: "Done: {0} ok, {1} failed, {2} skipped.", done_saved: " Saved in data/.", stopped: "Measurement stopped.",
     see: "See results", failed: "{0} ({1}) failed: {2}", skipped: "{0} skipped: {1}", min: "min", s: "s",
@@ -539,6 +543,7 @@ function pintarEstado(e) {
     if (L.power_w != null) tiles.append(tile(t("t_power"), `${L.power_w} W`));
     if (L.vram_gib != null) tiles.append(tile(t("t_vram"), `${L.vram_gib.toFixed(1)} GiB`));
     if (L.gpu_pct != null) tiles.append(tile(t("t_gpu"), `${Math.round(L.gpu_pct)} %`));
+    if (L.limited) tiles.append(tile(t("t_clock"), t("lim_" + L.limited), L.limited === "temp" ? "hot" : ""));
     if (L.phase) tiles.append(tile(t("t_phase"), t("phase_" + L.phase) + (L.benchmark ? ` · #${L.benchmark}` : "")));
   }
 
@@ -581,7 +586,11 @@ function pintarResultados(res) {
       const d = 100 * (tg0 / p.tg_tps - 1);
       vs = el("span", { class: Math.abs(d) < 3 ? "" : d > 0 ? "up" : "down", title: p.date, text: `${d >= 0 ? "+" : ""}${d.toFixed(1)} %` });
     }
-    const vram = mx("vram_gib"), w = mx("tg_power_w"), temp = mx("temp_max_c");
+    const vram = mx("vram_gib"), w = mx("tg_power_w"), temp = mx("temp_max_c"), thr = mx("thermal_throttle_pct");
+    const celdaTemp = el("td", { class: "num", text: temp == null ? "—" : `${Math.round(temp)} °C` });
+    if (thr != null && thr >= 5) {     // mismo umbral que AVISO_TERMICO_PCT en measure.py
+      celdaTemp.append(el("span", { class: "down", title: t("thr_warn", thr), text: " ⚠" }));
+    }
     tb.append(el("tr", {},
       el("td", { class: "nombre" }, r.visible, el("small", { text: `${r.quant} · ${gb(r.size_gib)}` })),
       el("td", { class: "small", text: largo ? `${r.mode} · ${filas[0].depth / 1024}k` : r.mode }),
@@ -589,7 +598,7 @@ function pintarResultados(res) {
       el("td", { class: "num", text: v("pp_tps") }),
       el("td", { class: "num", text: vram == null ? "—" : `${vram.toFixed(1)} GiB` }),
       el("td", { class: "num", text: w == null ? "—" : `${Math.round(w)} W` }),
-      el("td", { class: "num", text: temp == null ? "—" : `${Math.round(temp)} °C` }),
+      celdaTemp,
       el("td", { class: "num" }, vs)));
   }
 }

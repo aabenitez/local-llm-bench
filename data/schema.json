@@ -89,7 +89,9 @@
         "vram_gib": { "type": ["number", "null"], "minimum": 0, "description": "Peak VRAM used by llama-bench for this row (GiB, summed over the GPUs used, minus what was already in use). Optional." },
         "pp_power_w": { "type": ["number", "null"], "minimum": 0, "description": "Average GPU power during the prompt runs (W, summed over the GPUs used). Optional." },
         "tg_power_w": { "type": ["number", "null"], "minimum": 0, "description": "Average GPU power during the generation runs (W, summed over the GPUs used). Optional." },
-        "temp_max_c": { "type": ["number", "null"], "description": "Highest GPU temperature during this row (C). Optional." }
+        "temp_max_c": { "type": ["number", "null"], "description": "Highest GPU temperature during this row (C). Optional." },
+        "thermal_throttle_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100, "description": "Share of the measured time (%) in which the GPU lowered its clocks because of temperature or a hardware slowdown such as the power supply (nvidia-smi clock event reasons). Above a few % the result may be low. Optional." },
+        "power_cap_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100, "description": "Share of the measured time (%) in which the GPU lowered its clocks because it reached its power limit. Normal at full load. Optional." }
       }
     },
     "server_measurement": {
