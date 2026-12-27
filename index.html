@@ -86,6 +86,12 @@
   #servidor th.grp { text-align: center; border-bottom: 0; }
   .h2b { margin-top: 24px; }
   .qdet { margin-top: 14px; }
+  .qctl { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 6px 0 10px; font-size: .88rem; color: var(--muted); }
+  .qctl select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; margin-left: 6px; }
+  .qkey { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 0; font-size: .82rem; color: var(--muted); }
+  .qkey span { display: inline-flex; align-items: center; gap: 6px; }
+  .chart text.qlab { fill: var(--fg); font-size: 11.5px; }
+  .chart .front { stroke: var(--muted); stroke-dasharray: 5 4; fill: none; stroke-width: 1.5; }
   .qdet ul { margin: 8px 0 0; padding-left: 20px; max-width: 70em; }
   .qdet li { margin: 4px 0; }
   .qdet b { color: var(--fg); }
@@ -152,6 +158,14 @@
         <tbody id="tabla-q"></tbody>
       </table>
     </div>
+    <h2 class="h2b" data-i18n="q_vs_title">Velocidad frente a calidad</h2>
+    <p class="sub" data-i18n="q_vs_sub"></p>
+    <div class="qctl">
+      <label><span data-i18n="q_y">Calidad</span><select id="q-eje"></select></label>
+      <label><span data-i18n="q_x">Velocidad</span><select id="q-ctx"></select></label>
+    </div>
+    <div class="chart" id="chart-q"></div>
+    <p class="qkey" id="q-key"></p>
     <details class="qdet">
       <summary data-i18n="q_how">Qué mide cada prueba y cómo leer los resultados</summary>
       <ul>
@@ -318,6 +332,7 @@
       q_title: 'Calidad de las respuestas',
       th_ppl: 'Perplejidad',
       long_title: 'Contextos largos', long_sub: 'Velocidad con 32k, 64k y 128k tokens ya en el contexto (llama-bench -d, flash attention activado), hasta el contexto con el que se entrenó cada modelo. Si con la caché KV normal (f16) no entra en la VRAM, se mide con caché q8_0. «—»: no entra o el modelo no admite tanto contexto. Se mide con measure.py --suite long. En los híbridos MoE, la columna --n-cpu-moe dice cuántas capas dejan sus expertos en la CPU en cada contexto (más contexto necesita más VRAM para la caché KV).', g_long_tg: 'Generación (tok/s)', g_long_pp: 'Lectura del prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Caché KV', kv_from: 'desde {d}', aria_long: 'Tokens por segundo al generar con 16k, 32k, 64k y 128k de contexto',
+      q_vs_title: 'Velocidad frente a calidad', q_vs_sub: 'Cada punto es un modelo de este equipo: más a la derecha genera más rápido y más arriba acierta más. La línea punteada une la frontera: los modelos a los que ningún otro supera en velocidad y en calidad a la vez; los que quedan debajo tienen una opción mejor. La velocidad usa escala logarítmica. No aparecen los modelos con resultados de calidad poco fiables.', q_y: 'Calidad', q_x: 'Velocidad', q_avg: 'Promedio de las 4 pruebas', ax_q: 'Aciertos (%)', ax_log: 'escala logarítmica', lg_gpu: 'entero en la GPU', lg_hib: 'híbrido CPU + GPU (--n-cpu-moe)', lg_front: 'frontera', aria_q: 'Velocidad de generación frente a porcentaje de aciertos, por modelo',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
       srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
       th_load: 'Carga',
@@ -384,6 +399,7 @@
       q_title: 'Answer quality',
       th_ppl: 'Perplexity',
       long_title: 'Long contexts', long_sub: 'Speed with 32k, 64k and 128k tokens already in the context (llama-bench -d, flash attention on), up to the context each model was trained with. If it does not fit in VRAM with the normal KV cache (f16), it is measured with a q8_0 cache. "—": it does not fit, or the model does not support that much context. Measured with measure.py --suite long. For MoE hybrids, the --n-cpu-moe column shows how many layers keep their experts on the CPU at each context (more context needs more VRAM for the KV cache).', g_long_tg: 'Generation (tok/s)', g_long_pp: 'Prompt processing (tok/s)', th_vram_max: 'Peak VRAM', th_kv: 'KV cache', kv_from: 'from {d}', aria_long: 'Tokens per second when generating with 16k, 32k, 64k and 128k of context',
+      q_vs_title: 'Speed vs. quality', q_vs_sub: 'Each dot is a model on this machine: further right generates faster and higher up scores better. The dashed line joins the frontier: the models that no other beats in both speed and quality at once; those below it have a better option. Speed uses a logarithmic scale. Models with unreliable quality results are not shown.', q_y: 'Quality', q_x: 'Speed', q_avg: 'Average of the 4 tests', ax_q: 'Accuracy (%)', ax_log: 'logarithmic scale', lg_gpu: 'entirely on the GPU', lg_hib: 'CPU + GPU hybrid (--n-cpu-moe)', lg_front: 'frontier', aria_q: 'Generation speed vs. accuracy, by model',
       srv_title: 'As a server: load time, first response and several users',
       srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
       th_load: 'Load',
@@ -450,6 +466,7 @@
       q_title: 'Qualidade das respostas',
       th_ppl: 'Perplexidade',
       long_title: 'Contextos longos', long_sub: 'Velocidade com 32k, 64k e 128k tokens já no contexto (llama-bench -d, flash attention ativado), até o contexto com que cada modelo foi treinado. Se não couber na VRAM com o cache KV normal (f16), é medido com cache q8_0. «—»: não cabe ou o modelo não suporta tanto contexto. Medido com measure.py --suite long. Nos híbridos MoE, a coluna --n-cpu-moe mostra quantas camadas deixam seus especialistas na CPU em cada contexto (mais contexto precisa de mais VRAM para o cache KV).', g_long_tg: 'Geração (tok/s)', g_long_pp: 'Leitura do prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Cache KV', kv_from: 'a partir de {d}', aria_long: 'Tokens por segundo ao gerar com 16k, 32k, 64k e 128k de contexto',
+      q_vs_title: 'Velocidade versus qualidade', q_vs_sub: 'Cada ponto é um modelo deste equipamento: mais à direita gera mais rápido e mais acima acerta mais. A linha tracejada une a fronteira: os modelos que nenhum outro supera em velocidade e qualidade ao mesmo tempo; os que ficam abaixo têm uma opção melhor. A velocidade usa escala logarítmica. Modelos com resultados de qualidade pouco confiáveis não aparecem.', q_y: 'Qualidade', q_x: 'Velocidade', q_avg: 'Média dos 4 testes', ax_q: 'Acertos (%)', ax_log: 'escala logarítmica', lg_gpu: 'inteiro na GPU', lg_hib: 'híbrido CPU + GPU (--n-cpu-moe)', lg_front: 'fronteira', aria_q: 'Velocidade de geração versus porcentagem de acertos, por modelo',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
       srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
       th_load: 'Carga',
@@ -516,6 +533,7 @@
       q_title: 'Qualität der Antworten',
       th_ppl: 'Perplexität',
       long_title: 'Lange Kontexte', long_sub: 'Geschwindigkeit mit 32k, 64k und 128k Tokens bereits im Kontext (llama-bench -d, Flash Attention an), bis zu dem Kontext, mit dem jedes Modell trainiert wurde. Passt es mit dem normalen KV-Cache (f16) nicht in den VRAM, wird mit q8_0-Cache gemessen. „—“: passt nicht oder das Modell unterstützt so viel Kontext nicht. Gemessen mit measure.py --suite long. Bei MoE-Hybriden zeigt die Spalte --n-cpu-moe, wie viele Schichten ihre Experten bei jedem Kontext auf der CPU lassen (mehr Kontext braucht mehr VRAM für den KV-Cache).', g_long_tg: 'Generierung (tok/s)', g_long_pp: 'Prompt-Verarbeitung (tok/s)', th_vram_max: 'Max. VRAM', th_kv: 'KV-Cache', kv_from: 'ab {d}', aria_long: 'Tokens pro Sekunde beim Generieren mit 16k, 32k, 64k und 128k Kontext',
+      q_vs_title: 'Geschwindigkeit vs. Qualität', q_vs_sub: 'Jeder Punkt ist ein Modell auf diesem Rechner: weiter rechts generiert schneller, weiter oben trifft öfter. Die gestrichelte Linie verbindet die Grenze: die Modelle, die kein anderes zugleich in Geschwindigkeit und Qualität übertrifft; darunter liegende haben eine bessere Alternative. Die Geschwindigkeit ist logarithmisch skaliert. Modelle mit unzuverlässigen Qualitätswerten werden nicht gezeigt.', q_y: 'Qualität', q_x: 'Geschwindigkeit', q_avg: 'Mittel der 4 Tests', ax_q: 'Trefferquote (%)', ax_log: 'logarithmische Skala', lg_gpu: 'komplett auf der GPU', lg_hib: 'CPU-GPU-Hybrid (--n-cpu-moe)', lg_front: 'Grenze', aria_q: 'Generierungsgeschwindigkeit vs. Trefferquote, je Modell',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
       srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
       th_load: 'Laden',
@@ -582,6 +600,7 @@
       q_title: 'Qualité des réponses',
       th_ppl: 'Perplexité',
       long_title: 'Contextes longs', long_sub: 'Vitesse avec 32k, 64k et 128k tokens déjà dans le contexte (llama-bench -d, flash attention activé), jusqu’au contexte avec lequel chaque modèle a été entraîné. S’il ne tient pas en VRAM avec le cache KV normal (f16), il est mesuré avec un cache q8_0. « — » : ne tient pas, ou le modèle n’accepte pas autant de contexte. Mesuré avec measure.py --suite long. Pour les hybrides MoE, la colonne --n-cpu-moe indique combien de couches laissent leurs experts sur le CPU à chaque contexte (plus de contexte demande plus de VRAM pour le cache KV).', g_long_tg: 'Génération (tok/s)', g_long_pp: 'Lecture du prompt (tok/s)', th_vram_max: 'VRAM max.', th_kv: 'Cache KV', kv_from: 'dès {d}', aria_long: 'Tokens par seconde en génération avec 16k, 32k, 64k et 128k de contexte',
+      q_vs_title: 'Vitesse contre qualité', q_vs_sub: 'Chaque point est un modèle sur cette machine : plus à droite, il génère plus vite ; plus haut, il obtient de meilleurs scores. La ligne pointillée relie la frontière : les modèles qu’aucun autre ne dépasse à la fois en vitesse et en qualité ; ceux en dessous ont une meilleure option. La vitesse est en échelle logarithmique. Les modèles aux résultats de qualité peu fiables ne sont pas affichés.', q_y: 'Qualité', q_x: 'Vitesse', q_avg: 'Moyenne des 4 tests', ax_q: 'Réussite (%)', ax_log: 'échelle logarithmique', lg_gpu: 'entièrement sur le GPU', lg_hib: 'hybride CPU + GPU (--n-cpu-moe)', lg_front: 'frontière', aria_q: 'Vitesse de génération contre taux de réussite, par modèle',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
       srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
       th_load: 'Chargement',
@@ -648,6 +667,7 @@
       q_title: 'जवाबों की गुणवत्ता',
       th_ppl: 'पर्प्लेक्सिटी',
       long_title: 'लंबे कॉन्टेक्स्ट', long_sub: 'कॉन्टेक्स्ट में पहले से 32k, 64k और 128k टोकन होने पर गति (llama-bench -d, flash attention चालू), उस कॉन्टेक्स्ट तक जिस पर हर मॉडल प्रशिक्षित हुआ। सामान्य KV कैश (f16) के साथ VRAM में न समाए तो q8_0 कैश से मापा जाता है। "—": नहीं समाता, या मॉडल इतना कॉन्टेक्स्ट सपोर्ट नहीं करता। measure.py --suite long से मापा गया। MoE हाइब्रिड मॉडलों में --n-cpu-moe कॉलम बताता है कि हर कॉन्टेक्स्ट पर कितनी लेयर अपने एक्सपर्ट CPU पर रखती हैं (ज़्यादा कॉन्टेक्स्ट के लिए KV कैश को ज़्यादा VRAM चाहिए)।', g_long_tg: 'जनरेशन (tok/s)', g_long_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', th_vram_max: 'अधिकतम VRAM', th_kv: 'KV कैश', kv_from: '{d} से', aria_long: '16k, 32k, 64k और 128k कॉन्टेक्स्ट के साथ जनरेट करते समय टोकन प्रति सेकंड',
+      q_vs_title: 'गति बनाम गुणवत्ता', q_vs_sub: 'हर बिंदु इस मशीन का एक मॉडल है: जितना दाईं ओर, उतनी तेज़ जनरेशन; जितना ऊपर, उतने ज़्यादा सही जवाब। बिंदीदार रेखा सीमा (फ्रंटियर) को जोड़ती है: वे मॉडल जिन्हें कोई दूसरा मॉडल गति और गुणवत्ता दोनों में एक साथ पीछे नहीं छोड़ता; इसके नीचे वालों के लिए बेहतर विकल्प मौजूद है। गति लघुगणकीय पैमाने पर है। जिन मॉडलों के गुणवत्ता नतीजे भरोसेमंद नहीं हैं, वे नहीं दिखाए गए।', q_y: 'गुणवत्ता', q_x: 'गति', q_avg: '4 टेस्ट का औसत', ax_q: 'सही जवाब (%)', ax_log: 'लघुगणकीय पैमाना', lg_gpu: 'पूरा GPU पर', lg_hib: 'CPU + GPU हाइब्रिड (--n-cpu-moe)', lg_front: 'सीमा', aria_q: 'हर मॉडल की जनरेशन गति बनाम सही जवाबों का प्रतिशत',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
       srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
       th_load: 'लोड',
@@ -714,6 +734,7 @@
       q_title: '回答质量',
       th_ppl: '困惑度',
       long_title: '长上下文', long_sub: '上下文中已有 32k、64k 和 128k 个 token 时的速度（llama-bench -d，开启 flash attention），最多到每个模型训练时的上下文长度。如果使用普通 KV 缓存（f16）放不进显存，则改用 q8_0 缓存测量。“—”：放不下，或模型不支持这么长的上下文。用 measure.py --suite long 测量。对于 MoE 混合模型，--n-cpu-moe 列显示每个上下文下有多少层的专家留在 CPU 上（上下文越长，KV 缓存需要的显存越多）。', g_long_tg: '生成 (tok/s)', g_long_pp: '提示处理 (tok/s)', th_vram_max: '最大显存', th_kv: 'KV 缓存', kv_from: '从 {d} 起', aria_long: '在 16k、32k、64k 和 128k 上下文下生成时的每秒 token 数',
+      q_vs_title: '速度与质量', q_vs_sub: '每个点是本机上的一个模型：越靠右生成越快，越靠上正确率越高。虚线连接的是前沿：没有其他模型能在速度和质量上同时胜过它们；位于虚线下方的模型都有更好的选择。速度采用对数刻度。质量结果不可靠的模型不显示。', q_y: '质量', q_x: '速度', q_avg: '4 项测试的平均值', ax_q: '正确率 (%)', ax_log: '对数刻度', lg_gpu: '完全在 GPU 上', lg_hib: 'CPU + GPU 混合 (--n-cpu-moe)', lg_front: '前沿', aria_q: '各模型的生成速度与正确率',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
       srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
       th_load: '加载',
@@ -1144,6 +1165,7 @@
     }).filter((f) => Object.keys(f.q).length);
     card.hidden = !filas.length;
     if (!filas.length) return;
+    prepararQ();
     const fiable = (r) => r && !r.unreliable;
     const best = Object.fromEntries(TESTS.filter((k) => k !== 'ppl').map((k) => [k, Math.max(...filas.map((f) => fiable(f.q[k]) ? +f.q[k].score : -1))]));
     filas.sort((a, b) => (fiable(b.q.mmlu) ? +b.q.mmlu.score : -1) - (fiable(a.q.mmlu) ? +a.q.mmlu.score : -1));
@@ -1161,6 +1183,124 @@
       });
       return tr;
     }));
+  }
+
+  // Velocidad (x, escala logaritmica) frente a calidad (y) de los modelos del equipo actual,
+  // con la frontera de Pareto: los modelos a los que ninguno supera en las dos cosas a la vez
+  const Q_TESTS = ['hellaswag', 'winogrande', 'mmlu', 'arc'];
+  const Q_NOMBRE = { hellaswag: 'HellaSwag', winogrande: 'Winogrande', mmlu: 'MMLU', arc: 'ARC-C' };
+  let qEje = 'avg', qCtx = 0;
+
+  function puntosQ() {
+    return models.filter((m) => !hidden.has(m.name) && m.tg[qCtx] != null).map((m) => {
+      const rs = allQ.filter((r) => r.model === m.name && r.quant === m.quant && Q_TESTS.includes(r.test));
+      if (rs.some((r) => r.unreliable)) return null;
+      const by = Object.fromEntries(rs.map((r) => [r.test, +r.score]));
+      const q = qEje === 'avg' ? (Q_TESTS.every((k) => by[k] != null) ? mean(Q_TESTS.map((k) => by[k])) : null) : by[qEje];
+      if (q == null) return null;
+      return { m, x: m.tg[qCtx], y: q, hib: DEPTHS.some((d) => m.ncmoe[d] != null) };
+    }).filter(Boolean);
+  }
+
+  // De mas rapido a mas lento: entra el que acierta mas que todos los mas rapidos
+  function fronteraQ(ps) {
+    const f = []; let best = -Infinity;
+    ps.slice().sort((a, b) => b.x - a.x || b.y - a.y).forEach((p) => { if (p.y > best) { f.push(p); best = p.y; } });
+    return f;
+  }
+
+  function prepararQ() {
+    const eje = document.getElementById('q-eje'), ctx = document.getElementById('q-ctx');
+    eje.replaceChildren(...[['avg', t('q_avg')]].concat(Q_TESTS.map((k) => [k, Q_NOMBRE[k]])).map(([v, s]) => {
+      const o = el('option', { value: v }, s); return o;
+    }));
+    ctx.replaceChildren(...[0, 16384].map((d) => el('option', { value: d }, 'tg · ' + depthLabel(d))));
+    eje.value = qEje; ctx.value = String(qCtx);
+    eje.onchange = () => { qEje = eje.value; qualityChart(document.getElementById('chart-q')); };
+    ctx.onchange = () => { qCtx = +ctx.value; qualityChart(document.getElementById('chart-q')); };
+    const punto = (hib) => {
+      const s = svg('svg', { width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' });
+      s.appendChild(svg('circle', { cx: 6, cy: 6, r: hib ? 4 : 5, fill: hib ? 'none' : 'var(--muted)', stroke: 'var(--muted)', 'stroke-width': hib ? 2 : 0 }));
+      return s;
+    };
+    const linea = svg('svg', { width: 22, height: 12, viewBox: '0 0 22 12', 'aria-hidden': 'true' });
+    linea.appendChild(svg('line', { class: 'front', x1: 1, x2: 21, y1: 6, y2: 6, stroke: 'var(--muted)', 'stroke-dasharray': '5 4', 'stroke-width': 1.5 }));
+    const item = (ico, txt) => { const s = el('span'); s.append(ico, txt); return s; };
+    document.getElementById('q-key').replaceChildren(item(punto(false), t('lg_gpu')), item(punto(true), t('lg_hib')), item(linea, t('lg_front')));
+  }
+
+  function qualityChart(host) {
+    host.replaceChildren();
+    const ps = puntosQ();
+    if (!ps.length) { host.appendChild(el('p', { class: 'sub' }, t('no_sel'))); return; }
+    const W = Math.max(280, host.clientWidth), H = 330, mt = 24, mb = 46, mr = 16, ml = 40;
+    const xs = ps.map((p) => p.x), ys = ps.map((p) => p.y);
+    const lo = Math.min(...xs) / 1.25, hi = Math.max(...xs) * 1.25;
+    const xt = [];
+    for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) [1, 2, 5].forEach((k) => { const v = k * 10 ** e; if (v >= lo && v <= hi) xt.push(v); });
+    const paso = Math.max(...ys) - Math.min(...ys) > 30 ? 10 : 5;
+    const ylo = Math.floor((Math.min(...ys) - 2) / paso) * paso, yhi = Math.ceil((Math.max(...ys) + 2) / paso) * paso;
+    const yt = []; for (let v = ylo; v <= yhi + 1e-9; v += paso) yt.push(v);
+    const x = (v) => ml + (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * (W - ml - mr);
+    const y = (v) => H - mb - (v - ylo) / (yhi - ylo) * (H - mb - mt);
+    const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': t('aria_q') });
+    const txt = (attrs, s) => { const n = svg('text', attrs); n.textContent = s; root.appendChild(n); return n; };
+    yt.forEach((v) => {
+      root.appendChild(svg('line', { class: 'gridline', x1: ml, x2: W - mr, y1: y(v), y2: y(v) }));
+      txt({ x: ml - 8, y: y(v) + 4, 'text-anchor': 'end' }, f0(v));
+    });
+    xt.forEach((v) => {
+      root.appendChild(svg('line', { class: 'gridline', x1: x(v), x2: x(v), y1: mt, y2: H - mb }));
+      txt({ x: x(v), y: H - mb + 18, 'text-anchor': 'middle' }, f0(v));
+    });
+    const nombreEje = qEje === 'avg' ? t('q_avg') : Q_NOMBRE[qEje];
+    txt({ x: (ml + W - mr) / 2, y: H - 6, 'text-anchor': 'middle' }, `tg · ${depthLabel(qCtx)} (tok/s, ${t('ax_log')})`);
+    txt({ x: ml - 30, y: 12, 'text-anchor': 'start' }, `${t('ax_q')} · ${nombreEje}`);
+    const fr = fronteraQ(ps);
+    if (fr.length > 1) {
+      root.appendChild(svg('polyline', { class: 'front', points: fr.slice().reverse().map((p) => `${x(p.x)},${y(p.y)}`).join(' ') }));
+    }
+    const tip = el('div', { class: 'tip' }); tip.hidden = true;
+    const showTip = (p) => {
+      tip.replaceChildren(el('div', null, p.m.name),
+        el('div', { class: 'm' }, 'tg · ' + depthLabel(qCtx)), el('div', { class: 'v' }, f2(p.x) + ' tok/s'),
+        el('div', { class: 'm' }, nombreEje), el('div', { class: 'v' }, f1(p.y) + ' %'),
+        el('div', { class: 'm' }, (p.hib ? t('lg_hib') : t('lg_gpu')) + (fr.includes(p) ? ' · ' + t('lg_front') : '')));
+      tip.hidden = false;
+      const k = host.clientWidth / W, tw = tip.offsetWidth;
+      let left = x(p.x) * k + 12; if (left + tw > host.clientWidth) left = x(p.x) * k - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px';
+      tip.style.top = Math.max(0, y(p.y) * k - 24) + 'px';
+    };
+    ps.forEach((p) => {
+      const cx = x(p.x), cy = y(p.y);
+      root.appendChild(p.hib
+        ? svg('circle', { cx, cy, r: 5, fill: 'var(--panel)', stroke: p.m.color, 'stroke-width': 2.5 })
+        : svg('circle', { cx, cy, r: 6, fill: p.m.color, stroke: 'var(--panel)', 'stroke-width': 1.5 }));
+    });
+    // Nombres solo en la frontera (son los que conviene mirar); el resto, con el mouse
+    // Si dos nombres quedan muy cerca, los separa hacia abajo y une cada uno con su punto
+    const labs = fr.map((p) => ({ p, ly: y(p.y) - 8 })).sort((a, b) => a.ly - b.ly);
+    labs.forEach((l, i) => { if (i && l.ly < labs[i - 1].ly + 14) l.ly = labs[i - 1].ly + 14; });
+    labs.forEach(({ p, ly }) => {
+      // A la izquierda del punto si el nombre no entra a la derecha (~6,4 px por caracter)
+      const der = x(p.x) + 14 + p.m.name.length * 6.4 > W - mr, lx = x(p.x) + (der ? -12 : 12);
+      if (Math.abs(ly + 4 - y(p.y)) > 9) {
+        root.appendChild(svg('line', { class: 'gridline', x1: x(p.x), y1: y(p.y), x2: lx, y2: ly - 4 }));
+      }
+      txt({ class: 'qlab', x: lx + (der ? -2 : 2), y: ly, 'text-anchor': der ? 'end' : 'start' }, p.m.name);
+    });
+    ps.forEach((p) => {
+      const hit = svg('circle', { cx: x(p.x), cy: y(p.y), r: 12, fill: 'transparent', tabindex: 0,
+        'aria-label': `${p.m.name}: ${f2(p.x)} tok/s, ${f1(p.y)} %` });
+      hit.addEventListener('pointerenter', () => showTip(p));
+      hit.addEventListener('pointerdown', () => showTip(p));
+      hit.addEventListener('focus', () => showTip(p));
+      hit.addEventListener('pointerleave', () => { tip.hidden = true; });
+      hit.addEventListener('blur', () => { tip.hidden = true; });
+      root.appendChild(hit);
+    });
+    host.append(root, tip);
   }
 
   // ms -> "42 ms" o "1,19 s"
@@ -1262,6 +1402,7 @@
         ctx: (u) => u === 1 ? t('user_1') : t('users_n', { n: u }),
       });
     }
+    if (!document.getElementById('calidad').hidden) qualityChart(document.getElementById('chart-q'));
     if (!document.getElementById('energia').hidden) {
       scatterChart(document.getElementById('chart-vram'), vramTotal(equipos.find((x) => x.id === current)));
     }

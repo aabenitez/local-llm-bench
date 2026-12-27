@@ -249,7 +249,8 @@ python tools/quality.py --tests mmlu,arc --force   # medir de nuevo
 Los archivos de prueba (unos 13,5 MB) se descargan la primera vez en `results/datasets/` y se verifican con SHA256.
 Son pruebas de opción múltiple que se califican con las probabilidades del modelo, pensadas para modelos base: en modelos
 instruct o de razonamiento sirven como indicador general y, sobre todo, para comparar cuantizaciones del mismo modelo.
-La página las muestra en **Calidad de las respuestas**. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
+La página las muestra en **Calidad de las respuestas**, con un gráfico de **velocidad frente a calidad** del equipo elegido
+que marca la frontera: los modelos a los que ningún otro supera en las dos cosas a la vez. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
 
 ### 9. Panel de control en el navegador: `tools/panel.py`
 
