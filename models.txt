@@ -46,8 +46,9 @@ qwen3-coder-30b-q4 | unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF:Q4_K_M | Qwen/Qwe
 
 # --- GPU + CPU/RAM hybrids: here the 7800X3D vs 9950X3D difference shows ------
 #  With 1 GPU part of the MoE experts run on the CPU. With 2 GPUs (48 GB) more
-#  layers fit in VRAM (args_2gpu). Adjust --n-cpu-moe if memory is left over or short.
-qwen3-30b-a3b-q8 | unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q8_0    | Qwen/Qwen3-30B-A3B-Instruct-2507            | 32768 | 32 | --n-cpu-moe 20 | 1 | -
+#  layers fit in VRAM (args_2gpu). Adjust --n-cpu-moe if memory is left over or short,
+#  or let measure.py --tune-moe find it (16 for qwen3-30b-a3b-q8 was found that way on a 3090).
+qwen3-30b-a3b-q8 | unsloth/Qwen3-30B-A3B-Instruct-2507-GGUF:Q8_0    | Qwen/Qwen3-30B-A3B-Instruct-2507            | 32768 | 32 | --n-cpu-moe 16 | 1 | -
 gpt-oss-120b     | ggml-org/gpt-oss-120b-GGUF                       | openai/gpt-oss-120b                         | 32768 | 64 | --n-cpu-moe 26 | 1 | --n-cpu-moe 12
 
 # --- Only with 2x RTX 3090 (48 GB of VRAM) --------------------------------------

@@ -40,6 +40,11 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
   y la velocidad de la RAM tampoco cambia nada (se comprobó en la 3090 midiendo a 4800 y a 6000 MT/s).
 - **Los modelos híbridos** (`qwen3-30b-a3b-q8`, `gpt-oss-120b`, `glm-4.5-air-q4`) usan `--n-cpu-moe` y dejan parte de los expertos MoE en la CPU y la RAM DDR5.
   Ahí se ven las diferencias de CPU, de cantidad de núcleos y de ancho de banda de RAM.
+  El valor de `--n-cpu-moe` en `models.txt` es estimado. `python tools/measure.py --only qwen3-30b-a3b-q8 --tune-moe`
+  primero busca el valor más bajo que entra en tu VRAM: corre pruebas cortas de llama-bench al contexto más largo
+  (16k), mira el pico de VRAM con nvidia-smi (dejando 512 MiB libres) y después mide con el valor encontrado.
+  Cuanto más bajo, más parte del modelo corre en la GPU y más rápido va. Tarda unos minutos por modelo; las
+  pruebas quedan en `results/quick/<fecha>_<equipo>/moe_tuning.json`. Si el valor cambia, podés actualizarlo en `models.txt`.
 - `gpt-oss-120b` y `glm-4.5-air-q4` necesitan **64 GB de RAM**. Con 32 GB se saltan automáticamente.
 - Si un modelo falla por falta de memoria (`out of memory` en el log de `results/quick/<fecha>_<equipo>/<modelo>.log`),
   probá alguna de estas opciones en `models.txt`:

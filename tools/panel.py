@@ -226,6 +226,8 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
         argv.append("--no-save")
     if pedido.get("wait"):
         argv.append("--wait")
+    if pedido.get("tune_moe"):
+        argv.append("--tune-moe")
     return argv, None
 
 
@@ -303,7 +305,7 @@ class Corrida:
             e["busy"] = ev.get("holder") or {}
         elif t == "model":
             e["current"], e["phase"], e["live"] = ev, None, None
-        elif t in ("bench", "server", "download"):
+        elif t in ("bench", "server", "download", "tune"):
             e["phase"] = {"what": t, "mode": ev.get("mode")}
             if t == "download":
                 e["downloads"].append(ev.get("name"))
