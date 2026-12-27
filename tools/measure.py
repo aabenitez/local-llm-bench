@@ -21,6 +21,7 @@ Examples:
   python tools/measure.py --modes "1gpu 2gpu-layer"
   python tools/measure.py --suite server                  # load time, time to first token and concurrency (llama-server)
   python tools/measure.py --only qwen3-30b-a3b-q8 --tune-moe   # first finds the best --n-cpu-moe for this machine
+  python tools/measure.py --only gpt-oss-20b --suite long      # long contexts: 32k, 64k and 128k
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
 
 Only uses the Python 3.8+ standard library.
@@ -45,6 +46,7 @@ RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
+import gguf_meta as gm  # noqa: E402
 import moe_tune as moe  # noqa: E402
 import runlock as rl  # noqa: E402
 import server_bench as sb  # noqa: E402
@@ -92,6 +94,9 @@ NOTA_VRAM = ("Modelo completo en la VRAM, salvo los que tienen -ncmoe en el camp
 NOTAS_2GPU = ["Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs. En el modo tensor la cache KV va "
               "siempre en f16 (no admite -ctk/-ctv).",
               "Los flags por modelo salen de la columna args_2gpu de models.txt cuando existe."]
+# Contextos largos (--suite long): hasta el contexto con el que se entreno cada modelo
+LARGOS = (32768, 65536, 131072)
+KV_Q8 = ["-ctk", "q8_0", "-ctv", "q8_0"]
 MODOS_VALIDOS = ("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")
 MODO_TXT = {"1gpu": "1 GPU", "2gpu-layer": "reparto por capas", "2gpu-tensor": "paralelismo de tensores",
             "2gpu-row": "reparto por filas"}
@@ -230,6 +235,28 @@ def dir_cache_hf():
     if os.environ.get("HF_HOME"):
         return Path(os.environ["HF_HOME"]) / "hub"
     return Path.home() / ".cache" / "huggingface" / "hub"
+
+
+def archivo_gguf(repo_cuant, cache=None):
+    """Ruta del GGUF del modelo en la cache de Hugging Face (la primera parte si esta dividido), o None."""
+    repo, _, cuant = repo_cuant.partition(":")
+    snaps = (cache or dir_cache_hf()) / ("models--" + repo.replace("/", "--")) / "snapshots"
+    if not snaps.is_dir():
+        return None
+    cuant = cuant.lower()
+    cands = sorted(g for g in snaps.rglob("*.gguf") if "mmproj" not in g.name.lower() and cuant in g.name.lower())
+    return cands[0] if cands else None
+
+
+def profundidades_largas(ctx_max):
+    """Las profundidades de LARGOS hasta el contexto entrenado (todas si no se conoce). Con 128k en un modelo
+    de 131072 tokens, el prompt y la respuesta pasan unos cientos de tokens: llama.cpp solo avisa."""
+    return [d for d in LARGOS if not ctx_max or d <= ctx_max]
+
+
+def kv_de(args):
+    """Tipo de cache KV de una lista de flags de llama-bench: el de -ctk, o f16 por defecto."""
+    return next((args[i + 1] for i, x in enumerate(args[:-1]) if x == "-ctk"), "f16")
 
 
 def ya_descargado(repo_cuant, cache=None):
@@ -894,15 +921,34 @@ class EstadoEnVivo:
             print(linea, flush=True)
 
 
-def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
+CODIGO_VRAM = -99      # correr_bench corto llama-bench porque la VRAM paso el limite
+
+
+def _vigilar_vram(p, telemetria, limite_mib, cortado):
+    """Corta llama-bench si la VRAM medida pasa el limite: en Windows, en vez de fallar, el driver sigue en
+    la memoria compartida y la corrida se vuelve muy lenta (minutos) para terminar descartada igual."""
+    while p.poll() is None:
+        ult = telemetria.muestras[-1] if telemetria.muestras else None
+        if ult and ult[2] is not None and ult[2] > limite_mib:
+            cortado.set()
+            p.kill()
+            return
+        time.sleep(0.25)
+
+
+def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True, limite_mib=None):
     """Corre llama-bench: el JSON va a 'crudo', stderr al log y las lineas utiles a la consola.
 
     Con telemetria y una consola interactiva, muestra una linea de estado en vivo (temperatura,
-    potencia, VRAM y fase), salvo con en_vivo=False."""
+    potencia, VRAM y fase), salvo con en_vivo=False. Con limite_mib (y telemetria), corta la corrida
+    apenas la VRAM pasa ese valor y devuelve CODIGO_VRAM."""
+    cortado = threading.Event()
     with open(crudo, "w", encoding="utf-8") as out, open(ruta_log, "w", encoding="utf-8") as lg, \
             EstadoEnVivo(telemetria, en_vivo, EVENTOS) as estado:
         p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, env=env,
                              text=True, encoding="utf-8", errors="replace")
+        if telemetria is not None and limite_mib:
+            threading.Thread(target=_vigilar_vram, args=(p, telemetria, limite_mib, cortado), daemon=True).start()
         try:
             for l in p.stderr:
                 lg.write(l)
@@ -917,7 +963,8 @@ def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
             raise
         if telemetria is not None:
             telemetria.fase = (0, None)   # lo que sigue (cierre del proceso) no es de ninguna fila
-        return p.wait()
+        codigo = p.wait()
+        return CODIGO_VRAM if cortado.is_set() else codigo
 
 
 def archivar_fallo(crudo, ruta_log):
@@ -957,9 +1004,9 @@ def main():
                     help="do not sample peak VRAM, power and temperature (nvidia-smi, or amdgpu sysfs on Linux)")
     ap.add_argument("--no-live", action="store_true",
                     help="do not show the live status line (temperature, power, VRAM) while llama-bench runs")
-    ap.add_argument("--suite", choices=["bench", "server", "all"], default="bench",
+    ap.add_argument("--suite", choices=["bench", "server", "all", "long"], default="bench",
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
-                         "through llama-server; all: both")
+                         "through llama-server; all: both; long: long contexts (32k, 64k, 128k) with llama-bench")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
     ap.add_argument("--no-checks", action="store_true",
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
@@ -976,7 +1023,7 @@ def main():
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
-    ap.add_argument("--reps", type=int, default=5, help="repetitions")
+    ap.add_argument("--reps", type=int, default=None, help="repetitions (default 5; 3 with --suite long)")
     ap.add_argument("--fa", default="on", help='flash attention: "on", "off" or "on,off"')
     ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
     ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
@@ -985,6 +1032,8 @@ def main():
     ap.add_argument("--upload", default="", help="when done, sends the results to a hub (tools/hub.py), e.g. http://192.168.0.10:8000")
     ap.add_argument("--token", default=None, help="hub token (shown by 'hub.py serve --lan')")
     a = ap.parse_args()
+    if a.reps is None:
+        a.reps = 3 if a.suite == "long" else 5
     global EVENTOS
     EVENTOS = a.events
 
@@ -1083,10 +1132,17 @@ def main():
                                        for d, t in zip([d0, d1], tarjetas_uso)) + " (amdgpu sysfs)"))
     log(f"Modes:       {' '.join(modos)}")
     log(f"llama-bench: {bench}")
-    log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
+    if a.suite == "long":
+        log(f"Long context: -fa on -p {a.pp} -n {a.tg} -r {a.reps} at {', '.join(f'{d // 1024}k' for d in LARGOS)} "
+            "(up to each model's trained context); KV cache q8_0 where f16 does not fit")
+        if a.tune_moe:
+            aviso("--tune-moe tunes at the normal contexts (up to 16k): ignored with --suite long.")
+            a.tune_moe = False
+    else:
+        log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
     if a.tune_moe:
         log(f"MoE tuning:  lowest --n-cpu-moe that fits at {max(depths)} context, leaving {moe.MARGEN_MIB} MiB of VRAM free")
-    hacer_bench, hacer_srv = a.suite in ("bench", "all"), a.suite in ("server", "all")
+    hacer_bench, hacer_srv, hacer_largo = a.suite in ("bench", "all"), a.suite in ("server", "all"), a.suite == "long"
     server_exe = None
     if hacer_srv:
         server_exe = a.server or sb.buscar_server(bench)
@@ -1161,15 +1217,106 @@ def main():
             return tel
         return None
 
+    def vram_total(modo):
+        """(VRAM total en MiB de las GPUs del modo, cantidad de GPUs); None si no hay telemetria de NVIDIA."""
+        devs_m = [d0] if modo == "1gpu" else [d0, d1]
+        idx = [int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_m]
+        if a.no_telemetry or backend != "CUDA" or not all(i in nvidia for i in idx):
+            return None, len(devs_m)
+        return sum(nvidia[i]["vram_mib"] for i in idx), len(devs_m)
+
+    def pico_vram(tel):
+        vram = [x[2] for x in tel.muestras if x[2] is not None] if tel else []
+        return max(vram) if vram else None
+
+    def medir_largo(m, modo, eq, extra, env_m, visible):
+        """Contextos largos: una corrida de llama-bench por profundidad, hasta el contexto entrenado.
+
+        Si con la cache KV del modelo no entra en la VRAM, prueba con q8_0; si tampoco, corta ahi
+        (las profundidades mayores necesitan mas). Devuelve las filas medidas."""
+        ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
+        ruta = archivo_gguf(m["repo"])
+        ctx_max = gm.contexto_entrenado(ruta) if ruta else None
+        profs = profundidades_largas(ctx_max)
+        if ctx_max:
+            log(f"Trained context: {ctx_max:,} tokens")
+            fuera = [d for d in LARGOS if d not in profs]
+            if fuera:
+                log("Skipped, beyond the trained context: " + ", ".join(f"{d // 1024}k" for d in fuera))
+        else:
+            aviso("Could not read the trained context from the GGUF: trying every depth.")
+        total, n_gpus = vram_total(modo)
+        if total is None:
+            aviso("Without NVIDIA telemetry only a failed run counts as 'does not fit'. On Windows the driver may "
+                  "spill into shared memory instead of failing: those runs are slower than they should be.")
+        nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
+        limite = total - moe.MARGEN_MIB * n_gpus if total else None
+        filas = []
+        sin_f16 = False          # si la cache del modelo no entro en un contexto, tampoco entra en uno mayor
+        for d in profs:
+            variantes = [] if sin_f16 else [extra]
+            if "-ctk" not in extra and modo != "2gpu-tensor":
+                variantes.append(extra + KV_Q8)
+            medida = False
+            for args_v in variantes:
+                kv = kv_de(args_v)
+                sufijo = f"ctx{d // 1024}k" + ("" if args_v is extra else ".kv-" + kv)
+                cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", "on", "-p", str(a.pp),
+                       "-n", str(a.tg), "-d", str(d), "-r", str(a.reps), "--progress", "-o", "json"] + args_v
+                crudo, ruta_log = salida / f"{ident}.{sufijo}.json", salida / f"{ident}.{sufijo}.log"
+                log(f"{d // 1024}k context, KV cache {kv}: llama-bench " + " ".join(cmd[1:]))
+                evento("long", name=m["nombre"], mode=modo, depth=d, kv=kv)
+                tel = crear_telemetria(modo)
+                t0 = time.time()
+                try:
+                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live, limite)
+                finally:
+                    if tel:
+                        tel.detener()
+                try:
+                    res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
+                except ValueError:
+                    res = []
+                if codigo == 0 and not res:
+                    codigo = -1
+                pico = pico_vram(tel)
+                if not moe.cabe(codigo, pico, total, n_gpus):
+                    if codigo == CODIGO_VRAM or (codigo == 0 and pico is not None):
+                        motivo = f"VRAM reached {pico / 1024:.2f} of {total / 1024:.2f} GiB (it would spill into shared memory)"
+                    else:
+                        motivo = f"llama-bench exit code {codigo}"
+                    log(f"   Does not fit with KV cache {kv}: {motivo}. Not saved.  ({time.time() - t0:.0f} s)")
+                    archivar_fallo(crudo, ruta_log)
+                    if args_v is extra:
+                        sin_f16 = True
+                    continue
+                nuevas_d, _, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], ["on"], [d],
+                                                        previas + nuevas + filas, " ".join(args_v),
+                                                        "cpu" if d0 is None else modo, nv_fila,
+                                                        (tel.muestras, tel.base_mib) if tel else None)
+                filas += nuevas_d
+                f = nuevas_d[0]
+                log(f"OK {visible} {d // 1024}k [KV {kv}]  tg {f['tg_tps']} tok/s  pp {f['pp_tps']} tok/s"
+                    + (f"  VRAM {f['vram_gib']} GiB" if "vram_gib" in f else "") + f"  ({time.time() - t0:.0f} s)")
+                evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=f["size_gib"],
+                       rows=[{k: x.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib",
+                                                     "pp_power_w", "tg_power_w", "temp_max_c")} for x in nuevas_d],
+                       seconds=round(time.time() - t0))
+                medida = True
+                break
+            if not medida:
+                resto = [x for x in profs if x >= d]
+                log("Does not fit in VRAM at " + ", ".join(f"{x // 1024}k" for x in resto) + ": stopped here.")
+                evento("skip", name=m["nombre"], reason=f"does not fit at {d // 1024}k context")
+                break
+        return filas
+
     def ajustar_moe(m, modo, extra, env_m):
         """Busca el --n-cpu-moe mas bajo que entra en la VRAM (moe_tune.py). Devuelve N o None."""
         inicial = moe.valor(extra)
         ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
-        devs_m = [d0] if modo == "1gpu" else [d0, d1]
-        idx = [int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_m]
-        total = sum(nvidia[i]["vram_mib"] for i in idx) if backend == "CUDA" and all(i in nvidia for i in idx) else None
-        if a.no_telemetry or total is None:
-            total = None
+        total, n_gpus = vram_total(modo)
+        if total is None:
             aviso("MoE tuning without NVIDIA telemetry: only a failed run counts as 'does not fit'. On Windows the "
                   "driver may spill into shared memory instead of failing, so the result may be too low.")
         log(f"Tuning --n-cpu-moe for {ident} (models.txt: {inicial}) ...")
@@ -1182,7 +1329,8 @@ def main():
             tel = crear_telemetria(modo) if total is not None else None
             t0 = time.time()
             try:
-                codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, False)
+                codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, False,
+                                      total - moe.MARGEN_MIB * n_gpus if total else None)
             finally:
                 if tel:
                     tel.detener()
@@ -1192,12 +1340,13 @@ def main():
                 res = []
             if codigo == 0 and not res:
                 codigo = -1
-            vram = [x[2] for x in tel.muestras if x[2] is not None] if tel else []
-            pico = max(vram) if vram else None
-            entra = moe.cabe(codigo, pico, total, len(devs_m))
+            pico = pico_vram(tel)
+            entra = moe.cabe(codigo, pico, total, n_gpus)
             tg = next((float(r["avg_ts"]) for r in res if int(r.get("n_gen", 0)) > 0), None)
             partes = [("fits" if entra else "does not fit")]
-            if codigo != 0:
+            if codigo == CODIGO_VRAM:
+                partes.append("stopped when the VRAM went over the limit")
+            elif codigo != 0:
                 partes.append(f"llama-bench exit code {codigo}")
             if pico is not None:
                 partes.append(f"peak VRAM {pico / 1024:.2f} of {total / 1024:.2f} GiB")
@@ -1372,6 +1521,16 @@ def main():
                         build = build_srv
                         ok += 1
 
+            if hacer_largo:
+                filas = medir_largo(m, modo, eq, extra, env_m, visible)
+                if not filas:
+                    evento("fail", name=m["nombre"], mode=modo, reason="no long context fits in VRAM")
+                    fallos += 1
+                    continue
+                nuevas += filas
+                ok += 1
+                build = filas[0]["build"]
+
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
@@ -1379,6 +1538,8 @@ def main():
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
             previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
+            if hacer_largo and previo and previo.get("command"):
+                ficha["command"] = previo["command"]     # la ficha describe la medicion normal, no la larga
             todas = [f for f in previas + nuevas if f["machine"] == eq]
             todas_srv = [f for f in previas_srv + nuevas_srv if f["machine"] == eq]
             docs[eq] = {"machine": ficha, "measurements": todas, "server_measurements": todas_srv}

@@ -141,6 +141,16 @@ y mide:
 Estos números incluyen el servidor HTTP y el reparto entre slots, así que se guardan aparte, en
 `server_measurements` del archivo del equipo, y la página los muestra en su propia tarjeta.
 
+Con `--suite long` mide **contextos largos**: una corrida de llama-bench por profundidad, con 32k, 64k y 128k tokens
+ya en el contexto (`-fa on -p 512 -n 128`, 3 repeticiones por defecto). Lee del archivo GGUF el contexto con el que
+se entrenó el modelo (`tools/gguf_meta.py`) y saltea las profundidades que lo pasan. Si una profundidad no entra en
+la VRAM con la caché KV del modelo (f16), prueba de nuevo con `-ctk q8_0 -ctv q8_0`; si tampoco entra, corta ahí,
+porque las mayores necesitan todavía más. "No entra" incluye también las corridas que terminan bien pero cuyo pico
+de VRAM dejó menos de 512 MiB libres: en Windows el driver pasa a la memoria compartida en vez de fallar, y esas
+corridas son mucho más lentas, así que no se guardan. Cada repetición vuelve a llenar el contexto: en la 3090,
+gpt-oss-20b (entero en la GPU) tardó menos de 2 minutos las tres profundidades; los híbridos tardan bastante más. Las filas son mediciones normales con
+un `depth` mayor (y `-ctk q8_0` en `args` cuando hizo falta); la página las muestra en **Contextos largos**.
+
 En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `measure.ps1`, así que
 se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
 
@@ -198,7 +208,8 @@ Qué hace con cada modelo:
    Los modelos con `gpus_min = 2` solo se miden en los modos de 2 GPUs.
 3. Mide una vez por cada modo de GPU y guarda los resultados en `data/machines/<equipo>.json`: un archivo por equipo,
    con su ficha y una fila por profundidad de contexto (mismo formato que las de la HP más `gpu_mode` y `nvlink`).
-   Si se mide dos veces, la segunda queda como `run` 2 y la página muestra el promedio.
+   Si se mide dos veces, la segunda queda como `run` 2 y la página muestra el promedio. Si cambiaron los flags de
+   `args` (por ejemplo otro `--n-cpu-moe`), la página muestra solo las corridas con los flags más recientes.
 4. La ficha del archivo tiene la CPU, la GPU, el driver, la RAM y su velocidad, el sistema y la versión de llama.cpp
    (como texto en `chips` y estructurada en `hardware`), y en 2 GPUs el modo y el enlace.
    Si editás a mano `name`, `short_name`, `notes` o algún dato de `hardware` que el script no detecta (por ejemplo `ram_channels`), se conservan.

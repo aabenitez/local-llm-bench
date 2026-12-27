@@ -142,6 +142,16 @@ and measures:
 These numbers include the HTTP server and the sharing between slots, so they are saved apart, in
 `server_measurements` of the machine file, and the page shows them in their own card.
 
+With `--suite long` it measures **long contexts**: one llama-bench run per depth, at 32k, 64k and 128k tokens
+already in the context (`-fa on -p 512 -n 128`, 3 repetitions by default). It reads from the GGUF file the context
+the model was trained with (`tools/gguf_meta.py`) and skips the depths beyond it. If a depth does not fit in VRAM
+with the model's KV cache (f16), it tries again with `-ctk q8_0 -ctv q8_0`; if that does not fit either, it stops
+there, because the larger ones need even more. "Does not fit" also covers runs that end well but whose peak VRAM
+left less than 512 MiB free: on Windows the driver spills into shared memory instead of failing, and those runs are
+much slower, so they are not saved. Each repetition fills the context again: on the 3090, gpt-oss-20b (entirely
+on the GPU) took under 2 minutes for the three depths; hybrids take much longer. The rows are normal measurements with a larger
+`depth` (and `-ctk q8_0` in `args` when it was needed); the page shows them in **Long contexts**.
+
 On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `measure.ps1`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
 
@@ -199,7 +209,8 @@ What it does with each model:
    Models with `gpus_min = 2` are only measured in 2-GPU modes.
 3. It measures once per GPU mode and saves the results in `data/machines/<machine>.json`: one file per machine,
    with its card and one row per context depth (same format as the HP's plus `gpu_mode` and `nvlink`).
-   If measured twice, the second one is stored as `run` 2 and the page shows the average.
+   If measured twice, the second one is stored as `run` 2 and the page shows the average. If the flags in `args`
+   changed (for example another `--n-cpu-moe`), the page shows only the runs with the most recent flags.
 4. The file's card has the CPU, GPU, driver, RAM and its speed, OS and llama.cpp version
    (as text in `chips` and structured in `hardware`), and on 2 GPUs the mode and the link.
    If you edit `name`, `short_name`, `notes` by hand, or any `hardware` field the script does not detect (for example `ram_channels`), they are kept.

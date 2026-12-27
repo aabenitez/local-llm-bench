@@ -72,6 +72,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
+| `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
 | `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
@@ -124,7 +125,7 @@ and `data/index.json` is rebuilt automatically.
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
-| `--suite bench\|server\|all` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both |
+| `--suite bench\|server\|all\|long` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both. `long` measures with 32k, 64k and 128k of context, up to each model's trained context, with a q8_0 KV cache where f16 does not fit |
 | `--server PATH` | next to `llama-bench` | Path to `llama-server` (also `LLAMA_SERVER`) |
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
@@ -132,7 +133,7 @@ and `data/index.json` is rebuilt automatically.
 | `--bench PATH` | searched | Path to `llama-bench` (also `LLAMA_BENCH` or `LLAMA_DIR`) |
 | `--models FILE` | `models.txt` | Alternative model list |
 | `--data DIR` | `data/` | Alternative data folder |
-| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` | Benchmark parameters. **Keep the defaults** so results stay comparable |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` with `--suite long`) | Benchmark parameters. **Keep the defaults** so results stay comparable |
 
 On **Windows with NVIDIA** there is also `measure.bat`, the original PowerShell version. It produces the same files
 and accepts the same options with PowerShell names: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
