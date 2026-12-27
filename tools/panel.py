@@ -208,7 +208,7 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
     if malos:
         return None, "Unknown models: " + ", ".join(map(str, malos))
     suite = pedido.get("suite", "bench")
-    if suite not in ("bench", "server", "all"):
+    if suite not in ("bench", "server", "all", "long"):
         return None, "Invalid suite."
     modos = pedido.get("modes") or ["1gpu"]
     if not isinstance(modos, list) or any(m not in modos_validos for m in modos):
@@ -305,8 +305,10 @@ class Corrida:
             e["busy"] = ev.get("holder") or {}
         elif t == "model":
             e["current"], e["phase"], e["live"] = ev, None, None
-        elif t in ("bench", "server", "download", "tune"):
+        elif t in ("bench", "server", "download", "tune", "long"):
             e["phase"] = {"what": t, "mode": ev.get("mode")}
+            if t == "long":
+                e["phase"].update(depth=ev.get("depth"), kv=ev.get("kv"))
             if t == "download":
                 e["downloads"].append(ev.get("name"))
         elif t == "result":
@@ -468,7 +470,7 @@ class Manejador(BaseHTTPRequestHandler):
             argv, err = armar_comando(pedido, nombres, s.hw["modes"], s.datos)
             if err:
                 return self._json(400, {"ok": False, "error": err})
-            if pedido.get("suite", "bench") != "bench" and not s.hw["server"]:
+            if pedido.get("suite", "bench") in ("server", "all") and not s.hw["server"]:
                 return self._json(409, {"ok": False, "error": "llama-server was not found next to llama-bench."})
             if s.modelos != RAIZ / "models.txt":
                 argv += ["--models", str(s.modelos)]

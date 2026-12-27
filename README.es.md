@@ -71,6 +71,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
 | `tools/panel.py` / `panel.bat` | **Panel de control en el navegador**: elegir los modelos (con sugerencias según tu hardware), lanzar la medición y seguirla en vivo |
 | `tools/runlock.py` | Una sola medición a la vez: el candado que comparten `measure.py`, `measure.ps1` y el panel |
+| `tools/gguf_meta.py` | Lee del archivo GGUF el contexto con el que se entrenó un modelo (para `--suite long`) |
 | `tools/moe_tune.py` | Busca el mejor `--n-cpu-moe` de los modelos MoE híbridos en cada equipo (`measure.py --tune-moe`) |
 | `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe (NVIDIA; en Linux también AMD con `amdgpu`: temperatura, memoria en uso y uso de la GPU) |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
@@ -123,7 +124,7 @@ y `data/index.json` se regenera solo.
 | `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
 | `--strict` | | Se detiene si un control antes de medir da una advertencia |
-| `--suite bench\|server\|all` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos |
+| `--suite bench\|server\|all\|long` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos. `long` mide con 32k, 64k y 128k de contexto, hasta el contexto con el que se entrenó cada modelo, con caché KV q8_0 donde la f16 no entra |
 | `--server RUTA` | junto a `llama-bench` | Ruta de `llama-server` (también `LLAMA_SERVER`) |
 | `--no-save` | | Mide sin tocar `data/` |
 | `--upload URL` | | Al terminar, manda los resultados a una central local (sección 3) |
@@ -131,7 +132,7 @@ y `data/index.json` se regenera solo.
 | `--bench RUTA` | se busca solo | Ruta a `llama-bench` (también `LLAMA_BENCH` o `LLAMA_DIR`) |
 | `--models ARCHIVO` | `models.txt` | Otra lista de modelos |
 | `--data CARPETA` | `data/` | Otra carpeta de datos |
-| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` con `--suite long`) | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
 
 En **Windows con NVIDIA** también está `measure.bat`, la versión original en PowerShell. Genera los mismos archivos
 y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
