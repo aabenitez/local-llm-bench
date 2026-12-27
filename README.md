@@ -250,7 +250,8 @@ python tools/quality.py --tests mmlu,arc --force   # measure again
 The test files (about 13.5 MB) are downloaded the first time to `results/datasets/` and checked with SHA256.
 These are multiple-choice tests scored with the model's probabilities, designed for base models: for instruct or
 thinking models they are a general indicator, and they are most useful to compare quantizations of the same model.
-The page shows them in **Answer quality**. A 7B model takes about 2 minutes on an RTX 3090.
+The page shows them in **Answer quality**, with a **speed vs. quality** chart for the selected machine that marks
+the frontier: the models that no other beats in both at once. A 7B model takes about 2 minutes on an RTX 3090.
 
 ### 9. Control panel in the browser: `tools/panel.py`
 
