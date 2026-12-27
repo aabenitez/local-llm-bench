@@ -166,6 +166,32 @@ class CorridaEventos(unittest.TestCase):
         self.assertEqual([l["text"] for l in e["lines"]], ["[10:00:00] Machine: EQ", "[10:00:05] OK A", "@@no es json"])
         self.assertEqual([l["text"] for l in c.foto(desde=2)["lines"]], ["@@no es json"])
 
+    def test_compartir(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        corrida = tmp / "20261227_120000_EQ"
+        corrida.mkdir()
+        (corrida / "EQ.share.json").write_text('{"schema_version": 2}', encoding="utf-8")
+        (tmp / "otro.share.json").write_text("secreto", encoding="utf-8")
+        c = panel.Corrida()
+        self.assertEqual(c.para_compartir("i=0")[0], 404)          # todavia no termino ninguna corrida
+
+        def done(path):
+            c.estado["done"] = {"ok": 1, "output": str(corrida), "form": "https://github.com/x/y/issues/new",
+                                "share": [{"machine": "EQ", "path": str(path), "chars": 20, "fits": True}]}
+        done(corrida / "EQ.share.json")
+        codigo, r = c.para_compartir("i=0")
+        self.assertEqual((codigo, r["content"], r["machine"]), (200, '{"schema_version": 2}', "EQ"))
+        self.assertEqual(c.para_compartir("i=1")[0], 404)
+        done(tmp / "otro.share.json")                               # fuera de la carpeta de la corrida
+        self.assertEqual(c.para_compartir("i=0")[0], 403)
+        done(corrida / ".." / "otro.share.json")
+        self.assertEqual(c.para_compartir("i=0")[0], 403)
+
+    def test_comando_escribe_el_archivo_para_compartir(self):
+        argv, _ = panel.armar_comando({"models": ["gpt-oss-20b"]}, {"gpt-oss-20b"}, ["1gpu"], "data")
+        self.assertNotIn("--no-share", argv)
+
     def test_proceso_real_y_detener(self):
         c = panel.Corrida()
         script = ("import time\nprint('@@{\"type\": \"plan\", \"models\": []}', flush=True)\n"
