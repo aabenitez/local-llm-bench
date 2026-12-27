@@ -75,7 +75,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
-| `tools/test_*.py` | Pruebas de las herramientas, con salidas de ejemplo de cada backend (GitHub las corre en Linux, macOS y Windows) |
+| `tools/test_*.py` | Pruebas de las herramientas, con salidas de ejemplo de cada backend (GitHub las corre en Linux y Windows) |
 | `CONTRIBUTING.md` | Cómo compartir resultados y contribuir |
 | `LICENSE` / `LICENSE-DATA` | Licencias: MIT para el código, CC BY 4.0 para los datos |
 | `index.html` | Página con tablas y gráficos de `data/` (GitHub Pages) |
@@ -221,7 +221,7 @@ Para comparar con y sin NVLink hay que correr dos veces: con el puente y sin él
 python -m unittest discover -s tools -v
 ```
 
-Usan salidas de ejemplo de cada backend, así que corren sin GPU. GitHub las corre en Linux, macOS y Windows.
+Usan salidas de ejemplo de cada backend, así que corren sin GPU. GitHub las corre en Linux y Windows.
 
 ### 8. Calidad de las respuestas: `tools/quality.py`
 
