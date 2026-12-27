@@ -70,6 +70,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
 | `tools/panel.py` / `panel.bat` | **Panel de control en el navegador**: elegir los modelos (con sugerencias según tu hardware), lanzar la medición y seguirla en vivo |
+| `tools/runlock.py` | Una sola medición a la vez: el candado que comparten `measure.py`, `measure.ps1` y el panel |
 | `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe (NVIDIA; en Linux también AMD con `amdgpu`: temperatura, memoria en uso y uso de la GPU) |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
@@ -116,6 +117,7 @@ y `data/index.json` se regenera solo.
 | `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
 | `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura: con `nvidia-smi` (NVIDIA) o, en Linux, con los sensores del driver `amdgpu` en sysfs (AMD, incluidas iGPUs como la Radeon 780M, con Vulkan o ROCm) |
 | `--no-live` | | No muestra la línea de estado en vivo (tiempo, temperatura, potencia, uso de la GPU en AMD, VRAM y fase, cada un segundo). Usa las muestras de la telemetría; en las pruebas su efecto quedó dentro del ruido entre corridas |
+| `--wait` | | Si hay otra medición corriendo (consola, panel o `measure.ps1`), espera a que termine. Sin esto, se detiene con un mensaje que dice cuál está corriendo |
 | `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
 | `--strict` | | Se detiene si un control antes de medir da una advertencia |
@@ -131,7 +133,7 @@ y `data/index.json` se regenera solo.
 
 En **Windows con NVIDIA** también está `measure.bat`, la versión original en PowerShell. Genera los mismos archivos
 y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
+`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Wait`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
 (`-Only all` = todos los modelos). Igual que `measure.py`, muestrea la GPU (VRAM, consumo, temperatura) mientras mide; `-Suite server`
 corre `tools/measure.py --suite server` con el mismo equipo, modelos y modos (necesita Python).
 
@@ -265,6 +267,7 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
 - Mientras mide: modelo y fase, tiempo, temperatura, potencia y VRAM cada un segundo, y los resultados a medida que
   salen, comparados con la medición anterior del mismo modelo. **Detener** corta la medición (y llama-bench/llama-server).
 - Corre `tools/measure.py --events` con los modelos elegidos, así que guarda los mismos archivos y de la misma forma.
+- Si hay otra medición corriendo (desde la consola o `measure.ps1`), dice cuál y ofrece **esperar** a que termine (arranca sola) o **detenerla**.
 - Solo escucha en 127.0.0.1 y no acepta pedidos de otras páginas.
 
 ## Agregar un equipo

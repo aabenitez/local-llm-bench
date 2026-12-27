@@ -36,6 +36,7 @@
    .\measure.ps1 -Suite all                     # also load time, time to first token and concurrency
    .\measure.ps1 -NoLive                        # without the live status line (temperature, power, VRAM)
    .\measure.ps1 -Strict                        # stops if a check before measuring gives a warning
+   .\measure.ps1 -Wait                          # if another measurement is running, waits until it ends
 
  While llama-bench runs it samples the GPU with nvidia-smi (about 10 times per
  second) and saves, per row, the peak VRAM, the average power while reading and
@@ -70,6 +71,7 @@ param(
     [switch]$NoLive,                            # do not show the live status line (temperature, power, VRAM)
     [switch]$NoChecks,                          # skip the machine checks before measuring (tools\checks.py)
     [switch]$Strict,                            # stop if a check before measuring gives a warning
+    [switch]$Wait,                              # if another measurement is running, wait until it ends
     [ValidateSet("bench", "server", "all")]
     [string]$Suite       = "bench"              # server/all: also load time, time to first token and concurrency
                                                 # through llama-server (runs tools\measure.py --suite server; needs Python)
@@ -502,6 +504,48 @@ $fas = @($FlashAttn -split ',' | ForEach-Object { $_.Trim().ToLower() } | Where-
 foreach ($f in $fas) { if ($f -notin @("on", "off")) { Err "-FlashAttn accepts on, off or on,off (got: $FlashAttn)"; exit 1 } }
 $depths = @($Depth -split '[,\s]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
 
+# ----------------------------- Una sola medicion a la vez --------------------
+# Dos mediciones a la vez comparten la GPU (las dos dan menos) y escriben el mismo
+# archivo del equipo. Mismo candado que tools\runlock.py (measure.py y el panel):
+# un archivo en la carpeta temporal abierto en exclusiva. Si el proceso termina o
+# se corta, Windows lo libera solo. Al lado, <candado>.json dice quien mide.
+$RutaCandado = Join-Path ([IO.Path]::GetTempPath()) "local-llm-bench-measure.lock"
+function TomarCandado {
+    try { return [IO.File]::Open($RutaCandado, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None) }
+    catch { return $null }
+}
+function DescribirOtro {
+    try { $d = [IO.File]::ReadAllText("$RutaCandado.json") | ConvertFrom-Json } catch { return "unknown" }
+    $origen = switch ($d.source) { "panel" { "the control panel" } "measure_ps1" { "measure.ps1" } default { "the console" } }
+    $txt = "from $origen"
+    if ($d.started) { $txt += ", since " + ([string]$d.started).Replace("T", " ").Substring(0, [Math]::Min(16, ([string]$d.started).Length)) }
+    if ($d.pid) { $txt += ", pid $($d.pid)" }
+    if ($d.models) { $txt += ", models: " + (@($d.models) -join ", ") }
+    return $txt
+}
+$candado = TomarCandado
+if (-not $candado) {
+    if (-not $Wait) {
+        Err ("Another measurement is running ({0}). Two at once share the GPU and both come out lower. " -f (DescribirOtro))
+        Write-Host "  Wait until it ends, stop it, or run again with -Wait."
+        exit 3
+    }
+    Warn ("Another measurement is running ({0}): waiting until it ends (Ctrl+C to cancel)..." -f (DescribirOtro))
+    while (-not ($candado = TomarCandado)) { Start-Sleep -Seconds 2 }
+}
+$pedidosTxt = if ($Only -eq "all") { @("all") } elseif ($Only) { @($Only -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { $GrupoHP }
+$infoCandado = [ordered]@{ source = "measure_ps1"; models = @($pedidosTxt); pid = $PID; started = (Get-Date -Format "yyyy-MM-ddTHH:mm:ss") }
+try { [IO.File]::WriteAllText("$RutaCandado.json", ($infoCandado | ConvertTo-Json -Compress), $Utf8) } catch { }
+function SoltarCandado {
+    if (-not $candado) { return }
+    try {
+        $d = [IO.File]::ReadAllText("$RutaCandado.json") | ConvertFrom-Json
+        if ($d.pid -eq $PID) { Remove-Item "$RutaCandado.json" -ErrorAction SilentlyContinue }
+    } catch { }
+    $candado.Close()
+    $script:candado = $null
+}
+
 # ----------------------------- Info del sistema ------------------------------
 $cpuInfo = Get-CimInstance Win32_Processor | Select-Object -First 1
 $cs      = Get-CimInstance Win32_ComputerSystem
@@ -893,7 +937,10 @@ if ($Suite -ne "bench") {
         if ($nGpus -ge 2) { $argsPy += @("--nvlink", $(if ($nvlinkEstado -eq "yes") { "yes" } else { "no" })) }
         if ($NoP2P) { $argsPy += "--no-p2p" }
         if ($NoSave) { $argsPy += "--no-save" }
+        # Este script ya tiene el candado: measure.py no lo pide de nuevo
+        $env:LOCAL_LLM_BENCH_LOCK_HELD = "1"
         & $py @argsPy
+        Remove-Item Env:LOCAL_LLM_BENCH_LOCK_HELD -ErrorAction SilentlyContinue
         if ($LASTEXITCODE -ne 0) { Warn "Some server tests failed (see above)."; $fallos++ }
         $eqsSrv = @((LeerDocs).Values | ForEach-Object { @($_.server_measurements) } | Where-Object { $_ -and $srvAntes -notcontains $_.id } |
                     ForEach-Object { $_.machine } | Select-Object -Unique)
@@ -930,3 +977,4 @@ if (-not $NoSave -and $eqsNuevos.Count) {
     }
     Log "The full history of the machine stays in $DirEquipos."
 }
+SoltarCandado

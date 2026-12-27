@@ -71,6 +71,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
+| `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
@@ -117,6 +118,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-p2p` | | Does not set `GGML_CUDA_P2P=1` in 2-GPU modes |
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
+| `--wait` | | If another measurement is running (console, panel or `measure.ps1`), waits until it ends. Without it, it stops with a message saying which one is running |
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
@@ -132,7 +134,7 @@ and `data/index.json` is rebuilt automatically.
 
 On **Windows with NVIDIA** there is also `measure.bat`, the original PowerShell version. It produces the same files
 and accepts the same options with PowerShell names: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
+`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Wait`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
 (`-Only all` = every model). Like `measure.py`, it samples the GPU (VRAM, power, temperature) while measuring; `-Suite server`
 runs `tools/measure.py --suite server` with the same machine, models and modes (needs Python).
 
@@ -265,6 +267,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 - While it measures: model and phase, time, temperature, power and VRAM every second, and the results as they come
   out, compared with the previous run of the same model. **Stop** cuts the measurement (and llama-bench/llama-server).
 - It runs `tools/measure.py --events` with the selected models, so it saves the same files and the same way.
+- If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
 ## Adding a machine

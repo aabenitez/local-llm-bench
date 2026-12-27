@@ -25,6 +25,7 @@ Examples:
 Only uses the Python 3.8+ standard library.
 """
 import argparse
+import atexit
 import datetime as dt
 import json
 import math
@@ -43,6 +44,7 @@ RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
+import runlock as rl  # noqa: E402
 import server_bench as sb  # noqa: E402
 
 # Modelos medidos en la HP (nombres de models.txt): el grupo por defecto
@@ -898,14 +900,18 @@ def correr_bench(cmd, crudo, ruta_log, env, telemetria=None, en_vivo=True):
             EstadoEnVivo(telemetria, en_vivo, EVENTOS) as estado:
         p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.PIPE, env=env,
                              text=True, encoding="utf-8", errors="replace")
-        for l in p.stderr:
-            lg.write(l)
-            if telemetria is not None:
-                fase = fase_de_linea(l)
-                if fase:
-                    telemetria.fase = fase
-            if re.search(r"llama-bench: benchmark|error|failed|ggml_cuda_init|Device \d", l):
-                estado.imprimir("    " + l.rstrip())
+        try:
+            for l in p.stderr:
+                lg.write(l)
+                if telemetria is not None:
+                    fase = fase_de_linea(l)
+                    if fase:
+                        telemetria.fase = fase
+                if re.search(r"llama-bench: benchmark|error|failed|ggml_cuda_init|Device \d", l):
+                    estado.imprimir("    " + l.rstrip())
+        except BaseException:
+            p.kill()      # Ctrl+C o "Detener": que no quede un llama-bench suelto usando la GPU
+            raise
         if telemetria is not None:
             telemetria.fase = (0, None)   # lo que sigue (cierre del proceso) no es de ninguna fila
         return p.wait()
@@ -957,6 +963,8 @@ def main():
     ap.add_argument("--strict", action="store_true", help="stop if a check before measuring gives a warning")
     ap.add_argument("--no-share", action="store_true",
                     help="do not write <machine>.share.json nor print the form instructions (measure.ps1 does it)")
+    ap.add_argument("--wait", action="store_true",
+                    help="if another measurement is running, wait until it ends (default: stop with a message)")
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
@@ -984,6 +992,19 @@ def main():
     if not bench:
         error("llama-bench not found. Pass --bench, set LLAMA_BENCH or LLAMA_DIR, or add it to the PATH.")
         return 1
+
+    # --- Una sola medicion a la vez (consola, panel o measure.ps1): comparten la GPU y los archivos
+    if not a.list:
+        pedidos_txt = ["all"] if a.all else ([x.strip() for x in a.only.split(",") if x.strip()] or GRUPO_HP)
+        info = {"source": os.environ.get(rl.VAR_ORIGEN) or "console", "models": pedidos_txt}
+        candado = rl.tomar_o_esperar(info, a.wait, log, al_esperar=lambda d: evento("waiting", holder=d))
+        if candado is None:
+            otro = rl.quien()
+            evento("busy", holder=otro or {})
+            error(f"Another measurement is running ({rl.describir(otro)}). Two at once share the GPU and both come "
+                  "out lower. Wait until it ends, stop it, or run again with --wait.")
+            return 3
+        atexit.register(candado.soltar)
 
     # --- Hardware
     # CUDA0, CUDA1... en el mismo orden que nvidia-smi
@@ -1329,5 +1350,13 @@ def _salida_completa(cmd):
         return ""
 
 
+def _cortar(*_):
+    raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
+    if os.name != "nt":
+        import signal
+        # "Detener" del panel manda SIGTERM: que corte como Ctrl+C (y llama-bench con el)
+        signal.signal(signal.SIGTERM, _cortar)
     sys.exit(main())
