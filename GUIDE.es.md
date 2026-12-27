@@ -150,6 +150,11 @@ de VRAM dejó menos de 512 MiB libres: en Windows el driver pasa a la memoria co
 corridas son mucho más lentas, así que no se guardan. Cada repetición vuelve a llenar el contexto: en la 3090,
 gpt-oss-20b (entero en la GPU) tardó menos de 2 minutos las tres profundidades; los híbridos tardan bastante más. Las filas son mediciones normales con
 un `depth` mayor (y `-ctk q8_0` en `args` cuando hizo falta); la página las muestra en **Contextos largos**.
+En los híbridos, el `--n-cpu-moe` de `models.txt` está ajustado para 16k: con más contexto la caché KV le quita VRAM a
+los expertos y puede no entrar. Con `--suite long --tune-moe` busca el `--n-cpu-moe` más bajo que entra en cada
+contexto antes de medirlo (las mismas pruebas cortas de `--tune-moe`, partiendo del valor encontrado para el contexto
+anterior, porque uno mayor nunca necesita menos), y mantiene la caché KV f16 del modelo. Cada fila guarda en `args`
+el valor que usó, y la página lo muestra en la columna `--n-cpu-moe`.
 
 En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `measure.ps1`, así que
 se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).

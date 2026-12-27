@@ -73,6 +73,35 @@ class Buscar(unittest.TestCase):
         self.assertIsNone(mejor)
         self.assertEqual(llamadas, [20, 40, 64])
 
+    def test_piso_del_contexto_anterior(self):
+        # --suite long: el N del contexto anterior es el piso; no prueba nada por debajo
+        llamadas = []
+
+        def probar(n):
+            llamadas.append(n)
+            return n >= 23
+        mejor, _ = moe.buscar(probar, 16, minimo=16)
+        self.assertEqual(mejor, 23)
+        self.assertTrue(all(n >= 16 for n in llamadas))
+        self.assertEqual(llamadas[:2], [16, 32])
+
+    def test_piso_que_ya_entra(self):
+        llamadas = []
+        mejor, _ = moe.buscar(lambda n: llamadas.append(n) or True, 16, minimo=16)
+        self.assertEqual((mejor, llamadas), (16, [16]))
+
+    def test_inicial_menor_que_el_piso(self):
+        self.assertEqual(moe.buscar(lambda n: n >= 30, 10, minimo=24)[0], 30)
+
+    def test_todos_los_casos_con_piso(self):
+        for real in range(0, 60):
+            for piso in (0, 8, 20, 40):
+                if piso > real:
+                    continue
+                for inicial in (piso, 26, 50):
+                    self.assertEqual(moe.buscar(lambda n: n >= real, inicial, 64, minimo=piso)[0], real,
+                                     (real, piso, inicial))
+
     def test_todos_los_casos(self):
         for minimo in range(0, 50):
             for inicial in (0, 1, 12, 20, 26, 49):

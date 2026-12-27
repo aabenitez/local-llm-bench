@@ -1017,7 +1017,7 @@ def main():
                     help="if another measurement is running, wait until it ends (default: stop with a message)")
     ap.add_argument("--tune-moe", action="store_true",
                     help="for hybrid MoE models (--n-cpu-moe in models.txt), first find the lowest --n-cpu-moe that "
-                         "fits in VRAM on this machine and measure with it")
+                         "fits in VRAM on this machine and measure with it (with --suite long, one value per context)")
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
@@ -1135,13 +1135,11 @@ def main():
     if a.suite == "long":
         log(f"Long context: -fa on -p {a.pp} -n {a.tg} -r {a.reps} at {', '.join(f'{d // 1024}k' for d in LARGOS)} "
             "(up to each model's trained context); KV cache q8_0 where f16 does not fit")
-        if a.tune_moe:
-            aviso("--tune-moe tunes at the normal contexts (up to 16k): ignored with --suite long.")
-            a.tune_moe = False
     else:
         log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
     if a.tune_moe:
-        log(f"MoE tuning:  lowest --n-cpu-moe that fits at {max(depths)} context, leaving {moe.MARGEN_MIB} MiB of VRAM free")
+        donde = "each long context" if a.suite == "long" else f"{max(depths)} context"
+        log(f"MoE tuning:  lowest --n-cpu-moe that fits at {donde}, leaving {moe.MARGEN_MIB} MiB of VRAM free")
     hacer_bench, hacer_srv, hacer_largo = a.suite in ("bench", "all"), a.suite in ("server", "all"), a.suite == "long"
     server_exe = None
     if hacer_srv:
@@ -1233,7 +1231,8 @@ def main():
         """Contextos largos: una corrida de llama-bench por profundidad, hasta el contexto entrenado.
 
         Si con la cache KV del modelo no entra en la VRAM, prueba con q8_0; si tampoco, corta ahi
-        (las profundidades mayores necesitan mas). Devuelve las filas medidas."""
+        (las profundidades mayores necesitan mas). Con --tune-moe, en los hibridos MoE busca antes
+        el --n-cpu-moe de cada contexto, partiendo del encontrado para el anterior. Devuelve las filas medidas."""
         ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
         ruta = archivo_gguf(m["repo"])
         ctx_max = gm.contexto_entrenado(ruta) if ruta else None
@@ -1253,14 +1252,26 @@ def main():
         limite = total - moe.MARGEN_MIB * n_gpus if total else None
         filas = []
         sin_f16 = False          # si la cache del modelo no entro en un contexto, tampoco entra en uno mayor
+        afinar = a.tune_moe and moe.valor(extra) is not None
+        n_prev = None            # --n-cpu-moe del contexto anterior: piso para el siguiente
         for d in profs:
-            variantes = [] if sin_f16 else [extra]
-            if "-ctk" not in extra and modo != "2gpu-tensor":
-                variantes.append(extra + KV_Q8)
+            base = extra
+            if afinar:
+                n_moe = ajustar_moe(m, modo, extra, env_m, d, inicial=n_prev, minimo=n_prev or 0)
+                if n_moe is None:
+                    resto = [x for x in profs if x >= d]
+                    log("Does not fit in VRAM at " + ", ".join(f"{x // 1024}k" for x in resto)
+                        + f" even with --n-cpu-moe {moe.TOPE}: stopped here.")
+                    evento("skip", name=m["nombre"], reason=f"does not fit at {d // 1024}k context")
+                    break
+                n_prev, base = n_moe, moe.con_valor(extra, n_moe)
+            variantes = [] if sin_f16 else [base]
+            if "-ctk" not in base and modo != "2gpu-tensor":
+                variantes.append(base + KV_Q8)
             medida = False
             for args_v in variantes:
                 kv = kv_de(args_v)
-                sufijo = f"ctx{d // 1024}k" + ("" if args_v is extra else ".kv-" + kv)
+                sufijo = f"ctx{d // 1024}k" + ("" if args_v is base else ".kv-" + kv)
                 cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", "on", "-p", str(a.pp),
                        "-n", str(a.tg), "-d", str(d), "-r", str(a.reps), "--progress", "-o", "json"] + args_v
                 crudo, ruta_log = salida / f"{ident}.{sufijo}.json", salida / f"{ident}.{sufijo}.log"
@@ -1287,7 +1298,7 @@ def main():
                         motivo = f"llama-bench exit code {codigo}"
                     log(f"   Does not fit with KV cache {kv}: {motivo}. Not saved.  ({time.time() - t0:.0f} s)")
                     archivar_fallo(crudo, ruta_log)
-                    if args_v is extra:
+                    if args_v is base and not afinar:     # con --tune-moe, el contexto siguiente busca otro N
                         sin_f16 = True
                     continue
                 nuevas_d, _, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], ["on"], [d],
@@ -1296,7 +1307,8 @@ def main():
                                                         (tel.muestras, tel.base_mib) if tel else None)
                 filas += nuevas_d
                 f = nuevas_d[0]
-                log(f"OK {visible} {d // 1024}k [KV {kv}]  tg {f['tg_tps']} tok/s  pp {f['pp_tps']} tok/s"
+                n_txt = f", --n-cpu-moe {moe.valor(args_v)}" if moe.valor(args_v) is not None else ""
+                log(f"OK {visible} {d // 1024}k [KV {kv}{n_txt}]  tg {f['tg_tps']} tok/s  pp {f['pp_tps']} tok/s"
                     + (f"  VRAM {f['vram_gib']} GiB" if "vram_gib" in f else "") + f"  ({time.time() - t0:.0f} s)")
                 evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=f["size_gib"],
                        rows=[{k: x.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib",
@@ -1311,21 +1323,31 @@ def main():
                 break
         return filas
 
-    def ajustar_moe(m, modo, extra, env_m):
-        """Busca el --n-cpu-moe mas bajo que entra en la VRAM (moe_tune.py). Devuelve N o None."""
-        inicial = moe.valor(extra)
+    def ajustar_moe(m, modo, extra, env_m, depth=None, inicial=None, minimo=0):
+        """Busca el --n-cpu-moe mas bajo que entra en la VRAM (moe_tune.py). Devuelve N o None.
+
+        depth: contexto de las pruebas (None = el mayor de la medicion normal, con sus -fa; con
+        --suite long, cada contexto largo con -fa on). inicial: desde donde buscar (None = models.txt).
+        minimo: N por debajo del cual ya se sabe que no entra (el del contexto largo anterior)."""
+        de_txt = moe.valor(extra)
+        inicial = de_txt if inicial is None else inicial
+        largo = depth is not None
+        prof, fa_p = (depth, "on") if largo else (max(depths), ",".join(fas))
         ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
         total, n_gpus = vram_total(modo)
         if total is None:
             aviso("MoE tuning without NVIDIA telemetry: only a failed run counts as 'does not fit'. On Windows the "
                   "driver may spill into shared memory instead of failing, so the result may be too low.")
-        log(f"Tuning --n-cpu-moe for {ident} (models.txt: {inicial}) ...")
-        evento("tune", name=m["nombre"], mode=modo, initial=inicial)
+        en = f" at {prof // 1024}k context" if largo else ""
+        log(f"Tuning --n-cpu-moe for {ident}{en} (models.txt: {de_txt}" + (f"; starting at {inicial}" if inicial != de_txt else "")
+            + (f"; at least {minimo}, the value for the previous context" if minimo else "") + ") ...")
+        evento("tune", name=m["nombre"], mode=modo, initial=inicial, depth=prof if largo else None)
+        pref = f"ctx{prof // 1024}k." if largo else ""
 
         def probar(n):
-            cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
-                   "-n", "32", "-d", str(max(depths)), "-r", "1", "--progress", "-o", "json"] + moe.con_valor(extra, n)
-            crudo, ruta_log = salida / f"{ident}.tune-{n}.json", salida / f"{ident}.tune-{n}.log"
+            cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", fa_p, "-p", str(a.pp),
+                   "-n", "32", "-d", str(prof), "-r", "1", "--progress", "-o", "json"] + moe.con_valor(extra, n)
+            crudo, ruta_log = salida / f"{ident}.{pref}tune-{n}.json", salida / f"{ident}.{pref}tune-{n}.log"
             tel = crear_telemetria(modo) if total is not None else None
             t0 = time.time()
             try:
@@ -1353,21 +1375,23 @@ def main():
             if tg is not None:
                 partes.append(f"tg {tg:.1f} tok/s")
             log(f"   --n-cpu-moe {n}: " + ", ".join(partes) + f"  ({time.time() - t0:.0f} s)")
-            evento("tune_probe", name=m["nombre"], mode=modo, value=n, fits=entra, exit_code=codigo,
+            evento("tune_probe", name=m["nombre"], mode=modo, value=n, fits=entra, exit_code=codigo, depth=prof if largo else None,
                    peak_gib=round(pico / 1024, 2) if pico is not None else None, tg_tps=tg)
             if codigo != 0:
                 archivar_fallo(crudo, ruta_log)
             return entra
 
-        mejor, hechas = moe.buscar(probar, inicial)
+        mejor, hechas = moe.buscar(probar, inicial, minimo=minimo)
         with open(salida / "moe_tuning.json", "a", encoding="utf-8") as f:
-            f.write(json.dumps({"model": m["nombre"], "mode": modo, "initial": inicial, "best": mejor,
+            f.write(json.dumps({"model": m["nombre"], "mode": modo, "depth": prof, "initial": inicial, "best": mejor,
                                 "probes": {str(k): v for k, v in hechas.items()}}) + "\n")
-        evento("tuned", name=m["nombre"], mode=modo, initial=inicial, value=mejor)
+        evento("tuned", name=m["nombre"], mode=modo, initial=inicial, value=mejor, depth=prof if largo else None)
         if mejor is None:
-            error(f"{ident} does not fit even with --n-cpu-moe {moe.TOPE}.")
-        elif mejor != inicial:
-            log(f"Best for this machine: --n-cpu-moe {mejor} (models.txt has {inicial}; you can update it there)")
+            error(f"{ident} does not fit{en} even with --n-cpu-moe {moe.TOPE}.")
+        elif largo:
+            log(f"Best for {prof // 1024}k context: --n-cpu-moe {mejor}")
+        elif mejor != de_txt:
+            log(f"Best for this machine: --n-cpu-moe {mejor} (models.txt has {de_txt}; you can update it there)")
         else:
             log(f"Best for this machine: --n-cpu-moe {mejor}, the same as models.txt")
         return mejor
@@ -1445,7 +1469,7 @@ def main():
             else:
                 env_m.pop("GGML_CUDA_P2P", None)
             visible = NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])
-            if a.tune_moe and moe.valor(extra) is not None:
+            if a.tune_moe and moe.valor(extra) is not None and not hacer_largo:     # long: por contexto, en medir_largo
                 n_moe = ajustar_moe(m, modo, extra, env_m)
                 if n_moe is None:
                     evento("fail", name=m["nombre"], mode=modo, reason="does not fit in VRAM with any --n-cpu-moe")

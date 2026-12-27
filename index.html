@@ -317,7 +317,7 @@
       q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven.',
       q_title: 'Calidad de las respuestas',
       th_ppl: 'Perplejidad',
-      long_title: 'Contextos largos', long_sub: 'Velocidad con 32k, 64k y 128k tokens ya en el contexto (llama-bench -d, flash attention activado), hasta el contexto con el que se entrenó cada modelo. Si con la caché KV normal (f16) no entra en la VRAM, se mide con caché q8_0. «—»: no entra o el modelo no admite tanto contexto. Se mide con measure.py --suite long.', g_long_tg: 'Generación (tok/s)', g_long_pp: 'Lectura del prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Caché KV', kv_from: 'desde {d}', aria_long: 'Tokens por segundo al generar con 16k, 32k, 64k y 128k de contexto',
+      long_title: 'Contextos largos', long_sub: 'Velocidad con 32k, 64k y 128k tokens ya en el contexto (llama-bench -d, flash attention activado), hasta el contexto con el que se entrenó cada modelo. Si con la caché KV normal (f16) no entra en la VRAM, se mide con caché q8_0. «—»: no entra o el modelo no admite tanto contexto. Se mide con measure.py --suite long. En los híbridos MoE, la columna --n-cpu-moe dice cuántas capas dejan sus expertos en la CPU en cada contexto (más contexto necesita más VRAM para la caché KV).', g_long_tg: 'Generación (tok/s)', g_long_pp: 'Lectura del prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Caché KV', kv_from: 'desde {d}', aria_long: 'Tokens por segundo al generar con 16k, 32k, 64k y 128k de contexto',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
       srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
       th_load: 'Carga',
@@ -383,7 +383,7 @@
       q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it.',
       q_title: 'Answer quality',
       th_ppl: 'Perplexity',
-      long_title: 'Long contexts', long_sub: 'Speed with 32k, 64k and 128k tokens already in the context (llama-bench -d, flash attention on), up to the context each model was trained with. If it does not fit in VRAM with the normal KV cache (f16), it is measured with a q8_0 cache. "—": it does not fit, or the model does not support that much context. Measured with measure.py --suite long.', g_long_tg: 'Generation (tok/s)', g_long_pp: 'Prompt processing (tok/s)', th_vram_max: 'Peak VRAM', th_kv: 'KV cache', kv_from: 'from {d}', aria_long: 'Tokens per second when generating with 16k, 32k, 64k and 128k of context',
+      long_title: 'Long contexts', long_sub: 'Speed with 32k, 64k and 128k tokens already in the context (llama-bench -d, flash attention on), up to the context each model was trained with. If it does not fit in VRAM with the normal KV cache (f16), it is measured with a q8_0 cache. "—": it does not fit, or the model does not support that much context. Measured with measure.py --suite long. For MoE hybrids, the --n-cpu-moe column shows how many layers keep their experts on the CPU at each context (more context needs more VRAM for the KV cache).', g_long_tg: 'Generation (tok/s)', g_long_pp: 'Prompt processing (tok/s)', th_vram_max: 'Peak VRAM', th_kv: 'KV cache', kv_from: 'from {d}', aria_long: 'Tokens per second when generating with 16k, 32k, 64k and 128k of context',
       srv_title: 'As a server: load time, first response and several users',
       srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
       th_load: 'Load',
@@ -449,7 +449,7 @@
       q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele.',
       q_title: 'Qualidade das respostas',
       th_ppl: 'Perplexidade',
-      long_title: 'Contextos longos', long_sub: 'Velocidade com 32k, 64k e 128k tokens já no contexto (llama-bench -d, flash attention ativado), até o contexto com que cada modelo foi treinado. Se não couber na VRAM com o cache KV normal (f16), é medido com cache q8_0. «—»: não cabe ou o modelo não suporta tanto contexto. Medido com measure.py --suite long.', g_long_tg: 'Geração (tok/s)', g_long_pp: 'Leitura do prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Cache KV', kv_from: 'a partir de {d}', aria_long: 'Tokens por segundo ao gerar com 16k, 32k, 64k e 128k de contexto',
+      long_title: 'Contextos longos', long_sub: 'Velocidade com 32k, 64k e 128k tokens já no contexto (llama-bench -d, flash attention ativado), até o contexto com que cada modelo foi treinado. Se não couber na VRAM com o cache KV normal (f16), é medido com cache q8_0. «—»: não cabe ou o modelo não suporta tanto contexto. Medido com measure.py --suite long. Nos híbridos MoE, a coluna --n-cpu-moe mostra quantas camadas deixam seus especialistas na CPU em cada contexto (mais contexto precisa de mais VRAM para o cache KV).', g_long_tg: 'Geração (tok/s)', g_long_pp: 'Leitura do prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Cache KV', kv_from: 'a partir de {d}', aria_long: 'Tokens por segundo ao gerar com 16k, 32k, 64k e 128k de contexto',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
       srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
       th_load: 'Carga',
@@ -515,7 +515,7 @@
       q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm.',
       q_title: 'Qualität der Antworten',
       th_ppl: 'Perplexität',
-      long_title: 'Lange Kontexte', long_sub: 'Geschwindigkeit mit 32k, 64k und 128k Tokens bereits im Kontext (llama-bench -d, Flash Attention an), bis zu dem Kontext, mit dem jedes Modell trainiert wurde. Passt es mit dem normalen KV-Cache (f16) nicht in den VRAM, wird mit q8_0-Cache gemessen. „—“: passt nicht oder das Modell unterstützt so viel Kontext nicht. Gemessen mit measure.py --suite long.', g_long_tg: 'Generierung (tok/s)', g_long_pp: 'Prompt-Verarbeitung (tok/s)', th_vram_max: 'Max. VRAM', th_kv: 'KV-Cache', kv_from: 'ab {d}', aria_long: 'Tokens pro Sekunde beim Generieren mit 16k, 32k, 64k und 128k Kontext',
+      long_title: 'Lange Kontexte', long_sub: 'Geschwindigkeit mit 32k, 64k und 128k Tokens bereits im Kontext (llama-bench -d, Flash Attention an), bis zu dem Kontext, mit dem jedes Modell trainiert wurde. Passt es mit dem normalen KV-Cache (f16) nicht in den VRAM, wird mit q8_0-Cache gemessen. „—“: passt nicht oder das Modell unterstützt so viel Kontext nicht. Gemessen mit measure.py --suite long. Bei MoE-Hybriden zeigt die Spalte --n-cpu-moe, wie viele Schichten ihre Experten bei jedem Kontext auf der CPU lassen (mehr Kontext braucht mehr VRAM für den KV-Cache).', g_long_tg: 'Generierung (tok/s)', g_long_pp: 'Prompt-Verarbeitung (tok/s)', th_vram_max: 'Max. VRAM', th_kv: 'KV-Cache', kv_from: 'ab {d}', aria_long: 'Tokens pro Sekunde beim Generieren mit 16k, 32k, 64k und 128k Kontext',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
       srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
       th_load: 'Laden',
@@ -581,7 +581,7 @@
       q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas.',
       q_title: 'Qualité des réponses',
       th_ppl: 'Perplexité',
-      long_title: 'Contextes longs', long_sub: 'Vitesse avec 32k, 64k et 128k tokens déjà dans le contexte (llama-bench -d, flash attention activé), jusqu’au contexte avec lequel chaque modèle a été entraîné. S’il ne tient pas en VRAM avec le cache KV normal (f16), il est mesuré avec un cache q8_0. « — » : ne tient pas, ou le modèle n’accepte pas autant de contexte. Mesuré avec measure.py --suite long.', g_long_tg: 'Génération (tok/s)', g_long_pp: 'Lecture du prompt (tok/s)', th_vram_max: 'VRAM max.', th_kv: 'Cache KV', kv_from: 'dès {d}', aria_long: 'Tokens par seconde en génération avec 16k, 32k, 64k et 128k de contexte',
+      long_title: 'Contextes longs', long_sub: 'Vitesse avec 32k, 64k et 128k tokens déjà dans le contexte (llama-bench -d, flash attention activé), jusqu’au contexte avec lequel chaque modèle a été entraîné. S’il ne tient pas en VRAM avec le cache KV normal (f16), il est mesuré avec un cache q8_0. « — » : ne tient pas, ou le modèle n’accepte pas autant de contexte. Mesuré avec measure.py --suite long. Pour les hybrides MoE, la colonne --n-cpu-moe indique combien de couches laissent leurs experts sur le CPU à chaque contexte (plus de contexte demande plus de VRAM pour le cache KV).', g_long_tg: 'Génération (tok/s)', g_long_pp: 'Lecture du prompt (tok/s)', th_vram_max: 'VRAM max.', th_kv: 'Cache KV', kv_from: 'dès {d}', aria_long: 'Tokens par seconde en génération avec 16k, 32k, 64k et 128k de contexte',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
       srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
       th_load: 'Chargement',
@@ -647,7 +647,7 @@
       q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं।',
       q_title: 'जवाबों की गुणवत्ता',
       th_ppl: 'पर्प्लेक्सिटी',
-      long_title: 'लंबे कॉन्टेक्स्ट', long_sub: 'कॉन्टेक्स्ट में पहले से 32k, 64k और 128k टोकन होने पर गति (llama-bench -d, flash attention चालू), उस कॉन्टेक्स्ट तक जिस पर हर मॉडल प्रशिक्षित हुआ। सामान्य KV कैश (f16) के साथ VRAM में न समाए तो q8_0 कैश से मापा जाता है। "—": नहीं समाता, या मॉडल इतना कॉन्टेक्स्ट सपोर्ट नहीं करता। measure.py --suite long से मापा गया।', g_long_tg: 'जनरेशन (tok/s)', g_long_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', th_vram_max: 'अधिकतम VRAM', th_kv: 'KV कैश', kv_from: '{d} से', aria_long: '16k, 32k, 64k और 128k कॉन्टेक्स्ट के साथ जनरेट करते समय टोकन प्रति सेकंड',
+      long_title: 'लंबे कॉन्टेक्स्ट', long_sub: 'कॉन्टेक्स्ट में पहले से 32k, 64k और 128k टोकन होने पर गति (llama-bench -d, flash attention चालू), उस कॉन्टेक्स्ट तक जिस पर हर मॉडल प्रशिक्षित हुआ। सामान्य KV कैश (f16) के साथ VRAM में न समाए तो q8_0 कैश से मापा जाता है। "—": नहीं समाता, या मॉडल इतना कॉन्टेक्स्ट सपोर्ट नहीं करता। measure.py --suite long से मापा गया। MoE हाइब्रिड मॉडलों में --n-cpu-moe कॉलम बताता है कि हर कॉन्टेक्स्ट पर कितनी लेयर अपने एक्सपर्ट CPU पर रखती हैं (ज़्यादा कॉन्टेक्स्ट के लिए KV कैश को ज़्यादा VRAM चाहिए)।', g_long_tg: 'जनरेशन (tok/s)', g_long_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', th_vram_max: 'अधिकतम VRAM', th_kv: 'KV कैश', kv_from: '{d} से', aria_long: '16k, 32k, 64k और 128k कॉन्टेक्स्ट के साथ जनरेट करते समय टोकन प्रति सेकंड',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
       srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
       th_load: 'लोड',
@@ -713,7 +713,7 @@
       q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。',
       q_title: '回答质量',
       th_ppl: '困惑度',
-      long_title: '长上下文', long_sub: '上下文中已有 32k、64k 和 128k 个 token 时的速度（llama-bench -d，开启 flash attention），最多到每个模型训练时的上下文长度。如果使用普通 KV 缓存（f16）放不进显存，则改用 q8_0 缓存测量。“—”：放不下，或模型不支持这么长的上下文。用 measure.py --suite long 测量。', g_long_tg: '生成 (tok/s)', g_long_pp: '提示处理 (tok/s)', th_vram_max: '最大显存', th_kv: 'KV 缓存', kv_from: '从 {d} 起', aria_long: '在 16k、32k、64k 和 128k 上下文下生成时的每秒 token 数',
+      long_title: '长上下文', long_sub: '上下文中已有 32k、64k 和 128k 个 token 时的速度（llama-bench -d，开启 flash attention），最多到每个模型训练时的上下文长度。如果使用普通 KV 缓存（f16）放不进显存，则改用 q8_0 缓存测量。“—”：放不下，或模型不支持这么长的上下文。用 measure.py --suite long 测量。对于 MoE 混合模型，--n-cpu-moe 列显示每个上下文下有多少层的专家留在 CPU 上（上下文越长，KV 缓存需要的显存越多）。', g_long_tg: '生成 (tok/s)', g_long_pp: '提示处理 (tok/s)', th_vram_max: '最大显存', th_kv: 'KV 缓存', kv_from: '从 {d} 起', aria_long: '在 16k、32k、64k 和 128k 上下文下生成时的每秒 token 数',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
       srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
       th_load: '加载',
@@ -826,6 +826,7 @@
     return rs.filter((r) => (r.args || '') === (u.args || ''));
   };
   const kvOf = (args) => { const m = /(?:^|\s)-ctk\s+(\S+)/.exec(args || ''); return m ? m[1] : 'f16'; };
+  const ncmoeOf = (args) => { const m = /(?:^|\s)(?:-ncmoe|--n-cpu-moe)\s+(\d+)/.exec(args || ''); return m ? +m[1] : null; };
 
   function modelsOf(rows) {
     const on = rows.filter((r) => String(r.flash_attn) === 'on');
@@ -851,6 +852,7 @@
         eff: tel((r) => r.tg_power_w > 0 && r.tg_tps != null ? r.tg_tps / r.tg_power_w : null, mean),
         temp: tel((r) => r.temp_max_c == null ? null : +r.temp_max_c, max),
         kv: Object.fromEntries(LONG.map((d) => [d, deDepth[d].length ? kvOf(deDepth[d][0].args) : null])),
+        ncmoe: Object.fromEntries(ALL_DEPTHS.map((d) => [d, deDepth[d].length ? ncmoeOf(deDepth[d][0].args) : null])),
       };
     });
   }
@@ -1208,10 +1210,12 @@
     card.hidden = !lista.length;
     if (!lista.length) return;
     const XS = [16384].concat(LONG);
+    const conMoe = lista.some((m) => XS.some((d) => m.ncmoe[d] != null && m.tg[d] != null));
     const h1 = el('tr'), h2 = el('tr');
     h1.append(el('th', { rowspan: 2 }, t('th_model')),
       el('th', { class: 'grp', colspan: XS.length }, t('g_long_tg')), el('th', { class: 'grp', colspan: LONG.length }, t('g_long_pp')),
       el('th', { rowspan: 2 }, t('th_vram_max')), el('th', { rowspan: 2 }, t('th_kv')));
+    if (conMoe) h1.appendChild(el('th', { rowspan: 2 }, '--n-cpu-moe'));
     XS.forEach((d) => h2.appendChild(el('th', null, depthLabel(d))));
     LONG.forEach((d) => h2.appendChild(el('th', null, depthLabel(d))));
     document.getElementById('long-head').replaceChildren(h1, h2);
@@ -1235,6 +1239,13 @@
       const q = medidos.find((d) => m.kv[d] !== 'f16');
       const kvTxt = !q ? 'f16' : q === medidos[0] ? m.kv[q] : `f16 · ${m.kv[q]} ${t('kv_from', { d: depthLabel(q) })}`;
       tr.appendChild(el('td', null, kvTxt));
+      if (conMoe) {
+        // Un valor por contexto medido (16k · 32k · ...): con --tune-moe sube con el contexto
+        const ns = XS.filter((d) => m.tg[d] != null && m.ncmoe[d] != null).map((d) => m.ncmoe[d]);
+        const td = el('td', null, ns.length ? ns.join(' · ') : '—');
+        if (ns.length) td.title = XS.filter((d) => m.tg[d] != null && m.ncmoe[d] != null).map((d) => `${depthLabel(d)}: ${m.ncmoe[d]}`).join(', ');
+        tr.appendChild(td);
+      }
       return tr;
     }));
   }

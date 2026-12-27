@@ -119,7 +119,7 @@ y `data/index.json` se regenera solo.
 | `--no-p2p` | | No activa `GGML_CUDA_P2P=1` en los modos de 2 GPUs |
 | `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura: con `nvidia-smi` (NVIDIA) o, en Linux, con los sensores del driver `amdgpu` en sysfs (AMD, incluidas iGPUs como la Radeon 780M, con Vulkan o ROCm) |
 | `--no-live` | | No muestra la línea de estado en vivo (tiempo, temperatura, potencia, uso de la GPU en AMD, VRAM y fase, cada un segundo). Usa las muestras de la telemetría; en las pruebas su efecto quedó dentro del ruido entre corridas |
-| `--tune-moe` | | En los modelos MoE híbridos (`--n-cpu-moe` en `models.txt`), primero busca el `--n-cpu-moe` más bajo que entra en la VRAM de este equipo, con pruebas cortas al contexto más largo, y mide con ese |
+| `--tune-moe` | | En los modelos MoE híbridos (`--n-cpu-moe` en `models.txt`), primero busca el `--n-cpu-moe` más bajo que entra en la VRAM de este equipo, con pruebas cortas al contexto más largo, y mide con ese. Con `--suite long`, un valor por contexto |
 | `--wait` | | Si hay otra medición corriendo (consola, panel o `measure.ps1`), espera a que termine. Sin esto, se detiene con un mensaje que dice cuál está corriendo |
 | `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |

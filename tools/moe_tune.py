@@ -54,11 +54,13 @@ def cabe(codigo, pico_mib, total_mib, n_gpus=1, margen_mib=MARGEN_MIB):
     return pico_mib <= total_mib - margen_mib * n_gpus
 
 
-def buscar(probar, inicial, tope=TOPE):
-    """Lowest N in [0, tope] for which probar(N) fits, assuming a higher N always fits too.
+def buscar(probar, inicial, tope=TOPE, minimo=0):
+    """Lowest N in [minimo, tope] for which probar(N) fits, assuming a higher N always fits too.
 
     probar(n) returns True if it fits. Starts at 'inicial' (the models.txt value): if it
     fits, it bisects downwards; if not, it doubles upwards until something fits.
+    'minimo' is a lower bound already known (with --suite long, the N found for the previous,
+    shorter context: a longer context never needs a lower N), so nothing below it is probed.
     Returns (best N or None, {N: fits}) with every probe made, in order."""
     hechas = {}
 
@@ -67,9 +69,10 @@ def buscar(probar, inicial, tope=TOPE):
             hechas[n] = bool(probar(n))
         return hechas[n]
 
-    inicial = max(0, min(int(inicial), tope))
+    minimo = max(0, min(int(minimo), tope))
+    inicial = max(minimo, min(int(inicial), tope))
     if p(inicial):
-        malo, bueno = -1, inicial          # malo: highest N known not to fit (-1 = none)
+        malo, bueno = minimo - 1, inicial  # malo: highest N known not to fit (minimo - 1 = none)
     else:
         malo, bueno = inicial, None
         while bueno is None:

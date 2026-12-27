@@ -151,6 +151,11 @@ left less than 512 MiB free: on Windows the driver spills into shared memory ins
 much slower, so they are not saved. Each repetition fills the context again: on the 3090, gpt-oss-20b (entirely
 on the GPU) took under 2 minutes for the three depths; hybrids take much longer. The rows are normal measurements with a larger
 `depth` (and `-ctk q8_0` in `args` when it was needed); the page shows them in **Long contexts**.
+For hybrids, the `--n-cpu-moe` value in `models.txt` is tuned for 16k: at longer contexts the KV cache takes VRAM
+away from the experts and it may not fit. With `--suite long --tune-moe` it looks for the lowest `--n-cpu-moe` that
+fits at each context before measuring it (the same short probes as `--tune-moe`, starting from the value found for
+the previous context, since a longer one never needs less), and keeps the model's f16 KV cache. Each row keeps the
+value it used in `args`, and the page shows it in the `--n-cpu-moe` column.
 
 On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `measure.ps1`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
