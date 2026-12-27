@@ -272,6 +272,10 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
   out, compared with the previous run of the same model. **Stop** cuts the measurement (and llama-bench/llama-server).
 - It runs `tools/measure.py --events` with the selected models, so it saves the same files and the same way.
 - Optionally tunes `--n-cpu-moe` for this machine before measuring hybrid MoE models (`--tune-moe`).
+- **Quick test**: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. A couple of
+  minutes to compare drivers or llama.cpp versions with the "vs. previous" column.
+- **Share on GitHub**: when a saved run ends, it opens the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
+  form with `<machine>.share.json` already filled in (or copied to the clipboard if it is too long for the address).
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
@@ -281,7 +285,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 2. Check the page locally (see [Usage, section 2](#2-see-the-results-page)).
 3. Share it:
    - **Without git:** paste `<machine>.share.json` in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
-     `measure.py` and `measure.ps1` write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
+     `measure.py`, `measure.ps1` and the panel (**Share on GitHub** button) write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
      only that run's measurements, so it fits in an issue (GitHub allows 65,536 characters). A bot validates it and opens the pull request.
    - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
    - **Only on your network:** upload it to a local hub with `--upload` (see [Usage, section 3](#3-collect-results-from-several-pcs-toolshubpy)).

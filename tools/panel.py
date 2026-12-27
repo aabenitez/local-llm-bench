@@ -219,7 +219,7 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
         return None, "Invalid repetitions."
     if not 1 <= reps <= 10:
         return None, "Repetitions must be between 1 and 10."
-    argv = [sys.executable, "-u", str(AQUI / "measure.py"), "--events", "--no-live", "--no-share",
+    argv = [sys.executable, "-u", str(AQUI / "measure.py"), "--events", "--no-live",
             "--only", ",".join(modelos), "--suite", suite, "--modes", " ".join(modos), "--reps", str(reps),
             "--data", str(datos)]
     if pedido.get("no_save"):
@@ -356,6 +356,28 @@ class Corrida:
         except OSError:
             return False
 
+    def para_compartir(self, consulta=""):
+        """(codigo HTTP, respuesta) con el contenido de un <equipo>.share.json de la ultima corrida, para
+        el boton de compartir. Solo lee archivos que measure.py anuncio en su evento "done", dentro de la
+        carpeta de esa corrida."""
+        m = re.search(r"(?:^|&)i=(\d+)", consulta or "")
+        i = int(m.group(1)) if m else 0
+        with self.lock:
+            done = self.estado.get("done") or {}
+        lista = done.get("share") or []
+        if not 0 <= i < len(lista):
+            return 404, {"ok": False, "error": "Nothing to share from the last run."}
+        try:
+            ruta = Path(lista[i]["path"]).resolve()
+            carpeta = Path(done.get("output") or "").resolve()
+            if ruta.parent != carpeta or not ruta.name.endswith(".share.json"):
+                return 403, {"ok": False, "error": "Forbidden."}
+            texto = ruta.read_text(encoding="utf-8")
+        except (OSError, KeyError, TypeError, ValueError):
+            return 404, {"ok": False, "error": "The file to share was not found."}
+        return 200, {"ok": True, "content": texto, "path": str(ruta), "form": done.get("form"),
+                     "fits": bool(lista[i].get("fits", True)), "machine": lista[i].get("machine")}
+
     def foto(self, desde=0):
         otra = None if self.activa() else rl.quien(self.ruta_candado)
         with self.lock:
@@ -447,6 +469,8 @@ class Manejador(BaseHTTPRequestHandler):
             if s.hw is None:
                 return self._json(200, {"ready": False})
             return self._json(200, {"ready": True, "checks": controles(s.hw, s.datos)})
+        if ruta == "/api/share":
+            return self._json(*s.corrida.para_compartir(consulta))
         if ruta == "/api/status":
             m = re.search(r"(?:^|&)since=(\d+)", consulta)
             return self._json(200, s.corrida.foto(int(m.group(1)) if m else 0))

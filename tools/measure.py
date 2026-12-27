@@ -1629,7 +1629,17 @@ def main():
     if not a.no_save and medidos:
         actualizar_indice(datos, True)
     log(f"Done: {ok} ok, {fallos} failed, {saltados} skipped.")
-    evento("done", ok=ok, failed=fallos, skipped=saltados, saved=bool(not a.no_save and medidos), output=str(salida))
+    # Archivo para compartir por el formulario de GitHub: solo las mediciones de esta corrida
+    compartir = []
+    if not a.no_save and medidos and not a.no_share:
+        for eq in medidos:
+            ruta, largo = archivo_para_compartir(salida, docs[eq]["machine"],
+                                                 [f for f in nuevas if f["machine"] == eq],
+                                                 [f for f in nuevas_srv if f["machine"] == eq])
+            compartir.append({"machine": eq, "path": str(ruta), "chars": largo,
+                              "fits": largo <= LIMITE_ISSUE - MARGEN_ISSUE})
+    evento("done", ok=ok, failed=fallos, skipped=saltados, saved=bool(not a.no_save and medidos), output=str(salida),
+           share=compartir, form=FORMULARIO)
     if a.upload and medidos:
         import hub as central
         for eq in medidos:
@@ -1642,20 +1652,17 @@ def main():
     log(f"Raw results in: {salida}")
     if not a.no_save and medidos:
         log(f"Saved in: {dir_eq}  (open index.html through a local web server, see the README)")
-    if not a.no_save and medidos and not a.no_share:
+    if compartir:
         print()
         log("To share the results on GitHub without git, open")
         log(f"  {FORMULARIO}")
         log("and paste the whole content of this file (only this run's measurements):")
-        grandes = []
-        for eq in medidos:
-            ruta, largo = archivo_para_compartir(salida, docs[eq]["machine"],
-                                                 [f for f in nuevas if f["machine"] == eq],
-                                                 [f for f in nuevas_srv if f["machine"] == eq])
-            log(f"  {ruta}")
-            if largo > LIMITE_ISSUE - MARGEN_ISSUE:
-                grandes.append((ruta.name, largo))
-        for nombre, largo in grandes:
+        for c in compartir:
+            log(f"  {c['path']}")
+        for c in compartir:
+            if c["fits"]:
+                continue
+            nombre, largo = Path(c["path"]).name, c["chars"]
             aviso(f"{nombre} has {largo:,} characters and GitHub issues allow {LIMITE_ISSUE:,}: it does not fit in the form. "
                   "Send it with a pull request (the files in data/machines/ and data/index.json) or with a hub "
                   "(--upload), or measure fewer models per run.")

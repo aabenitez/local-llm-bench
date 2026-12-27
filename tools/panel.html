@@ -121,6 +121,7 @@
         <button data-preset="downloaded" data-t="p_downloaded">Ya descargados</button>
         <button data-preset="fits" data-t="p_fits">Todos los que entran</button>
         <button data-preset="none" data-t="p_none">Ninguno</button>
+        <button data-preset="quick" data-t="p_quick">Prueba rápida</button>
         <label class="muted"><input type="checkbox" id="ver-no"> <span data-t="show_no">ver los que no entran</span></label>
       </div>
     </div>
@@ -226,6 +227,13 @@ const T = {
     thr_warn: "La GPU bajó la frecuencia por calor (o por la fuente) el {0} % del tiempo medido: el resultado puede estar bajo.",
     phase_pp: "lectura (pp)", phase_tg: "generación (tg)",
     done: "Listo: {0} bien, {1} con error, {2} salteados.", done_saved: " Guardado en data/.", stopped: "Medición detenida.",
+    share_btn: "Compartir en GitHub", share_pre: "Abrí el formulario de GitHub con los resultados ya cargados: revisalos y enviá el issue (necesitás una cuenta de GitHub).",
+    share_ok: "Copié los resultados y abrí el formulario de GitHub: pegalos en «Archivo del equipo» (Ctrl+V) y enviá el issue.",
+    share_err: "No pude copiar los resultados: abrí {0}, copiá todo su contenido y pegalo en el formulario.",
+    share_big: "Los resultados ocupan {0} caracteres y un issue de GitHub admite 65.536: mandalos con un pull request o medí menos modelos por vez.",
+    share_link: "Si no se abrió, abrí el formulario acá.",
+    p_quick: "Prueba rápida", quick_hint: "Prueba rápida: hasta 3 modelos chicos ya descargados, 2 repeticiones, solo llama-bench y sin guardar. Sirve para comparar drivers o versiones de llama.cpp con la columna «vs. anterior»; para publicar resultados usá 5 repeticiones.",
+    quick_none: "No hay modelos chicos ya descargados para la prueba rápida: descargá alguno de los sugeridos primero.",
     see: "Ver resultados", failed: "{0} ({1}) falló: {2}", skipped: "{0} salteado: {1}", min: "min", s: "s",
     no_bench: "No se encontró llama-bench: el panel no puede medir. Ver el README (LLAMA_BENCH o LLAMA_DIR).",
     two_gpu_needed: "Algún modelo elegido necesita 2 GPUs: sumá un modo de 2 GPUs.", plus_dl: " + descarga",
@@ -265,6 +273,13 @@ const T = {
     thr_warn: "The GPU lowered its clocks because of heat (or the power supply) during {0} % of the measured time: the result may be low.",
     phase_pp: "prompt (pp)", phase_tg: "generation (tg)",
     done: "Done: {0} ok, {1} failed, {2} skipped.", done_saved: " Saved in data/.", stopped: "Measurement stopped.",
+    share_btn: "Share on GitHub", share_pre: "I opened the GitHub form with the results already filled in: check them and submit the issue (you need a GitHub account).",
+    share_ok: "I copied the results and opened the GitHub form: paste them in \"Machine file\" (Ctrl+V) and submit the issue.",
+    share_err: "I could not copy the results: open {0}, copy all its content and paste it in the form.",
+    share_big: "The results take {0} characters and a GitHub issue allows 65,536: send them with a pull request or measure fewer models per run.",
+    share_link: "If it did not open, open the form here.",
+    p_quick: "Quick test", quick_hint: "Quick test: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. Useful to compare drivers or llama.cpp versions with the \"vs. previous\" column; to publish results use 5 repetitions.",
+    quick_none: "There are no small models already downloaded for the quick test: download one of the suggested ones first.",
     see: "See results", failed: "{0} ({1}) failed: {2}", skipped: "{0} skipped: {1}", min: "min", s: "s",
     no_bench: "llama-bench was not found: the panel cannot measure. See the README (LLAMA_BENCH or LLAMA_DIR).",
     two_gpu_needed: "A selected model needs 2 GPUs: add a 2-GPU mode.", plus_dl: " + download",
@@ -320,6 +335,10 @@ const fmtT = (s) => s >= 90 ? `${Math.round(s / 60)} ${t("min")}` : `${Math.roun
 const reloj = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 let info = null, elegidos = new Set(), estado = null, ultimaLinea = 0, sondeo = null, verNo = false, eraCorrida = true;
+let compartido = { started: null, nota: null };
+// Ultimo tg guardado de cada modelo al empezar la medicion: al terminar se recarga la lista y "Último tg"
+// pasa a ser la medicion recien hecha, asi que "vs. anterior" se compara con esta foto
+let previos = null;   // lo que paso al tocar "Compartir en GitHub" en la ultima corrida
 
 async function api(ruta, cuerpo) {
   const op = cuerpo === undefined ? { cache: "no-cache" }
@@ -402,7 +421,23 @@ function pintarModelos() {
   }
 }
 
+// Prueba rapida: hasta 3 modelos chicos ya descargados que entran enteros (primero los de referencia),
+// 2 repeticiones, solo llama-bench, 1 GPU y sin guardar: unos minutos para comparar drivers o versiones
+function prueba_rapida() {
+  const cand = info.models.filter((m) => m.downloaded && (m.fit === "vram" || m.fit === "ram") && m.size_gib)
+    .sort((a, b) => (b.suggested - a.suggested) || a.size_gib - b.size_gib).slice(0, 3);
+  elegidos = new Set(cand.map((m) => m.name));
+  document.querySelector("input[name=suite][value=bench]").checked = true;
+  $("reps").value = "2";
+  $("guardar").checked = false;
+  $("ajustar-moe").checked = false;
+  document.querySelectorAll("input[name=modo]").forEach((c) => { c.checked = c.value === "1gpu"; });
+  pintarModelos(); resumen();
+  $("explica-sug").textContent = cand.length ? t("quick_hint") : t("quick_none");
+}
+
 function preset(tipo) {
+  if (tipo === "quick") return prueba_rapida();
   elegidos = new Set(info.models.filter((m) => ENTRA(m) && (
     tipo === "suggested" ? m.suggested : tipo === "downloaded" ? m.downloaded && m.fit !== "tight" : tipo === "fits" ? m.fit !== "unknown" : false
   )).map((m) => m.name));
@@ -471,6 +506,7 @@ async function iniciar() {
     const lista = bajar.map((m) => `• ${m.visible} — ${gb(m.size_gib)} (${m.repo})`).join("\n");
     if (!confirm(t("confirm_dl", bajar.length, total, lista))) return;
   }
+  previos = Object.fromEntries(info.models.map((m) => [m.name, m.last]));
   const r = await api("/api/run", { models: sel.map((m) => m.name), ...o, wait: !!(estado && estado.other) });
   if (!r.ok) return mostrarError(r.error);
   ultimaLinea = 0; $("log").textContent = ""; $("resultados").textContent = "";
@@ -558,6 +594,13 @@ function pintarEstado(e) {
       const d = e.done, ok = el("div", { class: "listo" }, t("done", d.ok, d.failed, d.skipped) + (d.saved ? t("done_saved") : "") + " ");
       if (d.saved) ok.append(el("a", { href: "/index.html", target: "_blank", text: t("see") }));
       msg.append(ok);
+      (d.share || []).forEach((c, i) => {
+        if (!c.fits) { msg.append(el("div", { class: "aviso", text: t("share_big", c.chars.toLocaleString(lang)) })); return; }
+        const caja = el("div", { class: "listo" });
+        caja.append(el("button", { onclick: () => compartir(i, e.started, caja) }, t("share_btn") + ((d.share.length > 1) ? ` (${c.machine})` : "")));
+        if (compartido.started === e.started && compartido.nota) caja.append(" ", compartido.nota);
+        msg.append(caja);
+      });
     } else if (e.exit_code && !e.busy) msg.append(el("div", { class: "error", text: t("exit_err", e.exit_code) }));
   }
 
@@ -571,10 +614,34 @@ function pintarEstado(e) {
   resumen();
 }
 
+// Abre el formulario de GitHub con el <equipo>.share.json de la corrida: si entra en la direccion
+// (unos 6 KB) va ya cargado en el campo "archivo"; si no, se copia al portapapeles para pegarlo.
+async function compartir(i, started, caja) {
+  let r = null;
+  try { r = await api(`/api/share?i=${i}`); } catch (err) { r = null; }
+  const nota = el("span");
+  if (!r || !r.ok) {
+    nota.textContent = (r && r.error) || "Error";
+  } else {
+    const url = new URL(r.form);
+    const cargado = encodeURIComponent(r.content).length < 6000;
+    if (cargado) url.searchParams.set("archivo", r.content);
+    let copiado = false;
+    try { await navigator.clipboard.writeText(r.content); copiado = true; } catch (err) { copiado = false; }
+    window.open(url.toString(), "_blank", "noopener");
+    nota.append(cargado ? t("share_pre") : copiado ? t("share_ok") : t("share_err", r.path), " ",
+      el("a", { href: url.toString(), target: "_blank", rel: "noopener", text: t("share_link") }));
+  }
+  if (compartido.nota) compartido.nota.remove();
+  compartido = { started, nota };
+  caja.append(" ", nota);
+}
+
 function pintarResultados(res) {
   const tb = $("resultados"); tb.textContent = "";
   $("tabla-res").classList.toggle("hidden", !res.length);
-  const prev = Object.fromEntries((info ? info.models : []).map((m) => [m.name, m.last]));
+  if (!previos && info && res.length) previos = Object.fromEntries(info.models.map((m) => [m.name, m.last]));
+  const prev = previos || {};
   for (const r of res) {
     const filas = r.rows.filter((f) => f.flash_attn === r.rows[0].flash_attn).sort((a, b) => a.depth - b.depth);
     const v = (k, dec = 0) => filas.map((f) => f[k] == null ? "–" : f[k].toFixed(dec)).join(" / ");

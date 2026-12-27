@@ -272,6 +272,10 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
   salen, comparados con la medición anterior del mismo modelo. **Detener** corta la medición (y llama-bench/llama-server).
 - Corre `tools/measure.py --events` con los modelos elegidos, así que guarda los mismos archivos y de la misma forma.
 - Puede ajustar `--n-cpu-moe` a este equipo antes de medir los modelos MoE híbridos (`--tune-moe`).
+- **Prueba rápida**: hasta 3 modelos chicos ya descargados, 2 repeticiones, solo llama-bench y sin guardar. Un par de
+  minutos para comparar drivers o versiones de llama.cpp con la columna «vs. anterior».
+- **Compartir en GitHub**: al terminar una medición guardada, abre el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
+  con `<equipo>.share.json` ya cargado (o lo copia al portapapeles si es muy largo para la dirección).
 - Si hay otra medición corriendo (desde la consola o `measure.ps1`), dice cuál y ofrece **esperar** a que termine (arranca sola) o **detenerla**.
 - Solo escucha en 127.0.0.1 y no acepta pedidos de otras páginas.
 
@@ -281,7 +285,7 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
 2. Revisar la página localmente (ver [Uso, sección 2](#2-ver-la-página-de-resultados)).
 3. Compartirlo:
    - **Sin git:** pegar `<equipo>.share.json` en el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml).
-     `measure.py` y `measure.ps1` lo escriben en cada corrida en `results/quick/<fecha>_<equipo>/` y muestran dónde está: tiene
+     `measure.py`, `measure.ps1` y el panel (botón **Compartir en GitHub**) lo escriben en cada corrida en `results/quick/<fecha>_<equipo>/` y muestran dónde está: tiene
      solo las mediciones de esa corrida, así que entra en un issue (GitHub admite 65.536 caracteres). Un bot lo valida y abre el pull request.
    - **Con git:** abrir un pull request con esos dos archivos. GitHub valida los datos contra `data/schema.json`.
    - **Solo en tu red:** subirlo a una central local con `--upload` (ver [Uso, sección 3](#3-juntar-resultados-de-varias-pcs-toolshubpy)).
