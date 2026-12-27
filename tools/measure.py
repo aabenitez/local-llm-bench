@@ -137,7 +137,24 @@ def datos_muestra(muestra, base_mib, segundos):
     uso = muestra[5] if len(muestra) > 5 else None
     return {"seconds": round(segundos), "temp_c": temp, "power_w": None if w is None else round(w),
             "gpu_pct": uso, "vram_gib": None if mem is None else round(max(0.0, mem - (base_mib or 0)) / 1024, 2),
-            "benchmark": n or None, "phase": ("pp" if tipo == "prompt" else "tg") if tipo else None}
+            "benchmark": n or None, "phase": ("pp" if tipo == "prompt" else "tg") if tipo else None,
+            "limited": limitada(muestra)}
+
+
+def limitada(muestra):
+    """'temp' si la GPU esta bajando la frecuencia por calor o fuente, 'power' si por su limite de potencia."""
+    mot = muestra[6] if len(muestra) > 6 else None
+    if mot is None:
+        return None
+    return "temp" if mot & MOTIVO_TERMICO else "power" if mot & MOTIVO_POTENCIA else None
+
+
+def avisar_termico(filas, visible):
+    """Avisa si en alguna fila la GPU bajo la frecuencia por calor o fuente una parte relevante del tiempo."""
+    peor = max((f.get("thermal_throttle_pct") or 0 for f in filas), default=0)
+    if peor >= AVISO_TERMICO_PCT:
+        aviso(f"{visible}: the GPU slowed down because of temperature (or the power supply) during {peor} % of the "
+              "measured time, so the results may be lower than they should. Check the cooling and measure again.")
 
 
 def correr(cmd, timeout=30):
@@ -671,6 +688,10 @@ def actualizar_indice(datos, mostrar):
 # ----------------------------------------------------------------- telemetria de GPU
 MIN_MUESTRAS = 3        # menos muestras que esto en una fase: no se guarda la potencia
 CAMPOS_SMI = ("power.draw.instant", "power.draw")   # el primero no existe en drivers viejos
+# Motivos por los que la GPU baja la frecuencia (nvidia-smi clocks_throttle_reasons.active, bits de nvml.h)
+MOTIVO_POTENCIA = 0x4                       # SW power cap: llego a su limite de potencia (normal a plena carga)
+MOTIVO_TERMICO = 0x8 | 0x20 | 0x40 | 0x80   # HW slowdown, SW/HW thermal slowdown, power brake: calor o fuente
+AVISO_TERMICO_PCT = 5                       # desde este % del tiempo medido, se avisa que el resultado puede salir bajo
 
 
 def fase_de_linea(linea):
@@ -710,6 +731,12 @@ def resumir_telemetria(muestras, base_mib, n_pp, n_tg):
     temps = [m[4] for m in propias if m[4] is not None]
     if temps:
         out["temp_max_c"] = int(round(max(temps)))
+    # Parte del tiempo medido (no el calentamiento ni el llenado del contexto) en que la GPU bajo la
+    # frecuencia por temperatura o fuente (malo: el resultado puede salir bajo) o por su limite de potencia
+    activas = [m for m in propias if m[1] in ("prompt", "generation") and len(m) > 6 and m[6] is not None]
+    if len(activas) >= MIN_MUESTRAS:
+        for clave, bits in (("thermal_throttle_pct", MOTIVO_TERMICO), ("power_cap_pct", MOTIVO_POTENCIA)):
+            out[clave] = round(100 * sum(1 for m in activas if int(m[6]) & bits) / len(activas))
     return out
 
 
@@ -720,11 +747,28 @@ def _num(txt):
         return None   # "[N/A]", "[Not Supported]"...
 
 
+def _hex(txt):
+    try:
+        return int(txt, 16)
+    except (TypeError, ValueError):
+        return None
+
+
+def _or(mascaras):
+    """Motivos de varias GPUs juntos (OR de bits), o None si ninguna los informa."""
+    out = None
+    for m in mascaras:
+        out = m if out is None else out | m
+    return out
+
+
 class Telemetria:
     """Muestrea GPUs NVIDIA con nvidia-smi (unas 10 veces por segundo) mientras corre llama-bench.
 
     correr_bench va actualizando 'fase' con las lineas de --progress, asi cada muestra queda
-    marcada con el benchmark y la fase en curso."""
+    marcada con el benchmark y la fase en curso. Cada muestra es (benchmark, fase, vram_mib, W, C,
+    None, motivos): el sexto lugar es el uso % de TelemetriaAMD, y motivos, la mascara de
+    clocks_throttle_reasons.active de todas las GPUs juntas (None si el driver no la informa)."""
 
     def __init__(self, indices, intervalo_ms=100):
         self.indices = sorted(set(indices))
@@ -732,26 +776,27 @@ class Telemetria:
         self.fase = (0, None)
         self.muestras = []
         self.base_mib = None
+        self._motivos = False
         self._p = None
         self._hilo = None
 
-    def _consulta(self, potencia):
-        return ["nvidia-smi", f"--query-gpu=index,memory.used,{potencia},temperature.gpu",
-                "--format=csv,noheader,nounits", "-i", ",".join(map(str, self.indices))]
+    def _consulta(self, potencia, motivos):
+        campos = f"index,memory.used,{potencia},temperature.gpu" + (",clocks_throttle_reasons.active" if motivos else "")
+        return ["nvidia-smi", f"--query-gpu={campos}", "--format=csv,noheader,nounits", "-i", ",".join(map(str, self.indices))]
 
     def iniciar(self):
         """Toma la memoria ya ocupada y arranca el muestreo. Devuelve False si no se puede."""
-        for potencia in CAMPOS_SMI:
-            txt = correr(self._consulta(potencia))
+        for motivos, potencia in [(m, p) for m in (True, False) for p in CAMPOS_SMI]:
+            txt = correr(self._consulta(potencia, motivos))
             filas = [[c.strip() for c in l.split(",")] for l in txt.splitlines() if l.strip()]
-            mem = [_num(f[1]) for f in filas if len(f) >= 4]
+            mem = [_num(f[1]) for f in filas if len(f) >= (5 if motivos else 4)]
             if mem and None not in mem:
-                self.base_mib = sum(mem)
+                self.base_mib, self._motivos = sum(mem), motivos
                 break
         else:
             return False
         try:
-            self._p = subprocess.Popen(self._consulta(potencia) + ["-lms", str(self.intervalo_ms)],
+            self._p = subprocess.Popen(self._consulta(potencia, self._motivos) + ["-lms", str(self.intervalo_ms)],
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                        text=True, encoding="utf-8", errors="replace")
         except OSError:
@@ -770,7 +815,7 @@ class Telemetria:
             if i in ronda:
                 self._guardar(ronda)
                 ronda = {}
-            ronda[i] = (_num(c[1]), _num(c[2]), _num(c[3]))
+            ronda[i] = (_num(c[1]), _num(c[2]), _num(c[3]), _hex(c[4]) if self._motivos and len(c) > 4 else None)
             if len(ronda) == len(self.indices):
                 self._guardar(ronda)
                 ronda = {}
@@ -780,8 +825,9 @@ class Telemetria:
             v = [r[k] for r in ronda.values()]
             return None if None in v else sum(v)
         temps = [r[2] for r in ronda.values() if r[2] is not None]
+        mot = [r[3] for r in ronda.values() if r[3] is not None]
         n, tipo = self.fase
-        self.muestras.append((n, tipo, suma(0), suma(1), max(temps) if temps else None))
+        self.muestras.append((n, tipo, suma(0), suma(1), max(temps) if temps else None, None, _or(mot)))
 
     def detener(self):
         if self._p:
@@ -859,6 +905,9 @@ def texto_estado(muestra, base_mib, segundos):
         partes.append(f"GPU {uso:.0f} %")
     if mem is not None:
         partes.append(f"VRAM {max(0.0, mem - (base_mib or 0)) / 1024:.1f} GiB")
+    lim = limitada(muestra)
+    if lim:
+        partes.append("THROTTLING (temperature)" if lim == "temp" else "at power limit")
     if n:
         partes.append(f"benchmark {n}" + (f" {'pp' if tipo == 'prompt' else 'tg'}" if tipo else ""))
     return "    live: " + "  ".join(partes)
@@ -1308,11 +1357,12 @@ def main():
                 filas += nuevas_d
                 f = nuevas_d[0]
                 n_txt = f", --n-cpu-moe {moe.valor(args_v)}" if moe.valor(args_v) is not None else ""
+                avisar_termico(nuevas_d, visible)
                 log(f"OK {visible} {d // 1024}k [KV {kv}{n_txt}]  tg {f['tg_tps']} tok/s  pp {f['pp_tps']} tok/s"
                     + (f"  VRAM {f['vram_gib']} GiB" if "vram_gib" in f else "") + f"  ({time.time() - t0:.0f} s)")
                 evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=f["size_gib"],
                        rows=[{k: x.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib",
-                                                     "pp_power_w", "tg_power_w", "temp_max_c")} for x in nuevas_d],
+                                                     "pp_power_w", "tg_power_w", "temp_max_c", "thermal_throttle_pct", "power_cap_pct")} for x in nuevas_d],
                        seconds=round(time.time() - t0))
                 medida = True
                 break
@@ -1522,10 +1572,13 @@ def main():
                     log("   GPU: VRAM " + " / ".join(str(f.get("vram_gib", "-")) for f in ult) + " GiB  tg power "
                         + " / ".join(str(f.get("tg_power_w", "-")) for f in ult) + " W  pp power "
                         + " / ".join(str(f.get("pp_power_w", "-")) for f in ult) + " W  max temp "
-                        + str(max(f.get("temp_max_c", 0) for f in ult)) + " C")
+                        + str(max(f.get("temp_max_c", 0) for f in ult)) + " C"
+                        + (f"  at power limit {max(f.get('power_cap_pct', 0) for f in ult)} % of the time"
+                           if any("power_cap_pct" in f for f in ult) else ""))
+                avisar_termico(filas, visible)
                 evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=ult[0]["size_gib"],
                        rows=[{k: f.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib",
-                                                     "pp_power_w", "tg_power_w", "temp_max_c")} for f in filas],
+                                                     "pp_power_w", "tg_power_w", "temp_max_c", "thermal_throttle_pct", "power_cap_pct")} for f in filas],
                        seconds=round(time.time() - t0))
                 ok += 1
             if hacer_srv:

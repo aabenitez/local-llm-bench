@@ -178,9 +178,48 @@ class Telemetria(unittest.TestCase):
     def test_rondas_de_dos_gpus(self):
         t = medir.Telemetria([0, 1])
         t.fase = (2, "generation")
-        t._guardar({0: (1000.0, 200.0, 60.0), 1: (3000.0, 150.0, 70.0)})
-        t._guardar({0: (1000.0, None, 60.0), 1: (3000.0, 150.0, None)})
-        self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0), (2, "generation", 4000.0, None, 60.0)])
+        t._guardar({0: (1000.0, 200.0, 60.0, 0x4), 1: (3000.0, 150.0, 70.0, 0x20)})
+        t._guardar({0: (1000.0, None, 60.0, None), 1: (3000.0, 150.0, None, None)})
+        self.assertEqual(t.muestras, [(2, "generation", 4000.0, 350.0, 70.0, None, 0x24),
+                                      (2, "generation", 4000.0, None, 60.0, None, None)])
+
+    def test_motivos_de_frecuencia(self):
+        # 4 muestras medidas: 1 con calor (0x40), 2 en el limite de potencia (0x4); el llenado del contexto no cuenta
+        muestras = [(1, None, 5000, 300, 80, None, 0x40)] * 5 + [
+            (1, "prompt", 5000, 340, 80, None, 0x40), (1, "prompt", 5000, 350, 78, None, 0x4),
+            (2, "generation", 5000, 340, 76, None, 0x4), (2, "generation", 5000, 300, 75, None, 0x0)]
+        r = medir.resumir_telemetria(muestras, 1000, 1, 2)
+        self.assertEqual((r["thermal_throttle_pct"], r["power_cap_pct"]), (25, 50))
+        # Sin motivos (driver viejo o AMD) o con muy pocas muestras: no se guarda
+        self.assertNotIn("thermal_throttle_pct", medir.resumir_telemetria([(1, "prompt", 5000, 300, 70)] * 5, 1000, 1, 0))
+        self.assertNotIn("power_cap_pct", medir.resumir_telemetria(muestras[5:7], 1000, 1, 0))
+
+    def test_limitada(self):
+        self.assertEqual(medir.limitada((1, "prompt", 1, 1, 1, None, 0x40)), "temp")
+        self.assertEqual(medir.limitada((1, "prompt", 1, 1, 1, None, 0x44)), "temp")
+        self.assertEqual(medir.limitada((1, "prompt", 1, 1, 1, None, 0x4)), "power")
+        self.assertIsNone(medir.limitada((1, "prompt", 1, 1, 1, None, 0x1)))
+        self.assertIsNone(medir.limitada((1, "prompt", 1, 1, 1)))
+        self.assertIn("THROTTLING", medir.texto_estado((1, "prompt", 2000, 300, 85, None, 0x20), 1000, 5))
+
+    def test_lee_motivos_de_nvidia_smi(self):
+        import io
+        t = medir.Telemetria([0])
+        t._motivos = True
+        t.fase = (1, "prompt")
+        t._p = type("P", (), {"stdout": io.StringIO("0, 5000, 300.5, 70, 0x0000000000000004\n0, 5000, 310, 71, [N/A]\n")})()
+        t._leer()
+        self.assertEqual([m[6] for m in t.muestras], [4, None])
+
+    def test_avisa_por_calor(self):
+        import io
+        from unittest import mock
+        salida = io.StringIO()
+        with mock.patch("sys.stdout", salida):
+            medir.avisar_termico([{"thermal_throttle_pct": 2}], "X")
+            self.assertEqual(salida.getvalue(), "")
+            medir.avisar_termico([{"thermal_throttle_pct": 0}, {"thermal_throttle_pct": 12}], "X")
+        self.assertIn("12 %", salida.getvalue())
 
 
 class TelemetriaAmd(unittest.TestCase):
@@ -273,7 +312,7 @@ class EnVivo(unittest.TestCase):
         self.assertNotIn("\r", txt)
         ev = json.loads(txt.splitlines()[0][2:])
         self.assertEqual(ev, {"type": "live", "seconds": 1, "temp_c": 60.0, "power_w": 300, "gpu_pct": None,
-                              "vram_gib": 4.88, "benchmark": 2, "phase": "tg"})
+                              "vram_gib": 4.88, "benchmark": 2, "phase": "tg", "limited": None})
 
     def test_evento_apagado(self):
         import io

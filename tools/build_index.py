@@ -167,6 +167,11 @@ def validar_basico(doc, errores, donde):
         for c in ("pp_tps", "tg_tps", "pp_sd", "tg_sd", "size_gib", "params_b", "vram_gib", "pp_power_w", "tg_power_w", "temp_max_c"):
             if m.get(c) is not None:
                 tipo(m[c], (int, float), c, w)
+        for c in ("thermal_throttle_pct", "power_cap_pct"):
+            if m.get(c) is not None:
+                tipo(m[c], int, c, w)
+                if isinstance(m[c], int) and not 0 <= m[c] <= 100:
+                    errores.append(f"{w}: '{c}' must be between 0 and 100")
     srv = doc.get("server_measurements", [])
     if not isinstance(srv, list):
         errores.append(f"{donde}: 'server_measurements' must be a list")
