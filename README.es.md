@@ -124,7 +124,7 @@ y `data/index.json` se regenera solo.
 | `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
 | `--strict` | | Se detiene si un control antes de medir da una advertencia |
-| `--suite bench\|server\|all\|long` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos. `long` mide con 32k, 64k y 128k de contexto, hasta el contexto con el que se entrenó cada modelo, con caché KV q8_0 donde la f16 no entra |
+| `--suite bench\|server\|all\|long\|kv` | `bench` | `server` mide a través de `llama-server`: tiempo de carga, tiempo hasta el primer token (512, 4k y 16k tokens) y 1, 2, 4 y 8 usuarios a la vez. `all` corre las dos. `long` mide con 32k, 64k y 128k de contexto, hasta el contexto con el que se entrenó cada modelo, con caché KV q8_0 donde la f16 no entra. `kv` mide cada modelo con la caché KV en f16, q8_0 y q4_0, con contexto vacío y con 32k |
 | `--server RUTA` | junto a `llama-bench` | Ruta de `llama-server` (también `LLAMA_SERVER`) |
 | `--no-save` | | Mide sin tocar `data/` |
 | `--upload URL` | | Al terminar, manda los resultados a una central local (sección 3) |
@@ -132,7 +132,7 @@ y `data/index.json` se regenera solo.
 | `--bench RUTA` | se busca solo | Ruta a `llama-bench` (también `LLAMA_BENCH` o `LLAMA_DIR`) |
 | `--models ARCHIVO` | `models.txt` | Otra lista de modelos |
 | `--data CARPETA` | `data/` | Otra carpeta de datos |
-| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` con `--suite long`) | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` con `--suite long` o `kv`) | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
 
 En **Windows con NVIDIA** también está `measure.bat`, la versión original en PowerShell. Genera los mismos archivos
 y acepta las mismas opciones con nombres de PowerShell: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,

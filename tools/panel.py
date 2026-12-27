@@ -89,7 +89,7 @@ def ultimos_resultados(indice, equipo):
     """{modelo visible: {"tg_tps", "pp_tps", "date"}} a contexto 0 y flash attention on, del equipo."""
     out = {}
     for r in indice.get("measurements", []):
-        if r.get("machine") != equipo or r.get("depth") != 0 or r.get("flash_attn", "on") != "on":
+        if r.get("machine") != equipo or r.get("depth") != 0 or r.get("flash_attn", "on") != "on" or r.get("test"):
             continue
         prev = out.get(r["model"])
         if prev is None or (r.get("date") or "") >= prev["date"]:
@@ -208,7 +208,7 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
     if malos:
         return None, "Unknown models: " + ", ".join(map(str, malos))
     suite = pedido.get("suite", "bench")
-    if suite not in ("bench", "server", "all", "long"):
+    if suite not in ("bench", "server", "all", "long", "kv"):
         return None, "Invalid suite."
     modos = pedido.get("modes") or ["1gpu"]
     if not isinstance(modos, list) or any(m not in modos_validos for m in modos):
@@ -305,9 +305,9 @@ class Corrida:
             e["busy"] = ev.get("holder") or {}
         elif t == "model":
             e["current"], e["phase"], e["live"] = ev, None, None
-        elif t in ("bench", "server", "download", "tune", "long"):
+        elif t in ("bench", "server", "download", "tune", "long", "kv"):
             e["phase"] = {"what": t, "mode": ev.get("mode")}
-            if t == "long":
+            if t in ("long", "kv"):
                 e["phase"].update(depth=ev.get("depth"), kv=ev.get("kv"))
             if t == "tune" and ev.get("depth"):
                 e["phase"]["depth"] = ev.get("depth")

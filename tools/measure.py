@@ -22,6 +22,7 @@ Examples:
   python tools/measure.py --suite server                  # load time, time to first token and concurrency (llama-server)
   python tools/measure.py --only qwen3-30b-a3b-q8 --tune-moe   # first finds the best --n-cpu-moe for this machine
   python tools/measure.py --only gpt-oss-20b --suite long      # long contexts: 32k, 64k and 128k
+  python tools/measure.py --only gpt-oss-20b --suite kv        # KV cache f16 vs q8_0 vs q4_0
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
 
 Only uses the Python 3.8+ standard library.
@@ -97,6 +98,8 @@ NOTAS_2GPU = ["Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs.
 # Contextos largos (--suite long): hasta el contexto con el que se entreno cada modelo
 LARGOS = (32768, 65536, 131072)
 KV_Q8 = ["-ctk", "q8_0", "-ctv", "q8_0"]
+KV_TIPOS = ("f16", "q8_0", "q4_0")   # --suite kv: el mismo modelo con cada tipo de cache KV
+PROF_KV = (0, 32768)                 # contexto vacio y 32k: velocidad y cuanto crece la VRAM con el contexto
 MODOS_VALIDOS = ("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")
 MODO_TXT = {"1gpu": "1 GPU", "2gpu-layer": "reparto por capas", "2gpu-tensor": "paralelismo de tensores",
             "2gpu-row": "reparto por filas"}
@@ -1053,9 +1056,10 @@ def main():
                     help="do not sample peak VRAM, power and temperature (nvidia-smi, or amdgpu sysfs on Linux)")
     ap.add_argument("--no-live", action="store_true",
                     help="do not show the live status line (temperature, power, VRAM) while llama-bench runs")
-    ap.add_argument("--suite", choices=["bench", "server", "all", "long"], default="bench",
+    ap.add_argument("--suite", choices=["bench", "server", "all", "long", "kv"], default="bench",
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
-                         "through llama-server; all: both; long: long contexts (32k, 64k, 128k) with llama-bench")
+                         "through llama-server; all: both; long: long contexts (32k, 64k, 128k) with llama-bench; "
+                         "kv: the same model with the KV cache in f16, q8_0 and q4_0")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
     ap.add_argument("--no-checks", action="store_true",
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
@@ -1072,7 +1076,7 @@ def main():
     ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
-    ap.add_argument("--reps", type=int, default=None, help="repetitions (default 5; 3 with --suite long)")
+    ap.add_argument("--reps", type=int, default=None, help="repetitions (default 5; 3 with --suite long or kv)")
     ap.add_argument("--fa", default="on", help='flash attention: "on", "off" or "on,off"')
     ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
     ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
@@ -1082,7 +1086,7 @@ def main():
     ap.add_argument("--token", default=None, help="hub token (shown by 'hub.py serve --lan')")
     a = ap.parse_args()
     if a.reps is None:
-        a.reps = 3 if a.suite == "long" else 5
+        a.reps = 3 if a.suite in ("long", "kv") else 5
     global EVENTOS
     EVENTOS = a.events
 
@@ -1184,12 +1188,19 @@ def main():
     if a.suite == "long":
         log(f"Long context: -fa on -p {a.pp} -n {a.tg} -r {a.reps} at {', '.join(f'{d // 1024}k' for d in LARGOS)} "
             "(up to each model's trained context); KV cache q8_0 where f16 does not fit")
+    elif a.suite == "kv":
+        log(f"KV cache:    {', '.join(KV_TIPOS)} with -fa on -p {a.pp} -n {a.tg} -r {a.reps} at "
+            f"{', '.join('0' if d == 0 else f'{d // 1024}k' for d in PROF_KV)} context")
+        if a.tune_moe:
+            aviso("--tune-moe is not used with --suite kv: hybrids are measured with the --n-cpu-moe of models.txt.")
+            a.tune_moe = False
     else:
         log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
     if a.tune_moe:
         donde = "each long context" if a.suite == "long" else f"{max(depths)} context"
         log(f"MoE tuning:  lowest --n-cpu-moe that fits at {donde}, leaving {moe.MARGEN_MIB} MiB of VRAM free")
     hacer_bench, hacer_srv, hacer_largo = a.suite in ("bench", "all"), a.suite in ("server", "all"), a.suite == "long"
+    hacer_kv = a.suite == "kv"
     server_exe = None
     if hacer_srv:
         server_exe = a.server or sb.buscar_server(bench)
@@ -1371,6 +1382,73 @@ def main():
                 log("Does not fit in VRAM at " + ", ".join(f"{x // 1024}k" for x in resto) + ": stopped here.")
                 evento("skip", name=m["nombre"], reason=f"does not fit at {d // 1024}k context")
                 break
+        return filas
+
+    def medir_kv(m, modo, eq, extra, env_m, visible):
+        """Cache KV: el mismo modelo con la cache en f16, q8_0 y q4_0, con contexto vacio y con 32k.
+
+        Cada fila lleva test = "kv" (la pagina las muestra aparte) y los -ctk/-ctv en args. Si un tipo no
+        entra en la VRAM con 32k, se queda con lo medido sin contexto. Devuelve las filas medidas."""
+        ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
+        if modo == "2gpu-tensor":
+            aviso("Tensor mode does not support a quantized KV cache: skipped.")
+            return []
+        ruta = archivo_gguf(m["repo"])
+        ctx_max = gm.contexto_entrenado(ruta) if ruta else None
+        profs = [d for d in PROF_KV if not ctx_max or d <= ctx_max]
+        total, n_gpus = vram_total(modo)
+        limite = total - moe.MARGEN_MIB * n_gpus if total else None
+        nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
+        base = sin_kv_cuant(extra)
+        filas = []
+        for kv in KV_TIPOS:
+            args_v = base + ([] if kv == "f16" else ["-ctk", kv, "-ctv", kv])
+            for d in profs:
+                cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", "on", "-p", str(a.pp),
+                       "-n", str(a.tg), "-d", str(d), "-r", str(a.reps), "--progress", "-o", "json"] + args_v
+                sufijo = f"kv-{kv}.ctx{d // 1024}k"
+                crudo, ruta_log = salida / f"{ident}.{sufijo}.json", salida / f"{ident}.{sufijo}.log"
+                ctx_txt = "empty context" if d == 0 else f"{d // 1024}k context"
+                log(f"KV cache {kv}, {ctx_txt}: llama-bench " + " ".join(cmd[1:]))
+                evento("kv", name=m["nombre"], mode=modo, depth=d, kv=kv)
+                tel = crear_telemetria(modo)
+                t0 = time.time()
+                try:
+                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live, limite)
+                finally:
+                    if tel:
+                        tel.detener()
+                try:
+                    res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
+                except ValueError:
+                    res = []
+                if codigo == 0 and not res:
+                    codigo = -1
+                pico = pico_vram(tel)
+                if not moe.cabe(codigo, pico, total, n_gpus):
+                    motivo = (f"VRAM reached {pico / 1024:.2f} of {total / 1024:.2f} GiB"
+                              if pico is not None and total and codigo in (0, CODIGO_VRAM) else f"llama-bench exit code {codigo}")
+                    log(f"   Does not fit with KV cache {kv} at {ctx_txt}: {motivo}. Not saved.  ({time.time() - t0:.0f} s)")
+                    archivar_fallo(crudo, ruta_log)
+                    break                 # con mas contexto necesita mas: el siguiente tipo de cache
+                nuevas_d, _, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], ["on"], [d],
+                                                        previas + nuevas + filas, " ".join(args_v),
+                                                        "cpu" if d0 is None else modo, nv_fila,
+                                                        (tel.muestras, tel.base_mib) if tel else None)
+                for f in nuevas_d:
+                    f["test"] = "kv"
+                    if ctx_max:
+                        f["ctx_train"] = ctx_max     # la pagina no estima mas contexto que este
+                filas += nuevas_d
+                avisar_termico(nuevas_d, visible)
+                f = nuevas_d[0]
+                log(f"OK {visible} [KV {kv}, {ctx_txt}]  tg {f['tg_tps']} tok/s  pp {f['pp_tps']} tok/s"
+                    + (f"  VRAM {f['vram_gib']} GiB" if "vram_gib" in f else "") + f"  ({time.time() - t0:.0f} s)")
+                evento("result", name=m["nombre"], visible=visible, mode=modo, quant=cuant, size_gib=f["size_gib"], kv=kv,
+                       rows=[{k: x.get(k) for k in ("depth", "flash_attn", "pp_tps", "tg_tps", "vram_gib", "pp_power_w",
+                                                     "tg_power_w", "temp_max_c", "thermal_throttle_pct", "power_cap_pct")}
+                             for x in nuevas_d],
+                       seconds=round(time.time() - t0))
         return filas
 
     def ajustar_moe(m, modo, extra, env_m, depth=None, inicial=None, minimo=0):
@@ -1608,6 +1686,16 @@ def main():
                 ok += 1
                 build = filas[0]["build"]
 
+            if hacer_kv:
+                filas = medir_kv(m, modo, eq, extra, env_m, visible)
+                if not filas:
+                    evento("fail", name=m["nombre"], mode=modo, reason="does not fit in VRAM with any KV cache")
+                    fallos += 1
+                    continue
+                nuevas += filas
+                ok += 1
+                build = filas[0]["build"]
+
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
@@ -1615,8 +1703,8 @@ def main():
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
             previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
-            if hacer_largo and previo and previo.get("command"):
-                ficha["command"] = previo["command"]     # la ficha describe la medicion normal, no la larga
+            if (hacer_largo or hacer_kv) and previo and previo.get("command"):
+                ficha["command"] = previo["command"]     # la ficha describe la medicion normal, no la larga ni la de KV
             todas = [f for f in previas + nuevas if f["machine"] == eq]
             todas_srv = [f for f in previas_srv + nuevas_srv if f["machine"] == eq]
             docs[eq] = {"machine": ficha, "measurements": todas, "server_measurements": todas_srv}

@@ -91,6 +91,8 @@
         "tg_power_w": { "type": ["number", "null"], "minimum": 0, "description": "Average GPU power during the generation runs (W, summed over the GPUs used). Optional." },
         "temp_max_c": { "type": ["number", "null"], "description": "Highest GPU temperature during this row (C). Optional." },
         "thermal_throttle_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100, "description": "Share of the measured time (%) in which the GPU lowered its clocks because of temperature or a hardware slowdown such as the power supply (nvidia-smi clock event reasons). Above a few % the result may be low. Optional." },
+        "test": { "enum": ["kv"], "description": "Set on rows of a special comparison that the main tables leave out. kv: KV cache comparison (measure.py --suite kv), with -ctk/-ctv in args. Optional." },
+        "ctx_train": { "type": ["integer", "null"], "minimum": 1, "description": "Context the model was trained with (tokens, from the GGUF). Set on test = kv rows so the page does not estimate more context than the model supports. Optional." },
         "power_cap_pct": { "type": ["integer", "null"], "minimum": 0, "maximum": 100, "description": "Share of the measured time (%) in which the GPU lowered its clocks because it reached its power limit. Normal at full load. Optional." }
       }
     },

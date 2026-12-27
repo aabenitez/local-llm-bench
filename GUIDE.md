@@ -160,6 +160,13 @@ fits at each context before measuring it (the same short probes as `--tune-moe`,
 the previous context, since a longer one never needs less), and keeps the model's f16 KV cache. Each row keeps the
 value it used in `args`, and the page shows it in the `--n-cpu-moe` column.
 
+With `--suite kv` it compares the **KV cache** types: the same model with `-ctk`/`-ctv` in f16, q8_0 and q4_0, with
+an empty context and with 32k (`-fa on`, 3 repetitions by default). The cache that the model has in `models.txt` is
+replaced in each run, and hybrids keep their `--n-cpu-moe`. If a type does not fit at 32k (same rule: 512 MiB free),
+only the empty context is kept for it. The rows carry `"test": "kv"` so the other tables leave them out; the page shows
+them in **KV cache**, with the difference from f16 and an estimated maximum context: how much the VRAM grows per token
+between 0 and 32k, until the GPU is full, and at most the model's trained context (`ctx_train`, read from the GGUF).
+
 On the 7800X3D + RTX 3090 PC it produces the same machine (`7800X3D-32GB-RTX3090`) and the same card as `measure.ps1`,
 so they can be used interchangeably. The tests are in `tools/test_*.py` (`python -m unittest discover -s tools`).
 
