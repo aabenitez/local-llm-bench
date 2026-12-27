@@ -159,7 +159,7 @@
         <tbody id="tabla-q"></tbody>
       </table>
     </div>
-    <h2 class="h2b" data-i18n="q_vs_title">Velocidad frente a calidad</h2>
+    <h2 class="h2b"><span data-i18n="q_vs_title">Velocidad frente a calidad</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="q_vs_sub"></p>
     <div class="qctl">
       <label><span data-i18n="q_y">Calidad</span><select id="q-eje"></select></label>
@@ -189,19 +189,19 @@
 
   <div class="grid">
     <section class="card">
-      <h2 data-i18n="chart_tg_title">Generación según el contexto acumulado</h2>
+      <h2><span data-i18n="chart_tg_title">Generación según el contexto acumulado</span><span class="eq-nombre"></span></h2>
       <p class="sub" data-i18n="chart_tg_sub">tok/s al escribir la respuesta. Es lo que se siente al chatear.</p>
       <div class="chart" id="chart-tg"></div>
     </section>
     <section class="card">
-      <h2 data-i18n="chart_pp_title">Lectura del prompt según el contexto acumulado</h2>
+      <h2><span data-i18n="chart_pp_title">Lectura del prompt según el contexto acumulado</span><span class="eq-nombre"></span></h2>
       <p class="sub" data-i18n="chart_pp_sub">tok/s al procesar lo que se le envía. Pesa en RAG y al pasar archivos. Escala logarítmica.</p>
       <div class="chart" id="chart-pp"></div>
     </section>
   </div>
 
   <section class="card" id="largos" hidden>
-    <h2 data-i18n="long_title">Contextos largos</h2>
+    <h2><span data-i18n="long_title">Contextos largos</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="long_sub"></p>
     <div class="chart" id="chart-long"></div>
     <div class="scroll">
@@ -213,7 +213,7 @@
   </section>
 
   <section class="card" id="kvsec" hidden>
-    <h2 data-i18n="kv_title">Caché KV</h2>
+    <h2><span data-i18n="kv_title">Caché KV</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="kv_sub"></p>
     <div class="scroll">
       <table>
@@ -224,7 +224,7 @@
   </section>
 
   <section class="card" id="energia" hidden>
-    <h2 data-i18n="en_title">Memoria y consumo</h2>
+    <h2><span data-i18n="en_title">Memoria y consumo</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="en_sub"></p>
     <p class="sub" data-i18n="en_clock"></p>
     <div class="scroll">
@@ -244,7 +244,7 @@
   </section>
 
   <section class="card" id="servidor" hidden>
-    <h2 data-i18n="srv_title">Como servidor: carga, primera respuesta y varios usuarios</h2>
+    <h2><span data-i18n="srv_title">Como servidor: carga, primera respuesta y varios usuarios</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="srv_sub"></p>
     <div class="scroll">
       <table>
@@ -258,7 +258,7 @@
   </section>
 
   <section class="card" id="fa" hidden>
-    <h2 data-i18n="fa_title">Efecto de flash attention</h2>
+    <h2><span data-i18n="fa_title">Efecto de flash attention</span><span class="eq-nombre"></span></h2>
     <p class="note" id="fa-note"></p>
   </section>
 
@@ -1541,6 +1541,8 @@
     ul.replaceChildren(...(e.chips || []).map((c) => el('li', null, td(c))));
     const li = el('li', { id: 'fechas' }); ul.appendChild(li);
     document.getElementById('resumen-titulo').textContent = t('resumen') + ' · ' + nombreEq(e);
+    // Las secciones que dependen del equipo llevan su nombre en el titulo
+    document.querySelectorAll('.eq-nombre').forEach((n) => { n.textContent = ' · ' + nombreEq(e); });
   }
 
   function renderMetodo(e) {
