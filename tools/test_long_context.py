@@ -126,6 +126,37 @@ class Panel(unittest.TestCase):
         self.assertEqual(argv[argv.index("--suite") + 1], "long")
         self.assertEqual(argv[argv.index("--reps") + 1], "3")
 
+    def test_suite_kv(self):
+        argv, err = panel.armar_comando({"models": ["a"], "suite": "kv", "reps": 3}, {"a"}, {"1gpu"}, Path("data"))
+        self.assertIsNone(err)
+        self.assertEqual(argv[argv.index("--suite") + 1], "kv")
+
+    def test_ultimo_resultado_sin_filas_de_kv(self):
+        # Las filas de la comparacion de cache KV no cuentan como "último tg" del modelo
+        indice = {"measurements": [
+            {"machine": "EQ", "model": "A", "depth": 0, "flash_attn": "on", "tg_tps": 100.0, "pp_tps": 1.0, "date": "2026-12-01"},
+            {"machine": "EQ", "model": "A", "depth": 0, "flash_attn": "on", "tg_tps": 90.0, "pp_tps": 1.0, "date": "2026-12-20",
+             "test": "kv", "args": "-ctk q4_0 -ctv q4_0"}]}
+        self.assertEqual(panel.ultimos_resultados(indice, "EQ")["A"]["tg_tps"], 100.0)
+
+
+class FilasKv(unittest.TestCase):
+    def test_constantes(self):
+        self.assertEqual(med.KV_TIPOS, ("f16", "q8_0", "q4_0"))
+        self.assertEqual(med.PROF_KV[0], 0)
+        # Quita la cache del modelo antes de poner la de cada prueba
+        self.assertEqual(med.sin_kv_cuant(["-ncmoe", "16", "-ctk", "q8_0", "-ctv", "q8_0"]), ["-ncmoe", "16"])
+
+    def test_validador(self):
+        import build_index as gi
+        fila = {"id": "EQ:a-on-0-1", "machine": "EQ", "model": "A", "quant": "Q4", "flash_attn": "on", "depth": 0,
+                "run": 1, "pp_tps": 1.0, "tg_tps": 1.0, "date": "2026-12-27", "test": "kv"}
+        ficha = {"id": "EQ", "name": "EQ", "chips": ["EQ"], "command": "", "notes": []}
+        for test, n in (("kv", 0), ("otro", 1)):
+            errores = []
+            gi.validar_basico({"schema_version": 2, "machine": ficha, "measurements": [dict(fila, test=test)]}, errores, "x")
+            self.assertEqual(len([e for e in errores if "'test'" in e]), n, errores)
+
 
 if __name__ == "__main__":
     unittest.main()

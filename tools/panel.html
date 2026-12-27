@@ -146,6 +146,7 @@
         <label><input type="radio" name="suite" value="server"> <span data-t="o_server">Como servidor (carga, primer token, usuarios)</span></label>
         <label><input type="radio" name="suite" value="all"> <span data-t="o_all">Las dos</span></label>
         <label><input type="radio" name="suite" value="long"> <span data-t="o_long">Contextos largos (32k, 64k, 128k)</span></label>
+        <label><input type="radio" name="suite" value="kv"> <span data-t="o_kv">Caché KV (f16, q8_0, q4_0)</span></label>
       </div>
       <div id="modos-box">
         <div class="titulo" data-t="o_modes">Modos de GPU</div>
@@ -208,7 +209,8 @@ const T = {
     c_size: "Tamaño", c_where: "Dónde corre", c_dl: "Descarga", c_last: "Último tg", c_note: "Nota", loading: "Cargando…",
     options: "Opciones", o_tests: "Pruebas", o_bench: "Velocidad (llama-bench)", o_server: "Como servidor (carga, primer token, usuarios)",
     o_all: "Las dos", o_long: "Contextos largos (32k, 64k, 128k)",
-    ph_long: "midiendo con {0} de contexto (caché KV {1})", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
+    ph_long: "midiendo con {0} de contexto (caché KV {1})", o_kv: "Caché KV (f16, q8_0, q4_0)",
+    ph_kv: "caché KV {1}, {0} de contexto", empty_ctx: "vacío", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
     o_save: "Guardar en data/ (se ve en la página de resultados)", o_tune: "Ajustar --n-cpu-moe a este equipo",
     o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", ph_tune_d: "buscando el mejor --n-cpu-moe para {0} de contexto (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
     r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
@@ -254,7 +256,8 @@ const T = {
     c_size: "Size", c_where: "Runs on", c_dl: "Download", c_last: "Last tg", c_note: "Note", loading: "Loading…",
     options: "Options", o_tests: "Tests", o_bench: "Speed (llama-bench)", o_server: "As a server (load, first token, users)",
     o_all: "Both", o_long: "Long contexts (32k, 64k, 128k)",
-    ph_long: "measuring at {0} context (KV cache {1})", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
+    ph_long: "measuring at {0} context (KV cache {1})", o_kv: "KV cache (f16, q8_0, q4_0)",
+    ph_kv: "KV cache {1}, {0} context", empty_ctx: "empty", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
     o_save: "Save in data/ (shows up in the results page)", o_tune: "Tune --n-cpu-moe for this machine",
     o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", ph_tune_d: "finding the best --n-cpu-moe for {0} context (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
     r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
@@ -462,6 +465,8 @@ function pintarModos() {
 // mas del doble si ademas se busca el --n-cpu-moe de cada contexto.
 function estimar(m, reps, suite, tune) {
   const moe = /n-cpu-moe/.test(m.args || "");
+  // Cache KV: 3 tipos x (vacio + 32k), cada corrida carga el modelo de nuevo
+  if (suite === "kv") return 40 + (8 + 1.0 * (m.size_gib || 10)) * reps * (moe ? 3 : 1);
   if (suite === "long") return 30 + (15 + 1.5 * (m.size_gib || 10)) * reps * (moe ? (tune ? 10 : 4) : 1);
   let s = 0;
   if (suite !== "server") s += 10 + (20 + 4 * (m.size_gib || 10)) * reps / 5;
@@ -566,6 +571,7 @@ function pintarEstado(e) {
   } else if (e.running) {
     if (e.current) {
       const fase = e.phase ? (e.phase.what === "long" ? t("ph_long", e.phase.depth / 1024 + "k", e.phase.kv)
+        : e.phase.what === "kv" ? t("ph_kv", e.phase.depth ? e.phase.depth / 1024 + "k" : t("empty_ctx"), e.phase.kv)
         : e.phase.what === "tune" && e.phase.depth ? t("ph_tune_d", e.phase.depth / 1024 + "k")
         : t("ph_" + e.phase.what)) + (e.phase.mode && e.phase.mode !== "1gpu" ? ` (${e.phase.mode})` : "") : "";
       act.append(el("b", { text: t("model_of", e.current.index, e.current.total, e.current.visible) }), fase ? " — " + fase : "");
@@ -649,7 +655,7 @@ function pintarResultados(res) {
     const p = prev[r.name], tg0 = filas[0] && filas[0].tg_tps;
     let vs = "—";
     const largo = filas.length && filas[0].depth > 16384;    // --suite long: una fila por contexto
-    if (p && p.tg_tps && tg0 && r.mode === "1gpu" && !largo) {
+    if (p && p.tg_tps && tg0 && r.mode === "1gpu" && !largo && !r.kv) {
       const d = 100 * (tg0 / p.tg_tps - 1);
       vs = el("span", { class: Math.abs(d) < 3 ? "" : d > 0 ? "up" : "down", title: p.date, text: `${d >= 0 ? "+" : ""}${d.toFixed(1)} %` });
     }
@@ -660,7 +666,8 @@ function pintarResultados(res) {
     }
     tb.append(el("tr", {},
       el("td", { class: "nombre" }, r.visible, el("small", { text: `${r.quant} · ${gb(r.size_gib)}` })),
-      el("td", { class: "small", text: largo ? `${r.mode} · ${filas[0].depth / 1024}k` : r.mode }),
+      el("td", { class: "small", text: r.kv ? `${r.mode} · KV ${r.kv} · ${filas[0].depth ? filas[0].depth / 1024 + "k" : t("empty_ctx")}`
+        : largo ? `${r.mode} · ${filas[0].depth / 1024}k` : r.mode }),
       el("td", { class: "num", text: v("tg_tps", 1) }),
       el("td", { class: "num", text: v("pp_tps") }),
       el("td", { class: "num", text: vram == null ? "—" : `${vram.toFixed(1)} GiB` }),
@@ -694,7 +701,7 @@ document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("cl
 document.querySelectorAll("input[name=suite], #reps, #guardar, #ajustar-moe").forEach((x) => x.addEventListener("input", resumen));
 // Contextos largos: 3 repeticiones por defecto (cada una vuelve a llenar hasta 128k de contexto)
 document.querySelectorAll("input[name=suite]").forEach((x) => x.addEventListener("change", () => {
-  const r = $("reps"), largo = x.value === "long" && x.checked;
+  const r = $("reps"), largo = (x.value === "long" || x.value === "kv") && x.checked;
   if (largo && r.value === "5") r.value = "3";
   else if (!largo && x.checked && r.value === "3") r.value = "5";
   resumen();
