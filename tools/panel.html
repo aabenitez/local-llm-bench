@@ -209,7 +209,7 @@ const T = {
     o_all: "Las dos", o_long: "Contextos largos (32k, 64k, 128k)",
     ph_long: "midiendo con {0} de contexto (caché KV {1})", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
     o_save: "Guardar en data/ (se ve en la página de resultados)", o_tune: "Ajustar --n-cpu-moe a este equipo",
-    o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
+    o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", ph_tune_d: "buscando el mejor --n-cpu-moe para {0} de contexto (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
     r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
     start: "Iniciar medición", running: "Midiendo…",
     f_vram: "VRAM", f_tight: "VRAM (justo)", f_mix: "VRAM + RAM", f_ram: "CPU y RAM", f_no: "No entra", f_unknown: "¿?",
@@ -246,7 +246,7 @@ const T = {
     o_all: "Both", o_long: "Long contexts (32k, 64k, 128k)",
     ph_long: "measuring at {0} context (KV cache {1})", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
     o_save: "Save in data/ (shows up in the results page)", o_tune: "Tune --n-cpu-moe for this machine",
-    o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
+    o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", ph_tune_d: "finding the best --n-cpu-moe for {0} context (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
     r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
     start: "Start measuring", running: "Measuring…",
     f_vram: "VRAM", f_tight: "VRAM (tight)", f_mix: "VRAM + RAM", f_ram: "CPU and RAM", f_no: "Does not fit", f_unknown: "?",
@@ -419,9 +419,11 @@ function pintarModos() {
 
 // Tiempo aproximado por modelo con llama-bench: ~10 s de carga y, con 5 repeticiones y 3 contextos,
 // ~20 s + 4 s por GiB (medido en la RTX 3090). Contextos largos (32k + 64k + 128k): gpt-oss-20b
-// (12 GiB, entero en la GPU) tardo 104 s con 3 repeticiones; los hibridos tardan bastante mas.
-function estimar(m, reps, suite) {
-  if (suite === "long") return 30 + (15 + 1.5 * (m.size_gib || 10)) * reps * (/n-cpu-moe/.test(m.args || "") ? 4 : 1);
+// (12 GiB, entero en la GPU) tardo 104 s con 3 repeticiones; los hibridos tardan bastante mas, y
+// mas del doble si ademas se busca el --n-cpu-moe de cada contexto.
+function estimar(m, reps, suite, tune) {
+  const moe = /n-cpu-moe/.test(m.args || "");
+  if (suite === "long") return 30 + (15 + 1.5 * (m.size_gib || 10)) * reps * (moe ? (tune ? 10 : 4) : 1);
   let s = 0;
   if (suite !== "server") s += 10 + (20 + 4 * (m.size_gib || 10)) * reps / 5;
   if (suite !== "bench") s += 60 + 2 * (m.size_gib || 10);
@@ -442,7 +444,7 @@ function resumen() {
   if (!info) return;
   const o = opciones(), sel = info.models.filter((m) => elegidos.has(m.name));
   const nModos = Math.max(1, o.modes.length);
-  const seg = sel.reduce((a, m) => a + estimar(m, o.reps, o.suite) * (m.gpus_min > 1 ? 1 : nModos), 0);
+  const seg = sel.reduce((a, m) => a + estimar(m, o.reps, o.suite, o.tune_moe) * (m.gpus_min > 1 ? 1 : nModos), 0);
   const bajar = sel.filter((m) => !m.downloaded);
   const gbBajar = bajar.reduce((a, m) => a + (m.size_gib || 0), 0);
   let txt = t("summary", sel.length, fmtT(seg)) + (bajar.length ? t("plus_dl") + t("summary_dl", gb(gbBajar)) : "");
@@ -524,6 +526,7 @@ function pintarEstado(e) {
   } else if (e.running) {
     if (e.current) {
       const fase = e.phase ? (e.phase.what === "long" ? t("ph_long", e.phase.depth / 1024 + "k", e.phase.kv)
+        : e.phase.what === "tune" && e.phase.depth ? t("ph_tune_d", e.phase.depth / 1024 + "k")
         : t("ph_" + e.phase.what)) + (e.phase.mode && e.phase.mode !== "1gpu" ? ` (${e.phase.mode})` : "") : "";
       act.append(el("b", { text: t("model_of", e.current.index, e.current.total, e.current.visible) }), fase ? " — " + fase : "");
     } else act.append(t("ph_prepare"));
@@ -612,7 +615,7 @@ $("detener").addEventListener("click", detener);
 $("detener-otra").addEventListener("click", detenerOtra);
 $("ver-no").addEventListener("change", (e) => { verNo = e.target.checked; pintarModelos(); });
 document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.preset)));
-document.querySelectorAll("input[name=suite], #reps, #guardar").forEach((x) => x.addEventListener("input", resumen));
+document.querySelectorAll("input[name=suite], #reps, #guardar, #ajustar-moe").forEach((x) => x.addEventListener("input", resumen));
 // Contextos largos: 3 repeticiones por defecto (cada una vuelve a llenar hasta 128k de contexto)
 document.querySelectorAll("input[name=suite]").forEach((x) => x.addEventListener("change", () => {
   const r = $("reps"), largo = x.value === "long" && x.checked;

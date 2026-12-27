@@ -309,6 +309,8 @@ class Corrida:
             e["phase"] = {"what": t, "mode": ev.get("mode")}
             if t == "long":
                 e["phase"].update(depth=ev.get("depth"), kv=ev.get("kv"))
+            if t == "tune" and ev.get("depth"):
+                e["phase"]["depth"] = ev.get("depth")
             if t == "download":
                 e["downloads"].append(ev.get("name"))
         elif t == "result":
