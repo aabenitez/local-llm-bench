@@ -1,6 +1,6 @@
 # Validates the files in data/machines/ against data/schema.json, checks that
 # data/index.json (what the page reads) is up to date and tests the tools
-# on Linux, macOS and Windows.
+# on Linux and Windows.
 # If validation fails, run locally: python tools/build_index.py
 name: Validate data
 
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

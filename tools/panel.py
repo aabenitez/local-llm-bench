@@ -37,6 +37,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import checks as chk  # noqa: E402
+import runlock as rl  # noqa: E402
 import measure as med  # noqa: E402
 
 PUERTO = 8770
@@ -223,15 +224,18 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
             "--data", str(datos)]
     if pedido.get("no_save"):
         argv.append("--no-save")
+    if pedido.get("wait"):
+        argv.append("--wait")
     return argv, None
 
 
 class Corrida:
     """Una corrida de measure.py: guarda la salida, el estado que mandan los eventos y permite cortarla."""
 
-    def __init__(self):
+    def __init__(self, ruta_candado=None):
         self.lock = threading.Lock()
         self.proc = None
+        self.ruta_candado = ruta_candado or rl.RUTA
         self.reiniciar()
 
     def reiniciar(self):
@@ -239,7 +243,8 @@ class Corrida:
         self.n = 0
         self.estado = {"running": False, "plan": None, "checks": None, "current": None, "phase": None,
                        "live": None, "results": [], "server_results": [], "fails": [], "skips": [],
-                       "downloads": [], "done": None, "exit_code": None, "stopped": False, "started": None}
+                       "downloads": [], "done": None, "exit_code": None, "stopped": False, "started": None,
+                       "waiting": None, "busy": None}
 
     def activa(self):
         return self.proc is not None and self.proc.poll() is None
@@ -249,7 +254,7 @@ class Corrida:
             if self.activa():
                 return False
             self.reiniciar()
-            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+            env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8", **{rl.VAR_ORIGEN: "panel"})
             extra = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" \
                 else {"start_new_session": True}
             self.proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
@@ -289,9 +294,13 @@ class Corrida:
         if t == "live":
             e["live"] = ev
         elif t == "plan":
-            e["plan"] = ev
+            e["plan"], e["waiting"] = ev, None
         elif t == "checks":
-            e["checks"] = ev.get("items")
+            e["checks"], e["waiting"] = ev.get("items"), None
+        elif t == "waiting":
+            e["waiting"] = ev.get("holder") or {}
+        elif t == "busy":
+            e["busy"] = ev.get("holder") or {}
         elif t == "model":
             e["current"], e["phase"], e["live"] = ev, None, None
         elif t in ("bench", "server", "download"):
@@ -326,9 +335,26 @@ class Corrida:
                 p.terminate()
         return True
 
+    def detener_otra(self, pid):
+        """Corta la medicion de otro (consola o measure.ps1) si es la que tiene el candado ahora."""
+        d = rl.quien(self.ruta_candado)
+        propio = self.proc.pid if self.activa() else None
+        if not d or not pid or d.get("pid") != pid or pid in (propio, os.getpid()):
+            return False
+        if os.name == "nt":
+            r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+            return r.returncode == 0
+        try:
+            os.kill(pid, signal.SIGTERM)     # measure.py lo toma como Ctrl+C y corta llama-bench
+            return True
+        except OSError:
+            return False
+
     def foto(self, desde=0):
+        otra = None if self.activa() else rl.quien(self.ruta_candado)
         with self.lock:
             e = dict(self.estado)
+            e["other"] = otra
             e["lines"] = [{"n": n, "text": t} for n, t in self.lineas if n > desde]
             e["last_line"] = self.n
             if e["started"]:
@@ -449,6 +475,12 @@ class Manejador(BaseHTTPRequestHandler):
             if not s.corrida.iniciar(argv):
                 return self._json(409, {"ok": False, "error": "A measurement is already running."})
             return self._json(200, {"ok": True})
+        if self.path == "/api/stop_other":
+            try:
+                pid = int(pedido.get("pid") or 0)
+            except (TypeError, ValueError):
+                pid = 0
+            return self._json(200, {"ok": s.corrida.detener_otra(pid)})
         if self.path == "/api/stop":
             return self._json(200, {"ok": s.corrida.detener()})
         self._json(404, {"ok": False, "error": "Not found."})

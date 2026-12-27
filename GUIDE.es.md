@@ -119,6 +119,8 @@ y la potencia es la de todo el chip (CPU incluida). La línea `Sensors:` del ini
 dispositivo de llama.cpp. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
+Corre una sola medición a la vez: `measure.py`, `measure.ps1` y el panel de control toman el mismo candado (`tools/runlock.py`, un archivo bloqueado por el sistema en la carpeta temporal, que se libera solo si el proceso termina). Dos a la vez compartirían la GPU y las dos darían menos. La segunda se detiene y dice cuál está corriendo (desde dónde, desde qué hora, qué modelos); con `--wait` / `-Wait` espera a que termine. `python tools/runlock.py` muestra quién está midiendo.
+
 Antes de medir, `tools/checks.py` busca lo que hace que una corrida dé menos de lo que el equipo puede, y avisa:
 RAM más lenta que en los resultados guardados del equipo (EXPO/XMP apagado, por ejemplo después de actualizar la BIOS), notebook con batería o plan de ahorro de energía, CPU ocupada o poca RAM libre, otros programas de LLM abiertos (`llama-server`, Ollama, LM Studio…) y, con NVIDIA, una GPU todavía caliente, VRAM ya ocupada, GPU en uso, límite de potencia por debajo del de fábrica o enlace PCIe más angosto que la ranura.
 Los resultados quedan en `checks.json` dentro de la carpeta de la corrida (`results/quick/…`). La medición sigue igual; `--strict` la detiene y `--no-checks` los saltea. `python tools/checks.py` hace solo los controles.
@@ -178,6 +180,7 @@ measure.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos modos
 | `-NoLive` | no | No muestra la línea de estado en vivo (temperatura, potencia, VRAM y fase, cada un segundo). |
 | `-NoChecks` | no | No hace los controles del equipo antes de medir (`tools/checks.py`, necesita Python; ver `measure.py` arriba). |
 | `-Strict` | no | Se detiene si un control antes de medir da una advertencia. |
+| `-Wait` | no | Si hay otra medición corriendo (consola, panel u otro `measure.ps1`), espera a que termine en vez de detenerse. |
 | `-Suite` | `bench` | `server` o `all`: también tiempo de carga, primer token y concurrencia con `llama-server` (corre `tools/measure.py --suite server`, necesita Python). |
 
 Qué hace con cada modelo:

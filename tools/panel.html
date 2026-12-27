@@ -181,6 +181,10 @@
   </section>
 
   <div class="resumen">
+    <div id="otra" class="aviso row between hidden">
+      <span id="otra-txt"></span>
+      <button id="detener-otra" class="danger small" data-t="stop_other">Detener la otra</button>
+    </div>
     <div class="row between">
       <div id="resumen" class="small"></div>
       <button class="primary" id="iniciar" disabled data-t="start">Iniciar medición</button>
@@ -220,6 +224,12 @@ const T = {
     two_gpu_needed: "Algún modelo elegido necesita 2 GPUs: sumá un modo de 2 GPUs.", plus_dl: " + descarga",
     exit_err: "measure.py terminó con código {0}. Mirá la salida completa.", only1: "solo hay 1 GPU",
     m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, por capas", "m_2gpu-tensor": "2 GPUs, tensores (experimental)",
+    other_running: "Hay otra medición corriendo ({0}). Dos a la vez comparten la GPU y las dos dan menos: podés esperar a que termine o detenerla.",
+    waiting_btn: "Esperando…", stop_other: "Detener la otra", wait_start: "Esperar y medir", src_panel: "desde otro panel", src_console: "desde la consola",
+    src_qb: "desde measure.ps1", since: "desde las {0}", models_txt: "modelos: {0}",
+    confirm_stop_other: "¿Detener la otra medición ({0})?\n\nLo que ya terminó queda guardado.",
+    waiting_for: "Esperando a que termine la otra medición ({0}). Arranca sola cuando se libere.",
+    busy_err: "No arrancó: hay otra medición corriendo ({0}).", stop_other_fail: "No se pudo detener la otra medición.",
   },
   en: {
     title: "Control panel", subtitle: "Pick the models and start the benchmark. The measurements are the same as tools/measure.py's.",
@@ -249,8 +259,22 @@ const T = {
     two_gpu_needed: "A selected model needs 2 GPUs: add a 2-GPU mode.", plus_dl: " + download",
     exit_err: "measure.py ended with code {0}. See the full output.", only1: "there is only 1 GPU",
     m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, by layers", "m_2gpu-tensor": "2 GPUs, tensor (experimental)",
+    other_running: "Another measurement is running ({0}). Two at once share the GPU and both come out lower: you can wait until it ends or stop it.",
+    waiting_btn: "Waiting…", stop_other: "Stop the other one", wait_start: "Wait and measure", src_panel: "from another panel", src_console: "from the console",
+    src_qb: "from measure.ps1", since: "since {0}", models_txt: "models: {0}",
+    confirm_stop_other: "Stop the other measurement ({0})?\n\nWhat already finished stays saved.",
+    waiting_for: "Waiting for the other measurement to end ({0}). It starts on its own when it is free.",
+    busy_err: "It did not start: another measurement is running ({0}).", stop_other_fail: "Could not stop the other measurement.",
   },
 };
+function describirOtra(d) {
+  if (!d) return "";
+  const p = [{ panel: t("src_panel"), measure_ps1: t("src_qb") }[d.source] || t("src_console")];
+  if (d.started) p.push(t("since", String(d.started).slice(11, 16)));
+  const ms = d.models || [];
+  if (ms.length) p.push(t("models_txt", ms.slice(0, 4).join(", ") + (ms.length > 4 ? ` +${ms.length - 4}` : "")));
+  return p.join(", ");
+}
 // Motivos que manda el servidor (en ingles) -> espanol
 const MOTIVOS_ES = [
   [/^needs (\d+) GPUs$/, "necesita $1 GPUs"], [/^needs ([\d.]+) GB of RAM$/, "necesita $1 GB de RAM"],
@@ -284,7 +308,7 @@ const gb = (x) => x == null ? "?" : `${x < 10 ? x.toFixed(1) : Math.round(x)} Gi
 const fmtT = (s) => s >= 90 ? `${Math.round(s / 60)} ${t("min")}` : `${Math.round(s)} ${t("s")}`;
 const reloj = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-let info = null, elegidos = new Set(), estado = null, ultimaLinea = 0, sondeo = null, verNo = false;
+let info = null, elegidos = new Set(), estado = null, ultimaLinea = 0, sondeo = null, verNo = false, eraCorrida = true;
 
 async function api(ruta, cuerpo) {
   const op = cuerpo === undefined ? { cache: "no-cache" }
@@ -414,8 +438,11 @@ function resumen() {
   let txt = t("summary", sel.length, fmtT(seg)) + (bajar.length ? t("plus_dl") + t("summary_dl", gb(gbBajar)) : "");
   $("resumen").textContent = sel.length ? txt : t("none_sel");
   const corriendo = estado && estado.running;
+  const otra = !corriendo && estado && estado.other;
   $("iniciar").disabled = corriendo || !sel.length || !info.hardware.bench || !o.modes.length;
-  $("iniciar").textContent = corriendo ? t("running") : t("start");
+  $("iniciar").textContent = corriendo ? (estado.waiting ? t("waiting_btn") : t("running")) : otra ? t("wait_start") : t("start");
+  $("otra").classList.toggle("hidden", !otra);
+  if (otra) $("otra-txt").textContent = t("other_running", describirOtra(estado.other));
 }
 
 async function iniciar() {
@@ -428,12 +455,20 @@ async function iniciar() {
     const lista = bajar.map((m) => `• ${m.visible} — ${gb(m.size_gib)} (${m.repo})`).join("\n");
     if (!confirm(t("confirm_dl", bajar.length, total, lista))) return;
   }
-  const r = await api("/api/run", { models: sel.map((m) => m.name), ...o });
+  const r = await api("/api/run", { models: sel.map((m) => m.name), ...o, wait: !!(estado && estado.other) });
   if (!r.ok) return mostrarError(r.error);
   ultimaLinea = 0; $("log").textContent = ""; $("resultados").textContent = "";
   $("progreso").classList.remove("hidden");
   $("progreso").scrollIntoView({ behavior: "smooth", block: "start" });
   arrancarSondeo();
+}
+
+async function detenerOtra() {
+  const d = estado && estado.other;
+  if (!d || !confirm(t("confirm_stop_other", describirOtra(d)))) return;
+  const r = await api("/api/stop_other", { pid: d.pid });
+  if (!r.ok) mostrarError(t("stop_other_fail"));
+  setTimeout(arrancarSondeo, 800);
 }
 
 async function detener() {
@@ -451,8 +486,11 @@ function arrancarSondeo() {
     try {
       const e = await api("/api/status?since=" + ultimaLinea);
       pintarEstado(e);
+      if (e.running) eraCorrida = true;
       if (e.running) { sondeo = setTimeout(paso, 1000); return; }
-      if (info) { const r = await api("/api/info"); if (r.ready) { info = r; pintarModelos(); } }
+      if (eraCorrida && info) { const r = await api("/api/info"); if (r.ready) { info = r; pintarModelos(); } }
+      eraCorrida = false;
+      sondeo = setTimeout(paso, 3000);   // sin medicion propia: mira cada 3 s si hay otra corriendo
     } catch (err) { sondeo = setTimeout(paso, 3000); }
   };
   paso();
@@ -471,7 +509,9 @@ function pintarEstado(e) {
   $("barra").style.width = total ? `${Math.round(100 * (e.done ? total : hechos) / total)}%` : (e.running ? "3%" : "100%");
 
   const act = $("actual"); act.textContent = "";
-  if (e.running) {
+  if (e.running && e.waiting) {
+    act.append(el("b", { text: t("waiting_for", describirOtra(e.waiting)) }));
+  } else if (e.running) {
     if (e.current) {
       const fase = e.phase ? t("ph_" + e.phase.what) + (e.phase.mode && e.phase.mode !== "1gpu" ? ` (${e.phase.mode})` : "") : "";
       act.append(el("b", { text: t("model_of", e.current.index, e.current.total, e.current.visible) }), fase ? " — " + fase : "");
@@ -492,13 +532,14 @@ function pintarEstado(e) {
   (e.checks || []).filter((c) => c.level === "warning").forEach((c) => msg.append(el("div", { class: "aviso", text: c.text })));
   e.fails.forEach((f) => msg.append(el("div", { class: "error", text: t("failed", f.name, f.mode || "-", f.reason) })));
   e.skips.forEach((s) => msg.append(el("div", { class: "aviso", text: t("skipped", s.name, motivo(s.reason)) })));
+  if (e.busy) msg.append(el("div", { class: "error", text: t("busy_err", describirOtra(e.busy)) }));
   if (!e.running) {
     if (e.stopped) msg.append(el("div", { class: "aviso", text: t("stopped") }));
     else if (e.done) {
       const d = e.done, ok = el("div", { class: "listo" }, t("done", d.ok, d.failed, d.skipped) + (d.saved ? t("done_saved") : "") + " ");
       if (d.saved) ok.append(el("a", { href: "/index.html", target: "_blank", text: t("see") }));
       msg.append(ok);
-    } else if (e.exit_code) msg.append(el("div", { class: "error", text: t("exit_err", e.exit_code) }));
+    } else if (e.exit_code && !e.busy) msg.append(el("div", { class: "error", text: t("exit_err", e.exit_code) }));
   }
 
   pintarResultados(e.results);
@@ -556,6 +597,7 @@ $("idioma").addEventListener("change", (e) => { lang = e.target.value; localStor
 $("revisar").addEventListener("click", revisar);
 $("iniciar").addEventListener("click", iniciar);
 $("detener").addEventListener("click", detener);
+$("detener-otra").addEventListener("click", detenerOtra);
 $("ver-no").addEventListener("change", (e) => { verNo = e.target.checked; pintarModelos(); });
 document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.preset)));
 document.querySelectorAll("input[name=suite], #reps, #guardar").forEach((x) => x.addEventListener("input", resumen));
