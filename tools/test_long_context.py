@@ -131,6 +131,11 @@ class Panel(unittest.TestCase):
         self.assertIsNone(err)
         self.assertEqual(argv[argv.index("--suite") + 1], "kv")
 
+    def test_suite_spec(self):
+        argv, err = panel.armar_comando({"models": ["a"], "suite": "spec"}, {"a"}, {"1gpu"}, Path("data"))
+        self.assertIsNone(err)
+        self.assertEqual(argv[argv.index("--suite") + 1], "spec")
+
     def test_ultimo_resultado_sin_filas_de_kv(self):
         # Las filas de la comparacion de cache KV no cuentan como "último tg" del modelo
         indice = {"measurements": [

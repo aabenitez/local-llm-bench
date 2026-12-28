@@ -98,6 +98,13 @@ NOTAS_2GPU = ["Mismo modelo y parametros que en 1 GPU, repartido entre dos GPUs.
 # Contextos largos (--suite long): hasta el contexto con el que se entreno cada modelo
 LARGOS = (32768, 65536, 131072)
 KV_Q8 = ["-ctk", "q8_0", "-ctv", "q8_0"]
+# Decodificacion especulativa (--suite spec): modelo borrador de la misma familia (mismo tokenizer)
+BORRADORES = {
+    "qwen2.5-coder-7b-q4": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q8_0",
+    "qwen3-32b-q4": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+    "qwen3-32b-q8": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+    "qwen3-vl-32b-thinking-q4": "Qwen/Qwen3-0.6B-GGUF:Q8_0",
+}
 KV_TIPOS = ("f16", "q8_0", "q4_0")   # --suite kv: el mismo modelo con cada tipo de cache KV
 PROF_KV = (0, 32768)                 # contexto vacio y 32k: velocidad y cuanto crece la VRAM con el contexto
 MODOS_VALIDOS = ("1gpu", "2gpu-layer", "2gpu-tensor", "2gpu-row")
@@ -1056,10 +1063,11 @@ def main():
                     help="do not sample peak VRAM, power and temperature (nvidia-smi, or amdgpu sysfs on Linux)")
     ap.add_argument("--no-live", action="store_true",
                     help="do not show the live status line (temperature, power, VRAM) while llama-bench runs")
-    ap.add_argument("--suite", choices=["bench", "server", "all", "long", "kv"], default="bench",
+    ap.add_argument("--suite", choices=["bench", "server", "all", "long", "kv", "spec"], default="bench",
                     help="bench: llama-bench (default); server: load time, time to first token and concurrency "
                          "through llama-server; all: both; long: long contexts (32k, 64k, 128k) with llama-bench; "
-                         "kv: the same model with the KV cache in f16, q8_0 and q4_0")
+                         "kv: the same model with the KV cache in f16, q8_0 and q4_0; spec: speculative decoding "
+                         "through llama-server (none, n-gram lookup and a draft model)")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
     ap.add_argument("--no-checks", action="store_true",
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
@@ -1201,13 +1209,18 @@ def main():
         log(f"MoE tuning:  lowest --n-cpu-moe that fits at {donde}, leaving {moe.MARGEN_MIB} MiB of VRAM free")
     hacer_bench, hacer_srv, hacer_largo = a.suite in ("bench", "all"), a.suite in ("server", "all"), a.suite == "long"
     hacer_kv = a.suite == "kv"
+    hacer_spec = a.suite == "spec"
     server_exe = None
-    if hacer_srv:
+    if hacer_srv or hacer_spec:
         server_exe = a.server or sb.buscar_server(bench)
         if not server_exe:
             error("llama-server was not found: pass --server or set LLAMA_SERVER.")
             return 1
         log(f"llama-server: {server_exe}")
+    if hacer_spec:
+        log(f"Speculative: none, n-gram and draft model (where models.txt has one); chat requests "
+            f"({', '.join(k for k, _ in sb.PROMPTS_SPEC)}), {sb.GEN_SPEC} tokens, temperature 0, {sb.REPS_SPEC} repetitions")
+    if hacer_srv:
         log(f"Server tests: TTFT with {', '.join(map(str, sb.PROMPTS_TTFT))} tokens; "
             f"{', '.join(map(str, sb.USUARIOS))} users ({sb.PROMPT_CONC} + {sb.GEN_CONC} tokens each)")
     log(f"Models:      {', '.join(m['nombre'] for m in lista) or 'none'}")
@@ -1524,6 +1537,54 @@ def main():
             log(f"Best for this machine: --n-cpu-moe {mejor}, the same as models.txt")
         return mejor
 
+    def medir_especulativa(m, modo, eq, extra_txt, env_m, visible, args_txt):
+        """Decodificacion especulativa con llama-server: sin, con n-gramas y con borrador (si tiene uno).
+        Cada variante arranca su propio servidor. Devuelve (filas, build) con las variantes que se pudieron medir."""
+        if modo == "2gpu-tensor":
+            aviso("Speculative decoding is not measured in tensor mode: skipped.")
+            return [], None
+        base_args = ["-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", "on", "-c", str(sb.CTX_SPEC), "-np", "1"] \
+            + [x for x in (extra_txt or "").split() if x and x not in ("-", "--jinja", "--no-jinja")]
+        borrador = BORRADORES.get(m["nombre"])
+        variantes = [("none", None), ("ngram", None)] + ([("draft", borrador)] if borrador else [])
+        if not borrador:
+            log("No draft model for this one (BORRADORES in measure.py): only n-gram lookup.")
+        ident = (m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}") + ".spec"
+        build_srv = sb.version_server(server_exe)
+        filas, cuant = [], None
+        for variante, borr in variantes:
+            args = base_args + sb.args_spec(variante, borr)
+            ruta_log = salida / f"{ident}-{variante}.log"
+            log(f"Speculative: {variante}" + (f" ({borr})" if borr else "") + ": llama-server " + " ".join(args))
+            if borr and not ya_descargado(borr):
+                log(f"   The draft model is not in the cache: llama-server downloads it ({borr})")
+            evento("spec", name=m["nombre"], mode=modo, kind=variante)
+            srv = sb.Servidor(server_exe, args, ruta_log, env_m)
+            try:
+                srv.iniciar()
+                props = srv.get("/props")
+                cuant = cuant or cuantizacion(Path(str(props.get("model_path", ""))).name, m["repo"])
+                sb.chat(srv, "Say hello.", max_tokens=16)       # calentamiento
+                medidas = sb.medir_spec(srv, aviso=lambda s: log("   " + s))
+            except (sb.ErrorServidor, OSError, ValueError, KeyError) as e:
+                error(f"Speculative '{variante}' of {ident} failed: {e}. Last lines of {ruta_log}:")
+                for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:]:
+                    print("    " + l)
+                continue
+            finally:
+                srv.detener()
+            filas += sb.filas_spec(eq, m["nombre"], visible, cuant, build_srv, args_txt, "cpu" if d0 is None else modo,
+                                   variante, borr, medidas, previas_srv + nuevas_srv + filas, dt.date.today().isoformat())
+        ref = {f["prompt_kind"]: f["tg_tps"] for f in filas if f["spec"] == "none"}
+        for variante in ("ngram", "draft"):
+            fs = [f for f in filas if f["spec"] == variante]
+            if fs and ref:
+                log(f"{variante}: " + ", ".join(f"{f['prompt_kind']} x{f['tg_tps'] / ref[f['prompt_kind']]:.2f}"
+                                                for f in fs if ref.get(f["prompt_kind"])))
+        if filas:
+            evento("server_result", name=m["nombre"], visible=visible, mode=modo, rows=filas)
+        return filas, build_srv
+
     def medir_servidor(m, modo, eq, extra_txt, env_m, visible, args_txt):
         """Carga, TTFT y concurrencia con llama-server. Devuelve (filas, build, cuant) o None si falla."""
         extra = extra_txt
@@ -1686,6 +1747,17 @@ def main():
                 ok += 1
                 build = filas[0]["build"]
 
+            if hacer_spec:
+                args_txt = " ".join(x for x in extra_txt.split() if x != "-")
+                filas_e, build_e = medir_especulativa(m, modo, eq, extra_txt, env_m, visible, args_txt)
+                if not filas_e:
+                    evento("fail", name=m["nombre"], mode=modo, reason="speculative decoding could not be measured")
+                    fallos += 1
+                    continue
+                nuevas_srv += filas_e
+                ok += 1
+                build = build_e
+
             if hacer_kv:
                 filas = medir_kv(m, modo, eq, extra, env_m, visible)
                 if not filas:
@@ -1703,7 +1775,7 @@ def main():
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
             previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
-            if (hacer_largo or hacer_kv) and previo and previo.get("command"):
+            if (hacer_largo or hacer_kv or hacer_spec) and previo and previo.get("command"):
                 ficha["command"] = previo["command"]     # la ficha describe la medicion normal, no la larga ni la de KV
             todas = [f for f in previas + nuevas if f["machine"] == eq]
             todas_srv = [f for f in previas_srv + nuevas_srv if f["machine"] == eq]

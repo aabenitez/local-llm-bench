@@ -147,6 +147,7 @@
         <label><input type="radio" name="suite" value="all"> <span data-t="o_all">Las dos</span></label>
         <label><input type="radio" name="suite" value="long"> <span data-t="o_long">Contextos largos (32k, 64k, 128k)</span></label>
         <label><input type="radio" name="suite" value="kv"> <span data-t="o_kv">Caché KV (f16, q8_0, q4_0)</span></label>
+        <label><input type="radio" name="suite" value="spec"> <span data-t="o_spec">Decodificación especulativa</span></label>
       </div>
       <div id="modos-box">
         <div class="titulo" data-t="o_modes">Modos de GPU</div>
@@ -210,7 +211,8 @@ const T = {
     options: "Opciones", o_tests: "Pruebas", o_bench: "Velocidad (llama-bench)", o_server: "Como servidor (carga, primer token, usuarios)",
     o_all: "Las dos", o_long: "Contextos largos (32k, 64k, 128k)",
     ph_long: "midiendo con {0} de contexto (caché KV {1})", o_kv: "Caché KV (f16, q8_0, q4_0)",
-    ph_kv: "caché KV {1}, {0} de contexto", empty_ctx: "vacío", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
+    ph_kv: "caché KV {1}, {0} de contexto", empty_ctx: "vacío", o_spec: "Decodificación especulativa",
+    ph_spec: "decodificación especulativa: {0}", spec_none: "sin especulación", spec_ngram: "n-gramas", spec_draft: "modelo borrador", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
     o_save: "Guardar en data/ (se ve en la página de resultados)", o_tune: "Ajustar --n-cpu-moe a este equipo",
     o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", ph_tune_d: "buscando el mejor --n-cpu-moe para {0} de contexto (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
     r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
@@ -257,7 +259,8 @@ const T = {
     options: "Options", o_tests: "Tests", o_bench: "Speed (llama-bench)", o_server: "As a server (load, first token, users)",
     o_all: "Both", o_long: "Long contexts (32k, 64k, 128k)",
     ph_long: "measuring at {0} context (KV cache {1})", o_kv: "KV cache (f16, q8_0, q4_0)",
-    ph_kv: "KV cache {1}, {0} context", empty_ctx: "empty", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
+    ph_kv: "KV cache {1}, {0} context", empty_ctx: "empty", o_spec: "Speculative decoding",
+    ph_spec: "speculative decoding: {0}", spec_none: "no speculation", spec_ngram: "n-gram lookup", spec_draft: "draft model", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
     o_save: "Save in data/ (shows up in the results page)", o_tune: "Tune --n-cpu-moe for this machine",
     o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", ph_tune_d: "finding the best --n-cpu-moe for {0} context (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
     r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
@@ -466,6 +469,8 @@ function pintarModos() {
 function estimar(m, reps, suite, tune) {
   const moe = /n-cpu-moe/.test(m.args || "");
   // Cache KV: 3 tipos x (vacio + 32k), cada corrida carga el modelo de nuevo
+  // Especulativa: 2 o 3 servidores (sin, n-gramas y borrador), 3 pedidos x 2 repeticiones de 256 tokens cada uno
+  if (suite === "spec") return 3 * (15 + 0.5 * (m.size_gib || 10) + 6 * 256 / Math.max(10, 900 / (m.size_gib || 10)));
   if (suite === "kv") return 40 + (8 + 1.0 * (m.size_gib || 10)) * reps * (moe ? 3 : 1);
   if (suite === "long") return 30 + (15 + 1.5 * (m.size_gib || 10)) * reps * (moe ? (tune ? 10 : 4) : 1);
   let s = 0;
@@ -571,6 +576,7 @@ function pintarEstado(e) {
   } else if (e.running) {
     if (e.current) {
       const fase = e.phase ? (e.phase.what === "long" ? t("ph_long", e.phase.depth / 1024 + "k", e.phase.kv)
+        : e.phase.what === "spec" ? t("ph_spec", t("spec_" + (e.phase.kind || "none")))
         : e.phase.what === "kv" ? t("ph_kv", e.phase.depth ? e.phase.depth / 1024 + "k" : t("empty_ctx"), e.phase.kv)
         : e.phase.what === "tune" && e.phase.depth ? t("ph_tune_d", e.phase.depth / 1024 + "k")
         : t("ph_" + e.phase.what)) + (e.phase.mode && e.phase.mode !== "1gpu" ? ` (${e.phase.mode})` : "") : "";

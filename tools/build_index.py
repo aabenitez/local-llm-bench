@@ -185,12 +185,17 @@ def validar_basico(doc, errores, donde):
         for c in ("id", "machine", "model", "test", "run", "date"):
             if c not in m:
                 errores.append(f"{w}: '{c}' is missing")
-        if m.get("test") not in ("load", "ttft", "concurrency"):
-            errores.append(f"{w}: test must be 'load', 'ttft' or 'concurrency'")
+        if m.get("test") not in ("load", "ttft", "concurrency", "speculative"):
+            errores.append(f"{w}: test must be 'load', 'ttft', 'concurrency' or 'speculative'")
+        if m.get("test") == "speculative":
+            if m.get("spec") not in ("none", "ngram", "draft"):
+                errores.append(f"{w}: spec must be 'none', 'ngram' or 'draft'")
+            if m.get("prompt_kind") not in ("code", "edit", "chat"):
+                errores.append(f"{w}: prompt_kind must be 'code', 'edit' or 'chat'")
         for c in ("run", "prompt_tokens", "gen_tokens", "users"):
             if c in m:
                 tipo(m[c], int, c, w)
-        for c in ("load_s", "ttft_ms", "ttft_sd", "pp_tps", "total_tps", "user_tps"):
+        for c in ("load_s", "ttft_ms", "ttft_sd", "pp_tps", "total_tps", "user_tps", "tg_tps", "accept_pct"):
             if m.get(c) is not None:
                 tipo(m[c], (int, float), c, w)
 

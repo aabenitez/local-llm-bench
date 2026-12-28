@@ -223,6 +223,17 @@
     </div>
   </section>
 
+  <section class="card" id="specsec" hidden>
+    <h2><span data-i18n="spec_title">Decodificación especulativa</span><span class="eq-nombre"></span></h2>
+    <p class="sub" data-i18n="spec_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead id="spec-head"></thead>
+        <tbody id="tabla-spec"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section class="card" id="energia" hidden>
     <h2><span data-i18n="en_title">Memoria y consumo</span><span class="eq-nombre"></span></h2>
     <p class="sub" data-i18n="en_sub"></p>
@@ -348,6 +359,7 @@
       q_vs_title: 'Velocidad frente a calidad', q_vs_sub: 'Cada punto es un modelo de este equipo: más a la derecha genera más rápido y más arriba acierta más. La línea punteada une la frontera: los modelos a los que ningún otro supera en velocidad y en calidad a la vez; los que quedan debajo tienen una opción mejor. La velocidad usa escala logarítmica. No aparecen los modelos con resultados de calidad poco fiables.', q_y: 'Calidad', q_x: 'Velocidad', q_avg: 'Promedio de las 4 pruebas', ax_q: 'Aciertos (%)', ax_log: 'escala logarítmica', lg_gpu: 'entero en la GPU', lg_hib: 'híbrido CPU + GPU (--n-cpu-moe)', lg_front: 'frontera', aria_q: 'Velocidad de generación frente a porcentaje de aciertos, por modelo',
       th_clock: 'Frecuencia limitada', lim_heat: 'calor', lim_pow: 'potencia', en_clock: 'Frecuencia limitada = parte del tiempo medido en que la GPU bajó la frecuencia, por calor o por llegar a su límite de potencia. Por potencia es normal a plena carga; por calor (en rojo desde el 5 %) indica que el resultado puede salir más bajo de lo que da el equipo bien refrigerado. «—»: medido antes de que se registrara.', thr_tip: 'La GPU bajó la frecuencia por calor el {v} % del tiempo medido: el resultado puede estar bajo.',
       kv_title: 'Caché KV: f16, q8_0 y q4_0', kv_sub: 'El mismo modelo con la caché KV (la memoria del contexto) en f16, q8_0 y q4_0, con contexto vacío y con 32k tokens (llama-bench -ctk/-ctv, flash attention activado). Entre paréntesis, la diferencia con f16. El contexto máximo estimado sale de cuánto crece la VRAM entre 0 y 32k, hasta llenar la VRAM de la GPU dejando 0,5 GiB libres, y como mucho el contexto con el que se entrenó el modelo. «—»: no entra con 32k. Se mide con measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexto máx. estimado', ctx_model: 'máx. del modelo',
+      spec_title: 'Decodificación especulativa', spec_sub: 'Velocidad de generación con pedidos de chat reales a temperatura 0 (llama-server, 256 tokens): escribir código nuevo, devolver un archivo con cambios y texto común. «n-gramas» propone tokens copiando fragmentos que ya están en la conversación, sin otro modelo; «borrador» usa un modelo chico de la misma familia que propone mientras el grande verifica. El texto generado es el mismo que sin especulación (salvo diferencias numéricas mínimas): solo cambia la velocidad. Entre paréntesis, cuántas veces más rápido que sin especulación. Aceptación = tokens propuestos que el modelo aceptó. Se mide con measure.py --suite spec.', th_method: 'Método', k_code: 'Código nuevo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceptación', m_none: 'sin especulación', m_ngram: 'n-gramas', m_draft: 'borrador',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
       srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
       th_load: 'Carga',
@@ -417,6 +429,7 @@
       q_vs_title: 'Speed vs. quality', q_vs_sub: 'Each dot is a model on this machine: further right generates faster and higher up scores better. The dashed line joins the frontier: the models that no other beats in both speed and quality at once; those below it have a better option. Speed uses a logarithmic scale. Models with unreliable quality results are not shown.', q_y: 'Quality', q_x: 'Speed', q_avg: 'Average of the 4 tests', ax_q: 'Accuracy (%)', ax_log: 'logarithmic scale', lg_gpu: 'entirely on the GPU', lg_hib: 'CPU + GPU hybrid (--n-cpu-moe)', lg_front: 'frontier', aria_q: 'Generation speed vs. accuracy, by model',
       th_clock: 'Throttled', lim_heat: 'heat', lim_pow: 'power', en_clock: 'Throttled = share of the measured time in which the GPU lowered its clocks, because of heat or because it reached its power limit. Power is normal at full load; heat (red from 5 %) means the result may be lower than what the machine gives when well cooled. "—": measured before this was recorded.', thr_tip: 'The GPU lowered its clocks because of heat during {v} % of the measured time: the result may be low.',
       kv_title: 'KV cache: f16, q8_0 and q4_0', kv_sub: 'The same model with the KV cache (the context memory) in f16, q8_0 and q4_0, with an empty context and with 32k tokens (llama-bench -ctk/-ctv, flash attention on). In brackets, the difference from f16. The estimated maximum context comes from how much the VRAM grows between 0 and 32k, until the GPU VRAM is full leaving 0.5 GiB free, and at most the context the model was trained with. "—": it does not fit at 32k. Measured with measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Est. max context', ctx_model: 'model max',
+      spec_title: 'Speculative decoding', spec_sub: 'Generation speed with real chat requests at temperature 0 (llama-server, 256 tokens): writing new code, returning a file with changes, and plain text. "n-gram" proposes tokens by copying pieces already in the conversation, with no other model; "draft" uses a small model of the same family that proposes while the big one verifies. The text is the same as without speculation (except for tiny numeric differences): only the speed changes. In brackets, how many times faster than without speculation. Acceptance = proposed tokens the model accepted. Measured with measure.py --suite spec.', th_method: 'Method', k_code: 'New code', k_edit: 'Edit code', k_chat: 'Text', th_accept: 'Acceptance', m_none: 'no speculation', m_ngram: 'n-gram', m_draft: 'draft',
       srv_title: 'As a server: load time, first response and several users',
       srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
       th_load: 'Load',
@@ -486,6 +499,7 @@
       q_vs_title: 'Velocidade versus qualidade', q_vs_sub: 'Cada ponto é um modelo deste equipamento: mais à direita gera mais rápido e mais acima acerta mais. A linha tracejada une a fronteira: os modelos que nenhum outro supera em velocidade e qualidade ao mesmo tempo; os que ficam abaixo têm uma opção melhor. A velocidade usa escala logarítmica. Modelos com resultados de qualidade pouco confiáveis não aparecem.', q_y: 'Qualidade', q_x: 'Velocidade', q_avg: 'Média dos 4 testes', ax_q: 'Acertos (%)', ax_log: 'escala logarítmica', lg_gpu: 'inteiro na GPU', lg_hib: 'híbrido CPU + GPU (--n-cpu-moe)', lg_front: 'fronteira', aria_q: 'Velocidade de geração versus porcentagem de acertos, por modelo',
       th_clock: 'Frequência limitada', lim_heat: 'calor', lim_pow: 'potência', en_clock: 'Frequência limitada = parte do tempo medido em que a GPU baixou a frequência, por calor ou por atingir seu limite de potência. Por potência é normal com carga total; por calor (em vermelho a partir de 5 %) indica que o resultado pode sair mais baixo do que o equipamento bem refrigerado dá. «—»: medido antes de isso ser registrado.', thr_tip: 'A GPU baixou a frequência por calor durante {v} % do tempo medido: o resultado pode estar baixo.',
       kv_title: 'Cache KV: f16, q8_0 e q4_0', kv_sub: 'O mesmo modelo com o cache KV (a memória do contexto) em f16, q8_0 e q4_0, com contexto vazio e com 32k tokens (llama-bench -ctk/-ctv, flash attention ativado). Entre parênteses, a diferença em relação ao f16. O contexto máximo estimado vem de quanto a VRAM cresce entre 0 e 32k, até encher a VRAM da GPU deixando 0,5 GiB livres, e no máximo o contexto com que o modelo foi treinado. «—»: não cabe com 32k. Medido com measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexto máx. estimado', ctx_model: 'máx. do modelo',
+      spec_title: 'Decodificação especulativa', spec_sub: 'Velocidade de geração com pedidos de chat reais à temperatura 0 (llama-server, 256 tokens): escrever código novo, devolver um arquivo com mudanças e texto comum. «n-gramas» propõe tokens copiando trechos que já estão na conversa, sem outro modelo; «rascunho» usa um modelo pequeno da mesma família que propõe enquanto o grande verifica. O texto gerado é o mesmo que sem especulação (salvo diferenças numéricas mínimas): só muda a velocidade. Entre parênteses, quantas vezes mais rápido que sem especulação. Aceitação = tokens propostos que o modelo aceitou. Medido com measure.py --suite spec.', th_method: 'Método', k_code: 'Código novo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceitação', m_none: 'sem especulação', m_ngram: 'n-gramas', m_draft: 'rascunho',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
       srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
       th_load: 'Carga',
@@ -555,6 +569,7 @@
       q_vs_title: 'Geschwindigkeit vs. Qualität', q_vs_sub: 'Jeder Punkt ist ein Modell auf diesem Rechner: weiter rechts generiert schneller, weiter oben trifft öfter. Die gestrichelte Linie verbindet die Grenze: die Modelle, die kein anderes zugleich in Geschwindigkeit und Qualität übertrifft; darunter liegende haben eine bessere Alternative. Die Geschwindigkeit ist logarithmisch skaliert. Modelle mit unzuverlässigen Qualitätswerten werden nicht gezeigt.', q_y: 'Qualität', q_x: 'Geschwindigkeit', q_avg: 'Mittel der 4 Tests', ax_q: 'Trefferquote (%)', ax_log: 'logarithmische Skala', lg_gpu: 'komplett auf der GPU', lg_hib: 'CPU-GPU-Hybrid (--n-cpu-moe)', lg_front: 'Grenze', aria_q: 'Generierungsgeschwindigkeit vs. Trefferquote, je Modell',
       th_clock: 'Takt gedrosselt', lim_heat: 'Hitze', lim_pow: 'Leistung', en_clock: 'Takt gedrosselt = Anteil der Messzeit, in dem die GPU ihren Takt senkte, wegen Hitze oder weil sie ihr Leistungslimit erreichte. Wegen Leistung ist das unter Volllast normal; wegen Hitze (rot ab 5 %) kann das Ergebnis niedriger ausfallen als bei guter Kühlung. „—“: gemessen, bevor dies erfasst wurde.', thr_tip: 'Die GPU senkte ihren Takt während {v} % der Messzeit wegen Hitze: das Ergebnis kann zu niedrig sein.',
       kv_title: 'KV-Cache: f16, q8_0 und q4_0', kv_sub: 'Dasselbe Modell mit dem KV-Cache (dem Kontextspeicher) in f16, q8_0 und q4_0, mit leerem Kontext und mit 32k Tokens (llama-bench -ctk/-ctv, Flash Attention an). In Klammern der Unterschied zu f16. Der geschätzte maximale Kontext ergibt sich daraus, wie stark der VRAM zwischen 0 und 32k wächst, bis der VRAM der GPU mit 0,5 GiB Rest voll ist, höchstens aber der Trainingskontext des Modells. „—“: passt mit 32k nicht. Gemessen mit measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Geschätzter max. Kontext', ctx_model: 'Modellmaximum',
+      spec_title: 'Spekulatives Dekodieren', spec_sub: 'Generierungsgeschwindigkeit mit echten Chat-Anfragen bei Temperatur 0 (llama-server, 256 Tokens): neuen Code schreiben, eine Datei mit Änderungen zurückgeben und normaler Text. „N-Gramme“ schlägt Tokens vor, indem Stücke kopiert werden, die schon im Gespräch stehen, ohne weiteres Modell; „Entwurf“ nutzt ein kleines Modell derselben Familie, das vorschlägt, während das große prüft. Der Text ist derselbe wie ohne Spekulation (bis auf winzige numerische Unterschiede): nur die Geschwindigkeit ändert sich. In Klammern, wie viel schneller als ohne Spekulation. Akzeptanz = vorgeschlagene Tokens, die das Modell angenommen hat. Gemessen mit measure.py --suite spec.', th_method: 'Methode', k_code: 'Neuer Code', k_edit: 'Code bearbeiten', k_chat: 'Text', th_accept: 'Akzeptanz', m_none: 'ohne Spekulation', m_ngram: 'N-Gramme', m_draft: 'Entwurf',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
       srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
       th_load: 'Laden',
@@ -624,6 +639,7 @@
       q_vs_title: 'Vitesse contre qualité', q_vs_sub: 'Chaque point est un modèle sur cette machine : plus à droite, il génère plus vite ; plus haut, il obtient de meilleurs scores. La ligne pointillée relie la frontière : les modèles qu’aucun autre ne dépasse à la fois en vitesse et en qualité ; ceux en dessous ont une meilleure option. La vitesse est en échelle logarithmique. Les modèles aux résultats de qualité peu fiables ne sont pas affichés.', q_y: 'Qualité', q_x: 'Vitesse', q_avg: 'Moyenne des 4 tests', ax_q: 'Réussite (%)', ax_log: 'échelle logarithmique', lg_gpu: 'entièrement sur le GPU', lg_hib: 'hybride CPU + GPU (--n-cpu-moe)', lg_front: 'frontière', aria_q: 'Vitesse de génération contre taux de réussite, par modèle',
       th_clock: 'Fréquence limitée', lim_heat: 'chaleur', lim_pow: 'puissance', en_clock: 'Fréquence limitée = part du temps mesuré pendant laquelle le GPU a baissé sa fréquence, à cause de la chaleur ou parce qu’il a atteint sa limite de puissance. Par la puissance, c’est normal à pleine charge ; par la chaleur (en rouge à partir de 5 %), le résultat peut être plus bas que celui de la machine bien refroidie. « — » : mesuré avant que ce soit enregistré.', thr_tip: 'Le GPU a baissé sa fréquence à cause de la chaleur pendant {v} % du temps mesuré : le résultat peut être bas.',
       kv_title: 'Cache KV : f16, q8_0 et q4_0', kv_sub: 'Le même modèle avec le cache KV (la mémoire du contexte) en f16, q8_0 et q4_0, avec un contexte vide et avec 32k tokens (llama-bench -ctk/-ctv, flash attention activé). Entre parenthèses, l’écart par rapport à f16. Le contexte maximal estimé vient de la croissance de la VRAM entre 0 et 32k, jusqu’à remplir la VRAM du GPU en laissant 0,5 GiB libres, et au plus le contexte d’entraînement du modèle. « — » : ne tient pas avec 32k. Mesuré avec measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexte max. estimé', ctx_model: 'max. du modèle',
+      spec_title: 'Décodage spéculatif', spec_sub: 'Vitesse de génération avec de vraies requêtes de chat à température 0 (llama-server, 256 tokens) : écrire du code nouveau, renvoyer un fichier modifié et du texte courant. « n-grammes » propose des tokens en copiant des morceaux déjà présents dans la conversation, sans autre modèle ; « brouillon » utilise un petit modèle de la même famille qui propose pendant que le grand vérifie. Le texte est le même que sans spéculation (à de minimes différences numériques près) : seule la vitesse change. Entre parenthèses, combien de fois plus rapide que sans spéculation. Acceptation = tokens proposés que le modèle a acceptés. Mesuré avec measure.py --suite spec.', th_method: 'Méthode', k_code: 'Code nouveau', k_edit: 'Modifier du code', k_chat: 'Texte', th_accept: 'Acceptation', m_none: 'sans spéculation', m_ngram: 'n-grammes', m_draft: 'brouillon',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
       srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
       th_load: 'Chargement',
@@ -693,6 +709,7 @@
       q_vs_title: 'गति बनाम गुणवत्ता', q_vs_sub: 'हर बिंदु इस मशीन का एक मॉडल है: जितना दाईं ओर, उतनी तेज़ जनरेशन; जितना ऊपर, उतने ज़्यादा सही जवाब। बिंदीदार रेखा सीमा (फ्रंटियर) को जोड़ती है: वे मॉडल जिन्हें कोई दूसरा मॉडल गति और गुणवत्ता दोनों में एक साथ पीछे नहीं छोड़ता; इसके नीचे वालों के लिए बेहतर विकल्प मौजूद है। गति लघुगणकीय पैमाने पर है। जिन मॉडलों के गुणवत्ता नतीजे भरोसेमंद नहीं हैं, वे नहीं दिखाए गए।', q_y: 'गुणवत्ता', q_x: 'गति', q_avg: '4 टेस्ट का औसत', ax_q: 'सही जवाब (%)', ax_log: 'लघुगणकीय पैमाना', lg_gpu: 'पूरा GPU पर', lg_hib: 'CPU + GPU हाइब्रिड (--n-cpu-moe)', lg_front: 'सीमा', aria_q: 'हर मॉडल की जनरेशन गति बनाम सही जवाबों का प्रतिशत',
       th_clock: 'सीमित क्लॉक', lim_heat: 'गर्मी', lim_pow: 'पावर', en_clock: 'सीमित क्लॉक = मापे गए समय का वह हिस्सा जिसमें GPU ने अपनी फ़्रीक्वेंसी घटाई, गर्मी की वजह से या अपनी पावर सीमा तक पहुँचने से। पावर की वजह से यह पूरे लोड पर सामान्य है; गर्मी की वजह से (5 % से लाल) नतीजा अच्छी कूलिंग वाली मशीन से कम आ सकता है। «—»: इसे दर्ज करने से पहले मापा गया।', thr_tip: 'मापे गए समय के {v} % हिस्से में GPU ने गर्मी की वजह से फ़्रीक्वेंसी घटाई: नतीजा कम हो सकता है।',
       kv_title: 'KV कैश: f16, q8_0 और q4_0', kv_sub: 'वही मॉडल, KV कैश (कॉन्टेक्स्ट की मेमोरी) को f16, q8_0 और q4_0 में रखकर, खाली कॉन्टेक्स्ट और 32k टोकन के साथ (llama-bench -ctk/-ctv, flash attention चालू)। कोष्ठक में f16 से अंतर। अनुमानित अधिकतम कॉन्टेक्स्ट इस बात से निकाला गया है कि 0 से 32k के बीच VRAM कितनी बढ़ती है, जब तक GPU की VRAM 0.5 GiB खाली छोड़कर भर न जाए, और ज़्यादा से ज़्यादा मॉडल के प्रशिक्षण कॉन्टेक्स्ट तक। «—»: 32k पर नहीं समाता। measure.py --suite kv से मापा गया।', g_vram: 'VRAM (GiB)', th_ctx_est: 'अनुमानित अधिकतम कॉन्टेक्स्ट', ctx_model: 'मॉडल की सीमा',
+      spec_title: 'स्पेक्युलेटिव डिकोडिंग', spec_sub: 'तापमान 0 पर असली चैट अनुरोधों के साथ जनरेशन गति (llama-server, 256 टोकन): नया कोड लिखना, बदलावों के साथ एक फ़ाइल लौटाना और सामान्य टेक्स्ट। «n-ग्राम» बातचीत में पहले से मौजूद टुकड़ों की नकल करके टोकन सुझाता है, किसी दूसरे मॉडल के बिना; «ड्राफ़्ट» उसी परिवार का एक छोटा मॉडल इस्तेमाल करता है जो सुझाता है और बड़ा मॉडल जाँचता है। टेक्स्ट वही रहता है जो बिना स्पेक्युलेशन के होता (बहुत छोटे संख्यात्मक अंतर के अलावा): सिर्फ़ गति बदलती है। कोष्ठक में, बिना स्पेक्युलेशन की तुलना में कितने गुना तेज़। स्वीकृति = सुझाए गए टोकन जिन्हें मॉडल ने स्वीकार किया। measure.py --suite spec से मापा गया।', th_method: 'तरीका', k_code: 'नया कोड', k_edit: 'कोड संपादन', k_chat: 'टेक्स्ट', th_accept: 'स्वीकृति', m_none: 'बिना स्पेक्युलेशन', m_ngram: 'n-ग्राम', m_draft: 'ड्राफ़्ट',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
       srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
       th_load: 'लोड',
@@ -762,6 +779,7 @@
       q_vs_title: '速度与质量', q_vs_sub: '每个点是本机上的一个模型：越靠右生成越快，越靠上正确率越高。虚线连接的是前沿：没有其他模型能在速度和质量上同时胜过它们；位于虚线下方的模型都有更好的选择。速度采用对数刻度。质量结果不可靠的模型不显示。', q_y: '质量', q_x: '速度', q_avg: '4 项测试的平均值', ax_q: '正确率 (%)', ax_log: '对数刻度', lg_gpu: '完全在 GPU 上', lg_hib: 'CPU + GPU 混合 (--n-cpu-moe)', lg_front: '前沿', aria_q: '各模型的生成速度与正确率',
       th_clock: '频率受限', lim_heat: '过热', lim_pow: '功耗', en_clock: '频率受限 = 测量期间 GPU 降低频率的时间占比，原因是过热或达到功耗上限。因功耗受限在满载时属正常；因过热受限（5 % 起标红）说明结果可能低于散热良好时的水平。“—”：在开始记录此项之前测得。', thr_tip: '测量期间有 {v} % 的时间 GPU 因过热降频：结果可能偏低。',
       kv_title: 'KV 缓存：f16、q8_0 与 q4_0', kv_sub: '同一模型分别使用 f16、q8_0 和 q4_0 的 KV 缓存（上下文所占的内存），在空上下文和 32k token 下测量（llama-bench -ctk/-ctv，开启 flash attention）。括号内为与 f16 的差异。估算的最大上下文根据 0 到 32k 之间显存的增长推算，直到占满 GPU 显存并保留 0.5 GiB，且不超过模型训练时的上下文长度。“—”：32k 时放不下。用 measure.py --suite kv 测量。', g_vram: '显存 (GiB)', th_ctx_est: '估算最大上下文', ctx_model: '模型上限',
+      spec_title: '推测解码', spec_sub: '在温度 0 下用真实的聊天请求测量生成速度（llama-server，256 个 token）：编写新代码、返回修改后的文件和普通文本。“n-gram”通过复制对话中已有的片段来提议 token，不需要其他模型；“草稿”使用同一系列的小模型提议，由大模型验证。生成的文本与不使用推测时相同（除了极小的数值差异）：只有速度变化。括号内为相对不使用推测快多少倍。接受率 = 模型接受的提议 token 比例。用 measure.py --suite spec 测量。', th_method: '方法', k_code: '新代码', k_edit: '修改代码', k_chat: '文本', th_accept: '接受率', m_none: '不使用推测', m_ngram: 'n-gram', m_draft: '草稿',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
       srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
       th_load: '加载',
@@ -846,6 +864,7 @@
 
   let allRows = [];     // todas las mediciones de data/index.json (sin las de test = "kv")
   let allKv = [];       // comparacion de cache KV (measure.py --suite kv)
+  let allSpec = [];     // decodificacion especulativa (measure.py --suite spec), de server_measurements
   let allSrv = [];      // mediciones con llama-server (server_measurements)
   let allQ = [];        // calidad por modelo y cuantizacion (data/quality.json)
   let srvModels = [];   // [{name, color, dash, load, ttft:{prompt:ms}, tot:{users:tok/s}, usr:{users:tok/s}}] del equipo actual
@@ -941,8 +960,11 @@
     // Las comparaciones especiales (test = "kv") van aparte: las tablas normales no las mezclan
     allRows = todas.filter((r) => !r.test);
     allKv = todas.filter((r) => r.test === 'kv');
-    allSrv = (srv || []).filter((r) => r && r.machine);
-    const conDatos = Array.from(new Set(allRows.concat(allSrv).map((r) => r.machine)));
+    const srvTodas = (srv || []).filter((r) => r && r.machine);
+    // La decodificacion especulativa va en su propia tabla
+    allSrv = srvTodas.filter((r) => r.test !== 'speculative');
+    allSpec = srvTodas.filter((r) => r.test === 'speculative');
+    const conDatos = Array.from(new Set(allRows.concat(allSrv, allKv, allSpec).map((r) => r.machine)));
     equipos = meta.filter((e) => conDatos.includes(e.id));
     conDatos.filter((id) => !equipos.some((e) => e.id === id))
       .forEach((id) => equipos.push({ id, name: id, chips: [id], command: '', notes: [] }));
@@ -1503,6 +1525,65 @@
     document.getElementById('tabla-kv').replaceChildren(...filas);
   }
 
+  // Decodificacion especulativa del equipo actual: por modelo y metodo, velocidad por tipo de pedido
+  const SPEC_KINDS = ['code', 'edit', 'chat'], SPEC_METODOS = ['none', 'ngram', 'draft'];
+  const nombreBorrador = (repo) => (repo || '').split(':')[0].split('/').pop().replace(/-GGUF$/i, '');
+  function specModels() {
+    const rs = allSpec.filter((r) => r.machine === current);
+    const nombres = [...new Set(rs.map((r) => r.model))];
+    return nombres.map((name) => {
+      const metodos = SPEC_METODOS.map((sp) => {
+        const de = rs.filter((r) => r.model === name && r.spec === sp);
+        if (!de.length) return null;
+        const por = Object.fromEntries(SPEC_KINDS.map((k) => {
+          const sel = lastConfig(de.filter((r) => r.prompt_kind === k));
+          const tg = sel.map((r) => r.tg_tps).filter((x) => x != null).map(Number);
+          const ac = sel.map((r) => r.accept_pct).filter((x) => x != null).map(Number);
+          return [k, { tg: tg.length ? mean(tg) : null, ac: ac.length ? mean(ac) : null }];
+        }));
+        return { sp, draft: (de.find((r) => r.draft_model) || {}).draft_model, por };
+      }).filter(Boolean);
+      return { name, color: (style[name] || {}).color || 'var(--muted)', metodos };
+    }).filter((m) => m.metodos.length);
+  }
+
+  function renderSpec() {
+    const card = document.getElementById('specsec');
+    const lista = specModels();
+    card.hidden = !lista.length;
+    if (!lista.length) return;
+    const h = el('tr');
+    h.append(el('th', null, t('th_model')), el('th', null, t('th_method')),
+      ...SPEC_KINDS.map((k) => el('th', null, t('k_' + k) + ' (tok/s)')), el('th', null, t('th_accept')));
+    document.getElementById('spec-head').replaceChildren(h);
+    const filas = [];
+    lista.forEach((m) => {
+      const ref = m.metodos.find((o) => o.sp === 'none');
+      m.metodos.forEach((o, i) => {
+        const tr = el('tr');
+        const name = el('td');
+        if (i === 0) { const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name); }
+        const met = el('td', null, t('m_' + o.sp));
+        if (o.draft) met.appendChild(el('span', { class: 'muted' }, ' · ' + nombreBorrador(o.draft)));
+        tr.append(name, met);
+        SPEC_KINDS.forEach((k) => {
+          const v = o.por[k].tg, base = ref && o !== ref ? ref.por[k].tg : null;
+          const c = el('td', null, v == null ? '—' : f1(v));
+          if (v != null && base) {
+            const x = v / base;
+            c.appendChild(el('span', { class: 'muted' }, ` (×${f2(x)})`));
+            if (x >= 1.1) c.className = 'ok'; else if (x < 0.95) c.className = 'warn';
+          }
+          tr.appendChild(c);
+        });
+        const acs = SPEC_KINDS.map((k) => o.por[k].ac).filter((x) => x != null);
+        tr.appendChild(el('td', null, acs.length ? f0(mean(acs)) + ' %' : '—'));
+        filas.push(tr);
+      });
+    });
+    document.getElementById('tabla-spec').replaceChildren(...filas);
+  }
+
   function drawCharts() {
     lineChart(document.getElementById('chart-tg'), 'tg', t('aria_tg'), false);
     lineChart(document.getElementById('chart-pp'), 'pp', t('aria_pp'), true);
@@ -1622,7 +1703,7 @@
     const rows = rowsOf(current);
     prepare();
     renderEquipos(); renderChips(e); renderMetodo(e);
-    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderEnergia(e); renderServidor(); renderCalidad(); renderFlash(rows); renderDates(rows); drawCharts();
+    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderSpec(); renderEnergia(e); renderServidor(); renderCalidad(); renderFlash(rows); renderDates(rows); drawCharts();
   }
 
   const getJson = (url) => fetch(url, { cache: 'no-cache' })

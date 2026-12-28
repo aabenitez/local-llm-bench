@@ -125,7 +125,7 @@ and `data/index.json` is rebuilt automatically.
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
-| `--suite bench\|server\|all\|long\|kv` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both. `long` measures with 32k, 64k and 128k of context, up to each model's trained context, with a q8_0 KV cache where f16 does not fit. `kv` measures each model with the KV cache in f16, q8_0 and q4_0, with an empty context and with 32k |
+| `--suite bench\|server\|all\|long\|kv\|spec` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both. `long` measures with 32k, 64k and 128k of context, up to each model's trained context, with a q8_0 KV cache where f16 does not fit. `kv` measures each model with the KV cache in f16, q8_0 and q4_0, with an empty context and with 32k. `spec` measures speculative decoding through `llama-server`: without it, with n-gram lookup and with a small draft model |
 | `--server PATH` | next to `llama-bench` | Path to `llama-server` (also `LLAMA_SERVER`) |
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
