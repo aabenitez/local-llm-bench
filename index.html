@@ -970,7 +970,7 @@
       .forEach((id) => equipos.push({ id, name: id, chips: [id], command: '', notes: [] }));
     const names = [];
     allRows.forEach((r) => { if (String(r.flash_attn) === 'on' && !names.includes(r.model)) names.push(r.model); });
-    allSrv.forEach((r) => { if (!names.includes(r.model)) names.push(r.model); });
+    allSrv.concat(allKv, allSpec).forEach((r) => { if (!names.includes(r.model)) names.push(r.model); });
     names.forEach((n, i) => { style[n] = { color: COLORS[i % COLORS.length], dash: DASHES[Math.floor(i / COLORS.length) % DASHES.length] }; });
     const fromHash = decodeURIComponent((location.hash.match(/(?:machine|equipo)=([^&]+)/) || [])[1] || '');
     current = equipos.some((e) => e.id === fromHash) ? fromHash : (equipos.length ? equipos[equipos.length - 1].id : null);
