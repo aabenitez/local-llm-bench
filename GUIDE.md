@@ -160,6 +160,16 @@ fits at each context before measuring it (the same short probes as `--tune-moe`,
 the previous context, since a longer one never needs less), and keeps the model's f16 KV cache. Each row keeps the
 value it used in `args`, and the page shows it in the `--n-cpu-moe` column.
 
+With `--suite spec` it measures **speculative decoding** through `llama-server`, with real chat requests at
+temperature 0 (256 tokens, 2 repetitions): writing new code, returning a given file with changes, and plain text. Each
+variant starts its own server: without speculation (the reference), **n-gram lookup** (`--spec-type ngram-simple`,
+4-token lookups proposing up to 16; it copies pieces already in the conversation, so it helps most when editing) and,
+if the model has one in `BORRADORES` (`tools/measure.py`), a **draft model** of the same family (`-hfd`, up to 8
+tokens per step), which `llama-server` downloads the first time (about 0.6 GB). The rows go to `server_measurements`
+with `"test": "speculative"`, the method (`spec`), the request type (`prompt_kind`), the speed (`tg_tps`) and the
+share of drafted tokens accepted (`accept_pct`); the page shows them in **Speculative decoding**, with how many times
+faster each method is.
+
 With `--suite kv` it compares the **KV cache** types: the same model with `-ctk`/`-ctv` in f16, q8_0 and q4_0, with
 an empty context and with 32k (`-fa on`, 3 repetitions by default). The cache that the model has in `models.txt` is
 replaced in each run, and hybrids keep their `--n-cpu-moe`. If a type does not fit at 32k (same rule: 512 MiB free),

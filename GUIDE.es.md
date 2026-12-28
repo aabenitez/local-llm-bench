@@ -159,6 +159,16 @@ contexto antes de medirlo (las mismas pruebas cortas de `--tune-moe`, partiendo 
 anterior, porque uno mayor nunca necesita menos), y mantiene la caché KV f16 del modelo. Cada fila guarda en `args`
 el valor que usó, y la página lo muestra en la columna `--n-cpu-moe`.
 
+Con `--suite spec` mide la **decodificación especulativa** con `llama-server`, con pedidos de chat reales a temperatura
+0 (256 tokens, 2 repeticiones): escribir código nuevo, devolver un archivo dado con cambios y texto común. Cada variante
+arranca su propio servidor: sin especulación (la referencia), **n-gramas** (`--spec-type ngram-simple`, búsquedas de
+4 tokens que proponen hasta 16; copia fragmentos que ya están en la conversación, así que ayuda sobre todo al editar)
+y, si el modelo tiene uno en `BORRADORES` (`tools/measure.py`), un **modelo borrador** de la misma familia (`-hfd`,
+hasta 8 tokens por paso), que `llama-server` descarga la primera vez (unos 0,6 GB). Las filas van a
+`server_measurements` con `"test": "speculative"`, el método (`spec`), el tipo de pedido (`prompt_kind`), la velocidad
+(`tg_tps`) y la parte de los tokens propuestos que se aceptó (`accept_pct`); la página las muestra en **Decodificación
+especulativa**, con cuántas veces más rápido va cada método.
+
 Con `--suite kv` compara los tipos de **caché KV**: el mismo modelo con `-ctk`/`-ctv` en f16, q8_0 y q4_0, con contexto
 vacío y con 32k (`-fa on`, 3 repeticiones por defecto). La caché que el modelo tenga en `models.txt` se reemplaza en
 cada corrida, y los híbridos mantienen su `--n-cpu-moe`. Si un tipo no entra con 32k (misma regla: 512 MiB libres), de

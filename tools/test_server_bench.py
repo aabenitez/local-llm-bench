@@ -52,6 +52,13 @@ class FalsoServidor(BaseHTTPRequestHandler):
         cuerpo = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         if self.path == "/tokenize":
             return self._json({"tokens": list(range(100, 150))})
+        if self.path == "/v1/chat/completions":
+            type(self).pedidos.append(cuerpo)
+            texto = cuerpo["messages"][0]["content"]
+            t = {"predicted_n": cuerpo["max_tokens"], "predicted_per_second": 80.0 if "whole file" in texto else 40.0}
+            if "whole file" in texto:  # el pedido de editar: el borrador acierta la mitad
+                t.update(draft_n=100, draft_n_accepted=50)
+            return self._json({"choices": [{"message": {"content": "x"}}], "timings": t})
         if self.path != "/completion":
             return self.send_error(404)
         cls = type(self)
@@ -105,6 +112,15 @@ class ConServidorFalso(unittest.TestCase):
         self.assertTrue(all(x["cache_prompt"] is False and x["ignore_eos"] is True and x["stream"] for x in p))
         self.assertNotEqual(p[0]["prompt"], p[1]["prompt"])
 
+    def test_especulativa(self):
+        r = sb.medir_spec(self.srv, reps=2, aviso=lambda s: None)
+        self.assertEqual([x["prompt_kind"] for x in r], ["code", "edit", "chat"])
+        self.assertEqual((r[1]["tg_tps"], r[1]["accept_pct"]), (80.0, 50.0))
+        self.assertIsNone(r[0]["accept_pct"])          # sin especulacion no hay aceptacion
+        p = FalsoServidor.pedidos
+        self.assertEqual(len(p), 6)
+        self.assertTrue(all(x["temperature"] == 0 and x["max_tokens"] == sb.GEN_SPEC for x in p))
+
     def test_concurrencia(self):
         r = sb.medir_concurrencia(self.srv, self.srv.tokens_base(), usuarios=(1, 4), reps=1, aviso=lambda s: None)
         self.assertEqual([x["users"] for x in r], [1, 4])
@@ -138,6 +154,40 @@ def filas_ejemplo(previas=()):
     conc = [{"users": 4, "prompt_tokens": 512, "gen_tokens": 128, "total_tps": 900.0, "user_tps": 240.0, "ttft_ms": 80.0}]
     return sb.filas_servidor("prueba-PC", "lfm2.5-8b-q4", "LFM2.5-8B-A1B", "Q4_K_M", "abc (1)", "", "1gpu",
                              3.456, ttft, conc, list(previas), "2026-12-14")
+
+
+class Especulativa(unittest.TestCase):
+    def test_args(self):
+        self.assertEqual(sb.args_spec("none"), [])
+        self.assertIn("ngram-simple", sb.args_spec("ngram"))
+        a = sb.args_spec("draft", "Qwen/Qwen3-0.6B-GGUF:Q8_0")
+        self.assertEqual(a[a.index("-hfd") + 1], "Qwen/Qwen3-0.6B-GGUF:Q8_0")
+        self.assertIn("draft-simple", a)
+        with self.assertRaises(ValueError):
+            sb.args_spec("draft")                      # sin borrador
+        with self.assertRaises(ValueError):
+            sb.args_spec("otro")
+
+    def test_filas_y_validacion(self):
+        medidas = [{"prompt_kind": "code", "gen_tokens": 256, "tg_tps": 40.0, "accept_pct": None},
+                   {"prompt_kind": "edit", "gen_tokens": 256, "tg_tps": 80.0, "accept_pct": 50.0}]
+        f1 = sb.filas_spec("EQ", "m", "M", "Q4", "b1", "", "1gpu", "none", None, medidas, [], "2026-12-27")
+        f2 = sb.filas_spec("EQ", "m", "M", "Q4", "b1", "", "1gpu", "draft", "Qwen/Qwen3-0.6B-GGUF:Q8_0", medidas, f1,
+                           "2026-12-27")
+        f3 = sb.filas_spec("EQ", "m", "M", "Q4", "b1", "", "1gpu", "none", None, medidas, f1 + f2, "2026-12-27")
+        self.assertNotIn("accept_pct", f1[0])
+        self.assertEqual(f2[0]["draft_model"], "Qwen/Qwen3-0.6B-GGUF:Q8_0")
+        self.assertEqual([f["run"] for f in f3], [2, 2])                 # otra corrida de la misma variante
+        ids = [f["id"] for f in f1 + f2 + f3]
+        self.assertEqual(len(ids), len(set(ids)))
+        doc = copy.deepcopy(equipo_ejemplo())
+        doc["server_measurements"] = [dict(f, machine=doc["machine"]["id"]) for f in f1 + f2]
+        errores = []
+        gi.validar_basico(doc, errores, "x")
+        self.assertEqual(errores, [])
+        doc["server_measurements"][0]["spec"] = "magia"
+        gi.validar_basico(doc, errores, "x")
+        self.assertTrue(any("spec must be" in e for e in errores))
 
 
 class Filas(unittest.TestCase):
