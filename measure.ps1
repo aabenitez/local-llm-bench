@@ -616,8 +616,13 @@ $Machine = $Machine -replace '\s', '_'
 # Cada modo de GPU es un "equipo" aparte (su propio archivo en data\machines) y en la pagina
 $nvTxt = if ($nvlinkEstado -eq "yes") { "NVLink" } else { "PCIe" }
 function EquipoDe ($modo) {
-    if ($modo -eq "1gpu") { return $Machine }
-    return "{0}-{1}-{2}" -f $Machine, $modo, $nvTxt
+    $eq = if ($modo -eq "1gpu") { $Machine } else { "{0}-{1}-{2}" -f $Machine, $modo, $nvTxt }
+    # Otra PC con el mismo hardware (otro uid en su ficha): esta se guarda aparte (tools\machine_uid.py)
+    if ($script:docs -and $script:docs.ContainsKey($eq)) {
+        $otro = $script:docs[$eq].machine.uid
+        if ($otro -and $MachineUid -and $otro -ne $MachineUid) { return "{0}-{1}" -f $eq, ($MachineUid -replace '-', '').Substring(0, 6) }
+    }
+    return $eq
 }
 $ModoTxt = @{ "1gpu" = "1 GPU"; "2gpu-layer" = "reparto por capas"; "2gpu-tensor" = "paralelismo de tensores"; "2gpu-row" = "reparto por filas" }
 $ModoCorto = @{ "2gpu-layer" = "capas"; "2gpu-tensor" = "tensores"; "2gpu-row" = "filas" }
@@ -754,6 +759,7 @@ function FichaDe ($modo) {
     }
     return [pscustomobject][ordered]@{
         id         = $eqModo
+        uid        = $MachineUid
         name       = $nombre
         short_name = $corto
         chips      = @($chips)
@@ -774,6 +780,17 @@ function GuardarModo ($modo) {
 $DirEquipos = Join-Path $Data "machines"
 if (-not $NoSave) { New-Item -ItemType Directory -Force $DirEquipos | Out-Null }
 $docs = LeerDocs
+# Identidad de esta PC: un UUID4 al azar, el mismo archivo que usa tools\machine_uid.py
+$UidRuta = if ($env:LLM_BENCH_MACHINE_ID) { $env:LLM_BENCH_MACHINE_ID } else { Join-Path $HOME ".local-llm-bench\machine_id" }
+$MachineUid = ""
+if (Test-Path $UidRuta) { $MachineUid = ((Get-Content $UidRuta -Raw) + "").Trim().ToLower() }
+if ($MachineUid -notmatch '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$') {
+    $MachineUid = [guid]::NewGuid().ToString().ToLower()
+    New-Item -ItemType Directory -Force (Split-Path $UidRuta) | Out-Null
+    Set-Content -Path $UidRuta -Value $MachineUid -Encoding ascii
+    Log "Machine uid: $MachineUid  (created now in $UidRuta)"
+} else { Log "Machine uid: $MachineUid" }
+if ((EquipoDe "1gpu") -ne $Machine) { Warn "data\machines\$Machine.json belongs to another PC with the same hardware (another uid): this one is saved as $(EquipoDe '1gpu')." }
 $filas = @($docs.Values | ForEach-Object { @($_.measurements) } | Where-Object { $_ })
 $nuevas = @(); $ok = 0; $fallos = 0; $saltados = 0; $build = ""
 $modosMedidos = @()

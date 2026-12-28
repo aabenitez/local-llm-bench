@@ -112,6 +112,38 @@ class Procesar(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_uid_adopcion_misma_pc_y_otra_pc(self):
+        U1, U2 = "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
+        carpeta = self.tmp / "data" / "machines"
+        # 1) Ficha sin uid (de antes): la adopta la primera PC que manda resultados
+        self.assertTrue(edi.procesar(cuerpo_issue(equipo_ejemplo()), self.tmp / "data")["ok"])
+        doc = equipo_ejemplo(run=2, tg=90.0)
+        doc["machine"]["uid"] = U1
+        res = edi.procesar(cuerpo_issue(doc), self.tmp / "data")
+        self.assertEqual(res["machine"], "prueba-PC")
+        guardado = json.loads((carpeta / "prueba-PC.json").read_text(encoding="utf-8"))
+        self.assertEqual(list(guardado["machine"])[:2], ["id", "uid"])
+        self.assertEqual((guardado["machine"]["uid"], len(guardado["measurements"])), (U1, 4))
+        # 2) Otra PC con el mismo hardware: se guarda aparte, con el sufijo de su uid
+        doc = equipo_ejemplo(run=1, tg=50.0)
+        doc["machine"]["uid"] = U2
+        res = edi.procesar(cuerpo_issue(doc), self.tmp / "data")
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["machine"], "prueba-PC-222222")
+        otra = json.loads((carpeta / "prueba-PC-222222.json").read_text(encoding="utf-8"))
+        self.assertEqual({m["machine"] for m in otra["measurements"]}, {"prueba-PC-222222"})
+        self.assertTrue(all(m["id"].startswith("prueba-PC-222222:") for m in otra["measurements"]))
+        self.assertEqual(len(json.loads((carpeta / "prueba-PC.json").read_text(encoding="utf-8"))["measurements"]), 4)
+        # 3) La misma otra PC otra vez: suma a su propio archivo
+        doc = equipo_ejemplo(run=2, tg=51.0)
+        doc["machine"]["uid"] = U2
+        self.assertEqual(edi.procesar(cuerpo_issue(doc), self.tmp / "data")["machine"], "prueba-PC-222222")
+
+    def test_uid_invalido(self):
+        doc = equipo_ejemplo()
+        doc["machine"]["uid"] = "serial-de-la-placa"
+        self.assertFalse(edi.procesar(cuerpo_issue(doc), self.tmp / "data")["ok"])
+
     def test_equipo_nuevo_y_mensajes(self):
         res = edi.procesar(cuerpo_issue(equipo_ejemplo()), self.tmp / "data")
         self.assertTrue(res["ok"], res["errors"])
