@@ -2,6 +2,7 @@
  "schema_version": 2,
  "machine": {
   "id": "7800X3D-32GB-RTX3090",
+  "uid": "2540a1ff-1e0b-4af3-ba09-c5d08043c085",
   "name": "AMD Ryzen 7 7800X3D + RTX 3090",
   "short_name": "7800X3D 3090",
   "chips": [

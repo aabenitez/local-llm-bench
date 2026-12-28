@@ -18,6 +18,7 @@ Only uses the Python 3.8+ standard library.
 """
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -79,6 +80,24 @@ def _lista(filas):
     if not filas:
         return "[]"
     return "[\n" + ",\n".join("  " + json.dumps(m, ensure_ascii=False, separators=(",", ":")) for m in filas) + "\n ]"
+
+
+def renombrar_equipo(doc, nuevo):
+    """Copia del documento de un equipo con otro id: la ficha, el campo 'machine' de cada medicion y
+    el prefijo '<id>:' de sus ids (lo usan measure.py, el bot de issues y la central cuando el id ya
+    pertenece a otra PC, con otro uid)."""
+    viejo = doc["machine"]["id"]
+    out = dict(doc, machine=dict(doc["machine"], id=nuevo))
+
+    def fila(m):
+        m = dict(m, machine=nuevo)
+        if str(m.get("id", "")).startswith(viejo + ":"):
+            m["id"] = nuevo + m["id"][len(viejo):]
+        return m
+    out["measurements"] = [fila(m) for m in doc.get("measurements") or []]
+    if doc.get("server_measurements"):
+        out["server_measurements"] = [fila(m) for m in doc["server_measurements"]]
+    return out
 
 
 def volcar_equipo(doc):
@@ -150,6 +169,9 @@ def validar_basico(doc, errores, donde):
     for c in ("chips", "notes"):
         if c in eq and not (isinstance(eq[c], list) and all(isinstance(x, str) for x in eq[c])):
             errores.append(f"{donde}: '{c}' must be a list of strings")
+    if "uid" in eq and not re.match(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                    str(eq["uid"])):
+        errores.append(f"{donde}: 'uid' must be a random UUID4 in lowercase (tools/machine_uid.py)")
     meds = doc.get("measurements")
     if not isinstance(meds, list):
         errores.append(f"{donde}: 'measurements' must be a list")

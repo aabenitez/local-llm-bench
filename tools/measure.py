@@ -48,6 +48,7 @@ sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
 import gguf_meta as gm  # noqa: E402
+import machine_uid as mu  # noqa: E402
 import moe_tune as moe  # noqa: E402
 import runlock as rl  # noqa: E402
 import server_bench as sb  # noqa: E402
@@ -597,10 +598,13 @@ def armar_ficha(ctx, modo, build, previo):
             hw[k] = v
     hw = {k: v for k, v in hw.items() if k == "gpus" or v not in (None, "")}
 
-    ficha = {"id": ctx["equipo_modo"], "name": nombre, "short_name": corto, "chips": chips,
+    ficha = {"id": ctx["equipo_modo"]}
+    if ctx.get("uid") or (previo or {}).get("uid"):
+        ficha["uid"] = ctx.get("uid") or previo["uid"]
+    ficha.update({"name": nombre, "short_name": corto, "chips": chips,
              "command": f"llama-bench -hf <repo:cuant> {' '.join(ctx['args_modo'])} -ngl 99 -fa {','.join(ctx['fas'])} "
                         f"-p {ctx['pp']} -n {ctx['tg']} -d {','.join(map(str, ctx['depths']))} -r {ctx['reps']}",
-             "notes": notas, "repo": REPO, "hardware": hw}
+             "notes": notas, "repo": REPO, "hardware": hw})
     return ficha
 
 
@@ -1247,6 +1251,10 @@ def main():
     if not a.no_save:
         dir_eq.mkdir(parents=True, exist_ok=True)
     docs = leer_docs(dir_eq)
+    # Identidad de esta PC (tools/machine_uid.py): separa equipos con el mismo hardware
+    uid, uid_nuevo = mu.leer_o_crear()
+    log(f"Machine uid: {uid}" + (f"  (created now in {mu.ruta_por_defecto()})" if uid_nuevo else ""))
+    renombrados = set()     # ids de otra PC con el mismo hardware: se avisa una vez
     previas = [m for d in docs.values() for m in d.get("measurements", [])]
     previas_srv = [m for d in docs.values() for m in d.get("server_measurements", [])]
     nuevas, nuevas_srv = [], []
@@ -1645,7 +1653,12 @@ def main():
                 continue
 
         for modo in modos_m:
-            eq = equipo_de(base, modo, backend, nvlink)
+            eq0 = equipo_de(base, modo, backend, nvlink)
+            eq = mu.id_propio(eq0, uid, (docs.get(eq0) or {}).get("machine"))
+            if eq != eq0 and eq not in renombrados:
+                aviso(f"data/machines/{eq0}.json belongs to another PC with the same hardware (another uid): "
+                      f"this one is saved as {eq}.")
+                renombrados.add(eq)
             if len(modos_m) > 1 or modo != "1gpu":
                 log(f"----- {m['nombre']} - {modo} ({eq}) -----")
             extra_txt = m["extra_2gpu"] if modo != "1gpu" and m["extra_2gpu"] else m["extra"]
@@ -1772,7 +1785,7 @@ def main():
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
                    "sin_p2p": a.no_p2p, "equipo_modo": eq, "args_modo": args_modo(modo), "fas": fas,
-                   "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps}
+                   "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps, "uid": uid}
             previo = (docs.get(eq) or {}).get("machine")
             ficha = armar_ficha(ctx, modo, build, previo)
             if (hacer_largo or hacer_kv or hacer_spec) and previo and previo.get("command"):

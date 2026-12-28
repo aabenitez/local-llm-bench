@@ -73,6 +73,8 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
 | `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
+| `tools/machine_uid.py` | This PC's random id (`~/.local-llm-bench/machine_id`), which tells apart machines with the same hardware |
+| `tools/bench_server.py` | **Public results server** (in progress): each upload gets its own id and page, each PC its history |
 | `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
@@ -279,9 +281,30 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
+### 10. Public results server: `tools/bench_server.py` (in progress)
+
+A server to run on a VPS, behind a reverse proxy with HTTPS (Caddy or nginx). Each upload is a **run** with a short
+id assigned by the server (`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`). There are no accounts: the first
+upload of a PC receives a secret token, and later uploads of that uid must bring it. It stores no IP addresses.
+
+```bash
+python tools/bench_server.py import data/machines/*.json --db bench.sqlite3   # the existing results
+python tools/bench_server.py serve --db bench.sqlite3 --public-url https://bench.example.org --behind-proxy
+python tools/bench_server.py hide <run> --db bench.sqlite3                    # moderation
+```
+
+API: `POST /api/runs` (a machine document with `machine.uid`; `Authorization: Bearer <token>` from the second
+upload on), `GET /api/runs/<id>`, `GET /api/machines/<uid>`, `GET /api/runs?limit=N` and `GET /data/index.json`
+(every visible run, in the format the page reads). Still to do: the run and PC pages, uploading from `measure.py`
+and the panel, and putting it online.
+
 ## Adding a machine
 
 1. Run `python tools/measure.py` on your PC (or `measure.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
+   The machine id (e.g. `7800X3D-32GB-RTX3090`) describes the hardware, so two PCs can share it. The first run creates a random
+   **uid** for the PC in `~/.local-llm-bench/machine_id` (it says nothing about the hardware or about you) and saves it in the
+   card. If `data/machines/<machine>.json` already belongs to another uid, your results go to `<machine>-<6 characters of your uid>`;
+   the issue bot and the hub do the same. Back that file up if you reinstall, so new runs keep adding to the same machine.
 2. Check the page locally (see [Usage, section 2](#2-see-the-results-page)).
 3. Share it:
    - **Without git:** paste `<machine>.share.json` in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.

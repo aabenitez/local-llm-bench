@@ -31,6 +31,7 @@ AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
+import machine_uid as mu  # noqa: E402
 
 MAX_CUERPO = 70000      # el cuerpo de un issue no puede pasar de 65536 caracteres
 MAX_MEDICIONES = 5000
@@ -172,11 +173,26 @@ def procesar_doc(doc, dir_datos):
     errores = validar(doc)
     if errores:
         return {"ok": False, "errors": errores}
+    def leer(eq):
+        ruta = Path(dir_datos) / "machines" / f"{eq}.json"
+        texto = ruta.read_text(encoding="utf-8-sig") if ruta.exists() else None
+        return ruta, texto, (gi.migrar_v1(json.loads(texto)) if texto is not None else None)
+
     eq = doc["machine"]["id"]
-    ruta = Path(dir_datos) / "machines" / f"{eq}.json"
-    texto_previo = ruta.read_text(encoding="utf-8-sig") if ruta.exists() else None
-    existente = gi.migrar_v1(json.loads(texto_previo)) if texto_previo is not None else None
+    uid = doc["machine"].get("uid")
+    ruta, texto_previo, existente = leer(eq)
+    # Otra PC con el mismo hardware (otro uid): se guarda aparte, como lo hace measure.py
+    propio = mu.id_propio(eq, uid, existente["machine"] if existente else None)
+    if propio != eq:
+        doc, eq = gi.renombrar_equipo(doc, propio), propio
+        ruta, texto_previo, existente = leer(eq)
+        if existente and existente["machine"].get("uid") not in (None, uid):
+            return {"ok": False, "machine": eq, "errors": [f"{eq} already belongs to another machine uid."]}
     final, filas_nuevas, repetidas = fusionar(existente, doc)
+    if uid and not final["machine"].get("uid"):
+        # Ficha de antes de los uid: la adopta la primera PC con ese id que manda resultados
+        m = final["machine"]
+        final["machine"] = {"id": m["id"], "uid": uid, **{k: v for k, v in m.items() if k != "id"}}
     agregadas = len(filas_nuevas)
     if agregadas == 0:
         return {"ok": False, "machine": eq, "errors": [

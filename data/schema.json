@@ -23,6 +23,7 @@
       "required": ["id", "name", "chips", "command", "notes"],
       "additionalProperties": false,
       "properties": {
+        "uid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$", "description": "Random id of the physical PC (UUID4, tools/machine_uid.py). Tells apart PCs with the same hardware, which share the readable id. Says nothing about the hardware or the person. Optional." },
         "id": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "description": "Same as the file name, without .json" },
         "name": { "$ref": "#/$defs/text", "description": "Name shown on the page" },
         "short_name": { "type": "string", "description": "Short name for the comparison columns" },
