@@ -1731,7 +1731,7 @@
   const getJson = (url) => fetch(url, { cache: 'no-cache' })
     .then((r) => { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); });
 
-  // En el servidor publico (tools/bench_server.py): /r/<id> muestra una corrida y /m/<uid> el historial de una PC.
+  // En el servidor publico de resultados (repo aparte): /r/<id> muestra una corrida y /m/<uid> el historial de una PC.
   // En GitHub Pages esas rutas no existen y la pagina muestra todo, como siempre.
   const VISTA = (() => {
     const m = location.pathname.match(/^\/(r|m)\/([A-Za-z0-9-]+)\/?$/);

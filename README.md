@@ -74,7 +74,6 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
 | `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
 | `tools/machine_uid.py` | This PC's random id (`~/.local-llm-bench/machine_id`), which tells apart machines with the same hardware |
-| `tools/bench_server.py` | **Public results server** (in progress): each upload gets its own id and page, each PC its history |
 | `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
@@ -281,22 +280,21 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
-### 10. Public results server: `tools/bench_server.py` (in progress)
+### 10. Public results server (in progress)
 
-A server to run on a VPS, behind a reverse proxy with HTTPS (Caddy or nginx). Each upload is a **run** with a short
-id assigned by the server (`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`). There are no accounts: the first
-upload of a PC receives a secret token, and later uploads of that uid must bring it. It stores no IP addresses.
+A results server, run separately on a VPS, where each upload is a **run** with a short id assigned by the server
+(`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`); this same page shows both. Uploading will always be
+**optional**: `measure.py` and the panel will offer it, and never send anything unless you choose to.
 
-```bash
-python tools/bench_server.py import data/machines/*.json --db bench.sqlite3   # the existing results
-python tools/bench_server.py serve --db bench.sqlite3 --public-url https://bench.example.org --behind-proxy
-python tools/bench_server.py hide <run> --db bench.sqlite3                    # moderation
-```
-
-API: `POST /api/runs` (a machine document with `machine.uid`; `Authorization: Bearer <token>` from the second
-upload on), `GET /api/runs/<id>`, `GET /api/machines/<uid>`, `GET /api/runs?limit=N` and `GET /data/index.json`
-(every visible run, in the format the page reads). The page itself shows one run at `/r/<id>` (with a link to copy)
-and the history of a PC at `/m/<uid>`. Still to do: uploading from `measure.py` and the panel, and putting it online.
+- **No accounts:** the first upload of a PC (its random `uid`, see `tools/machine_uid.py`) receives a secret token,
+  kept in `~/.local-llm-bench/token`; later uploads of that uid must bring it, so nobody else can post as that PC.
+- **What is stored:** the machine card (hardware, OS, llama.cpp version), the PC's random uid, the measurements and the
+  upload date. Of the token, only its hash.
+- **What is not stored:** IP addresses, user names, serial numbers or access logs.
+- **API** (the uploads use the same format and validation as the issue form, `data/schema.json`):
+  `POST /api/runs` (a machine document with `machine.uid`; `Authorization: Bearer <token>` from the second upload on;
+  answers the run id and its address), `GET /api/runs/<id>`, `GET /api/machines/<uid>`, `GET /api/runs?limit=N` and
+  `GET /data/index.json` (every visible run, in the format of `data/index.json`).
 
 ## Adding a machine
 
