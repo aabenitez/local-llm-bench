@@ -295,8 +295,8 @@ python tools/bench_server.py hide <run> --db bench.sqlite3                    # 
 
 API: `POST /api/runs` (a machine document with `machine.uid`; `Authorization: Bearer <token>` from the second
 upload on), `GET /api/runs/<id>`, `GET /api/machines/<uid>`, `GET /api/runs?limit=N` and `GET /data/index.json`
-(every visible run, in the format the page reads). Still to do: the run and PC pages, uploading from `measure.py`
-and the panel, and putting it online.
+(every visible run, in the format the page reads). The page itself shows one run at `/r/<id>` (with a link to copy)
+and the history of a PC at `/m/<uid>`. Still to do: uploading from `measure.py` and the panel, and putting it online.
 
 ## Adding a machine
 

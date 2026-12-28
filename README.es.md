@@ -295,8 +295,8 @@ python tools/bench_server.py hide <corrida> --db bench.sqlite3                # 
 
 API: `POST /api/runs` (un documento de equipo con `machine.uid`; `Authorization: Bearer <token>` desde la segunda
 subida), `GET /api/runs/<id>`, `GET /api/machines/<uid>`, `GET /api/runs?limit=N` y `GET /data/index.json` (todas las
-corridas visibles, en el formato que lee la página). Falta: las páginas de corrida y de PC, la subida desde `measure.py`
-y el panel, y ponerlo en línea.
+corridas visibles, en el formato que lee la página). La misma página muestra una corrida en `/r/<id>` (con un enlace
+para copiar) y el historial de una PC en `/m/<uid>`. Falta: la subida desde `measure.py` y el panel, y ponerlo en línea.
 
 ## Agregar un equipo
 
