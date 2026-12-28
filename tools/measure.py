@@ -24,6 +24,7 @@ Examples:
   python tools/measure.py --only gpt-oss-20b --suite long      # long contexts: 32k, 64k and 128k
   python tools/measure.py --only gpt-oss-20b --suite kv        # KV cache f16 vs q8_0 vs q4_0
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
+  python tools/measure.py --results-server https://bench.example.org       # offers to publish at the end
 
 Only uses the Python 3.8+ standard library.
 """
@@ -49,6 +50,7 @@ import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
 import gguf_meta as gm  # noqa: E402
 import machine_uid as mu  # noqa: E402
+import publish as pub  # noqa: E402
 import moe_tune as moe  # noqa: E402
 import runlock as rl  # noqa: E402
 import server_bench as sb  # noqa: E402
@@ -1096,6 +1098,10 @@ def main():
     ap.add_argument("--list", action="store_true", help="shows GPUs, machine and models, and exits without measuring")
     ap.add_argument("--upload", default="", help="when done, sends the results to a hub (tools/hub.py), e.g. http://192.168.0.10:8000")
     ap.add_argument("--token", default=None, help="hub token (shown by 'hub.py serve --lan')")
+    ap.add_argument("--results-server", default=pub.servidor_por_defecto(),
+                    help=f"public results server; at the end it asks whether to publish (also {pub.VAR_SERVIDOR})")
+    ap.add_argument("--publish", action="store_true", help="publish on --results-server without asking")
+    ap.add_argument("--no-publish", action="store_true", help="never ask to publish")
     a = ap.parse_args()
     if a.reps is None:
         a.reps = 3 if a.suite in ("long", "kv") else 5
@@ -1840,7 +1846,41 @@ def main():
                   "Send it with a pull request (the files in data/machines/ and data/index.json) or with a hub "
                   "(--upload), or measure fewer models per run.")
         log(f"The full history of the machine stays in {dir_eq}.")
+        ofrecer_publicar(a, compartir)
     return 0 if fallos == 0 else 2
+
+
+def ofrecer_publicar(a, compartir, entrada=input, interactivo=None):
+    """Publica en el servidor publico solo si la persona lo elige: --publish, o 'y' a la pregunta del final.
+    Sin servidor, con --no-publish o sin consola interactiva (scripts, el panel) no manda nada."""
+    if not a.results_server or a.no_publish or not compartir:
+        return []
+    if interactivo is None:
+        interactivo = sys.stdin.isatty() and not a.events
+    hechos = []
+    for c in compartir:
+        try:
+            doc = json.loads(Path(c["path"]).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        print()
+        if not a.publish:
+            if not interactivo:
+                log(f"To publish it on {pub.normalizar(a.results_server)}: python tools/publish.py \"{c['path']}\" "
+                    f"--server {a.results_server}")
+                continue
+            if not pub.preguntar(doc, a.results_server, entrada=entrada, salida=lambda s: log(s)):
+                log("Not published.")
+                continue
+        ok, res = pub.publicar(doc, a.results_server)
+        if ok:
+            log(f"Published. Run: {res.get('url')}")
+            log(f"           History of this PC: {res.get('machine_url')}")
+            evento("published", machine=c.get("machine"), url=res.get("url"), machine_url=res.get("machine_url"))
+            hechos.append(res)
+        else:
+            aviso(res)
+    return hechos
 
 
 def _salida_completa(cmd):

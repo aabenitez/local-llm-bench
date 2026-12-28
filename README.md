@@ -74,6 +74,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
 | `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
 | `tools/machine_uid.py` | This PC's random id (`~/.local-llm-bench/machine_id`), which tells apart machines with the same hardware |
+| `tools/publish.py` | Publishes a run on the public results server, after showing what is sent and asking |
 | `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
@@ -131,6 +132,8 @@ and `data/index.json` is rebuilt automatically.
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
 | `--token T` | | Hub token, needed with `--upload` when the hub runs with `--lan` |
+| `--results-server URL` | `LLM_BENCH_SERVER` | Public results server (section 10). At the end of a saved run it shows what would be sent and asks whether to publish it (`[y/N]`, no by default) |
+| `--publish` / `--no-publish` | | Publish on `--results-server` without asking / never ask |
 | `--bench PATH` | searched | Path to `llama-bench` (also `LLAMA_BENCH` or `LLAMA_DIR`) |
 | `--models FILE` | `models.txt` | Alternative model list |
 | `--data DIR` | `data/` | Alternative data folder |
@@ -277,17 +280,30 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
   minutes to compare drivers or llama.cpp versions with the "vs. previous" column.
 - **Share on GitHub**: when a saved run ends, it opens the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
   form with `<machine>.share.json` already filled in (or copied to the clipboard if it is too long for the address).
+- **Publish on the server** (only with `--results-server`, see section 10): after a saved run, shows what would be sent and
+  publishes it only if you confirm; then it links the run and the history of the PC.
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
 ### 10. Public results server (in progress)
 
 A results server, run separately on a VPS, where each upload is a **run** with a short id assigned by the server
-(`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`); this same page shows both. Uploading will always be
-**optional**: `measure.py` and the panel will offer it, and never send anything unless you choose to.
+(`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`); this same page shows both. Publishing is always
+**optional**: nothing is sent unless you choose to.
+
+```bash
+python tools/measure.py --results-server https://bench.example.org      # at the end: shows what is sent and asks [y/N]
+python tools/publish.py results/quick/<run>/<machine>.share.json --server https://bench.example.org   # an older run
+python tools/panel.py --results-server https://bench.example.org        # adds a "Publish on the server" button (with confirmation)
+```
+
+The server address can also go in the `LLM_BENCH_SERVER` variable; there is no default address. Without an
+interactive console (scripts, the panel) `measure.py` does not ask and does not publish: it prints the
+`publish.py` command instead. `--publish` publishes without asking, `--no-publish` never asks.
 
 - **No accounts:** the first upload of a PC (its random `uid`, see `tools/machine_uid.py`) receives a secret token,
-  kept in `~/.local-llm-bench/token`; later uploads of that uid must bring it, so nobody else can post as that PC.
+  kept in `~/.local-llm-bench/tokens.json` (one per server); later uploads of that uid must bring it, so nobody else can
+  post as that PC. Back it up together with `machine_id`.
 - **What is stored:** the machine card (hardware, OS, llama.cpp version), the PC's random uid, the measurements and the
   upload date. Of the token, only its hash.
 - **What is not stored:** IP addresses, user names, serial numbers or access logs.

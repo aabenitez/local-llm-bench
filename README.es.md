@@ -73,6 +73,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/runlock.py` | Una sola medición a la vez: el candado que comparten `measure.py`, `measure.ps1` y el panel |
 | `tools/gguf_meta.py` | Lee del archivo GGUF el contexto con el que se entrenó un modelo (para `--suite long`) |
 | `tools/machine_uid.py` | El id aleatorio de esta PC (`~/.local-llm-bench/machine_id`), que distingue equipos con el mismo hardware |
+| `tools/publish.py` | Publica una medición en el servidor público de resultados, después de mostrar qué se envía y preguntar |
 | `tools/moe_tune.py` | Busca el mejor `--n-cpu-moe` de los modelos MoE híbridos en cada equipo (`measure.py --tune-moe`) |
 | `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe (NVIDIA; en Linux también AMD con `amdgpu`: temperatura, memoria en uso y uso de la GPU) |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
@@ -130,6 +131,8 @@ y `data/index.json` se regenera solo.
 | `--no-save` | | Mide sin tocar `data/` |
 | `--upload URL` | | Al terminar, manda los resultados a una central local (sección 3) |
 | `--token T` | | Token de la central; hace falta con `--upload` si la central corre con `--lan` |
+| `--results-server URL` | `LLM_BENCH_SERVER` | Servidor público de resultados (sección 10). Al terminar una medición guardada muestra qué se enviaría y pregunta si publicarla (`[y/N]`, no por defecto) |
+| `--publish` / `--no-publish` | | Publica en `--results-server` sin preguntar / no pregunta nunca |
 | `--bench RUTA` | se busca solo | Ruta a `llama-bench` (también `LLAMA_BENCH` o `LLAMA_DIR`) |
 | `--models ARCHIVO` | `models.txt` | Otra lista de modelos |
 | `--data CARPETA` | `data/` | Otra carpeta de datos |
@@ -277,17 +280,30 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
   minutos para comparar drivers o versiones de llama.cpp con la columna «vs. anterior».
 - **Compartir en GitHub**: al terminar una medición guardada, abre el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
   con `<equipo>.share.json` ya cargado (o lo copia al portapapeles si es muy largo para la dirección).
+- **Publicar en el servidor** (solo con `--results-server`, ver la sección 10): después de una medición guardada muestra qué se
+  enviaría y la publica solo si confirmás; después enlaza la corrida y el historial de la PC.
 - Si hay otra medición corriendo (desde la consola o `measure.ps1`), dice cuál y ofrece **esperar** a que termine (arranca sola) o **detenerla**.
 - Solo escucha en 127.0.0.1 y no acepta pedidos de otras páginas.
 
 ### 10. Servidor público de resultados (en desarrollo)
 
 Un servidor de resultados, que corre aparte en un VPS, donde cada subida es una **corrida** con un id corto que asigna
-el servidor (`/r/a7Kx92Qe`) y cada PC tiene su historial (`/m/<uid>`); esta misma página muestra las dos cosas. Subir
-va a ser siempre **opcional**: `measure.py` y el panel lo van a ofrecer, y nunca mandan nada si no lo elegís.
+el servidor (`/r/a7Kx92Qe`) y cada PC tiene su historial (`/m/<uid>`); esta misma página muestra las dos cosas.
+Publicar es siempre **opcional**: no se manda nada si no lo elegís.
+
+```bash
+python tools/measure.py --results-server https://bench.example.org      # al final: muestra qué se envía y pregunta [y/N]
+python tools/publish.py results/quick/<corrida>/<equipo>.share.json --server https://bench.example.org   # una medición vieja
+python tools/panel.py --results-server https://bench.example.org        # suma un botón "Publicar en el servidor" (con confirmación)
+```
+
+La dirección del servidor también puede ir en la variable `LLM_BENCH_SERVER`; no hay dirección por defecto. Sin una
+consola interactiva (scripts, el panel) `measure.py` no pregunta ni publica: muestra el comando de `publish.py`.
+`--publish` publica sin preguntar y `--no-publish` no pregunta nunca.
 
 - **Sin cuentas:** la primera subida de una PC (su `uid` aleatorio, ver `tools/machine_uid.py`) recibe un token
-  secreto, que se guarda en `~/.local-llm-bench/token`; las siguientes de ese uid tienen que traerlo, así nadie más
+  secreto, que se guarda en `~/.local-llm-bench/tokens.json` (uno por servidor; respaldalo junto con `machine_id`);
+  las siguientes de ese uid tienen que traerlo, así nadie más
   puede subir a nombre de esa PC.
 - **Qué se guarda:** la ficha del equipo (hardware, sistema, versión de llama.cpp), el uid aleatorio de la PC, las
   mediciones y la fecha de subida. Del token, solo su hash.

@@ -39,6 +39,7 @@ sys.path.insert(0, str(AQUI))
 import checks as chk  # noqa: E402
 import runlock as rl  # noqa: E402
 import measure as med  # noqa: E402
+import publish as pub  # noqa: E402
 
 PUERTO = 8770
 MAX_LINEAS = 3000
@@ -396,8 +397,9 @@ class Corrida:
 class Panel(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, direccion, datos, modelos, bench, leer_hw=True):
+    def __init__(self, direccion, datos, modelos, bench, leer_hw=True, servidor=None):
         super().__init__(direccion, Manejador)
+        self.servidor = servidor           # servidor publico de resultados (boton "Publicar"); None = sin boton
         self.datos = Path(datos)
         self.modelos = Path(modelos)
         self.bench = bench
@@ -466,7 +468,8 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._json(200, {"ready": False, "error": s.hw_error})
             hw = {k: v for k, v in s.hw.items() if not k.startswith("_")}
             modelos = lista_modelos(s.modelos, s.indice(), hw_para_sugerir(s.hw), s.hw["machine"])
-            return self._json(200, {"ready": True, "hardware": hw, "models": modelos})
+            return self._json(200, {"ready": True, "hardware": hw, "models": modelos,
+                                    "server": pub.normalizar(s.servidor) if s.servidor else None})
         if ruta == "/api/checks":
             if s.hw is None:
                 return self._json(200, {"ready": False})
@@ -479,15 +482,21 @@ class Manejador(BaseHTTPRequestHandler):
         self._json(404, {"ok": False, "error": "Not found."})
 
     def do_POST(self):
+        # Se lee el cuerpo antes de responder, aun para rechazarlo: si no, en Windows el cliente ve la
+        # conexion cortada (ConnectionResetError) mientras todavia esta mandando el pedido
+        try:
+            largo = min(int(self.headers.get("Content-Length") or 0), 65536)
+            crudo = self.rfile.read(largo) if largo > 0 else b""
+        except (ValueError, OSError):
+            crudo = None
         # El encabezado propio obliga al navegador a una consulta previa (CORS) que este servidor no
         # contesta: otra pagina abierta no puede lanzar ni cortar mediciones.
         if not self._host_ok() or self.headers.get("X-Panel") != "1":
             return self._json(403, {"ok": False, "error": "Forbidden."})
         s = self.server
         try:
-            largo = min(int(self.headers.get("Content-Length") or 0), 65536)
-            pedido = json.loads(self.rfile.read(largo) or b"{}")
-        except (ValueError, OSError):
+            pedido = json.loads(crudo or b"{}")
+        except (ValueError, TypeError):
             return self._json(400, {"ok": False, "error": "Invalid JSON."})
         if self.path == "/api/run":
             if s.hw is None:
@@ -515,6 +524,21 @@ class Manejador(BaseHTTPRequestHandler):
             return self._json(200, {"ok": s.corrida.detener_otra(pid)})
         if self.path == "/api/stop":
             return self._json(200, {"ok": s.corrida.detener()})
+        if self.path == "/api/publish":
+            # Solo con un clic de la persona (el boton pide confirmacion antes): nunca automatico
+            if not s.servidor:
+                return self._json(409, {"ok": False, "error": "No public results server configured (--results-server)."})
+            codigo, r = s.corrida.para_compartir(f"i={int(pedido.get('i') or 0)}")
+            if codigo != 200:
+                return self._json(codigo, r)
+            try:
+                doc = json.loads(r["content"])
+            except ValueError:
+                return self._json(400, {"ok": False, "error": "The file to publish is not valid JSON."})
+            ok, res = pub.publicar(doc, s.servidor)
+            if not ok:
+                return self._json(200, {"ok": False, "error": res})
+            return self._json(200, {"ok": True, "url": res.get("url"), "machine_url": res.get("machine_url")})
         self._json(404, {"ok": False, "error": "Not found."})
 
 
@@ -525,13 +549,15 @@ def main():
     ap.add_argument("--models", default=str(RAIZ / "models.txt"), help="file with the model list")
     ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
     ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
+    ap.add_argument("--results-server", default=pub.servidor_por_defecto(),
+                    help=f"public results server: shows a 'Publish' button after a saved run (also {pub.VAR_SERVIDOR})")
     a = ap.parse_args()
     bench = med.buscar_bench(a.bench)
     if not bench:
         print("WARNING: llama-bench was not found: the panel opens, but cannot measure. "
               "Pass --bench, set LLAMA_BENCH or LLAMA_DIR, or add it to the PATH.", flush=True)
     try:
-        srv = Panel(("127.0.0.1", a.port), a.data, a.models, bench)
+        srv = Panel(("127.0.0.1", a.port), a.data, a.models, bench, servidor=a.results_server)
     except OSError as e:
         print(f"ERROR: could not open port {a.port}: {e}. Try --port with another number.", file=sys.stderr)
         return 1

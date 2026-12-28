@@ -236,6 +236,9 @@ const T = {
     share_err: "No pude copiar los resultados: abrí {0}, copiá todo su contenido y pegalo en el formulario.",
     share_big: "Los resultados ocupan {0} caracteres y un issue de GitHub admite 65.536: mandalos con un pull request o medí menos modelos por vez.",
     share_link: "Si no se abrió, abrí el formulario acá.",
+    pub_btn: "Publicar en el servidor", pub_confirm: "¿Publicar estos resultados en {0}?\n\nSe envía:\n{1}\n\nEl uid es aleatorio y no dice nada de vos. Solo se publica si aceptás.",
+    pub_sending: "Publicando…", pub_ok: "Publicado:", pub_run: "ver la corrida", pub_pc: "historial de esta PC", pub_err: "No se publicó: {0}",
+    pub_sum: "Equipo: {0}\nModelos ({1}): {2}\nMediciones: {3}",
     p_quick: "Prueba rápida", quick_hint: "Prueba rápida: hasta 3 modelos chicos ya descargados, 2 repeticiones, solo llama-bench y sin guardar. Sirve para comparar drivers o versiones de llama.cpp con la columna «vs. anterior»; para publicar resultados usá 5 repeticiones.",
     quick_none: "No hay modelos chicos ya descargados para la prueba rápida: descargá alguno de los sugeridos primero.",
     see: "Ver resultados", failed: "{0} ({1}) falló: {2}", skipped: "{0} salteado: {1}", min: "min", s: "s",
@@ -284,6 +287,9 @@ const T = {
     share_err: "I could not copy the results: open {0}, copy all its content and paste it in the form.",
     share_big: "The results take {0} characters and a GitHub issue allows 65,536: send them with a pull request or measure fewer models per run.",
     share_link: "If it did not open, open the form here.",
+    pub_btn: "Publish on the server", pub_confirm: "Publish these results on {0}?\n\nThis is sent:\n{1}\n\nThe uid is random and says nothing about you. Nothing is published unless you accept.",
+    pub_sending: "Publishing…", pub_ok: "Published:", pub_run: "see the run", pub_pc: "history of this PC", pub_err: "Not published: {0}",
+    pub_sum: "Machine: {0}\nModels ({1}): {2}\nMeasurements: {3}",
     p_quick: "Quick test", quick_hint: "Quick test: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. Useful to compare drivers or llama.cpp versions with the \"vs. previous\" column; to publish results use 5 repetitions.",
     quick_none: "There are no small models already downloaded for the quick test: download one of the suggested ones first.",
     see: "See results", failed: "{0} ({1}) failed: {2}", skipped: "{0} skipped: {1}", min: "min", s: "s",
@@ -342,6 +348,7 @@ const reloj = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Ma
 
 let info = null, elegidos = new Set(), estado = null, ultimaLinea = 0, sondeo = null, verNo = false, eraCorrida = true;
 let compartido = { started: null, nota: null };
+let publicado = { started: null, notas: {} };     // resultado de "Publicar" por archivo, para la ultima corrida
 // Ultimo tg guardado de cada modelo al empezar la medicion: al terminar se recarga la lista y "Último tg"
 // pasa a ser la medicion recien hecha, asi que "vs. anterior" se compara con esta foto
 let previos = null;   // lo que paso al tocar "Compartir en GitHub" en la ultima corrida
@@ -612,6 +619,13 @@ function pintarEstado(e) {
         caja.append(el("button", { onclick: () => compartir(i, e.started, caja) }, t("share_btn") + ((d.share.length > 1) ? ` (${c.machine})` : "")));
         if (compartido.started === e.started && compartido.nota) caja.append(" ", compartido.nota);
         msg.append(caja);
+        if (info && info.server) {          // servidor publico configurado (--server): publicar solo si se elige
+          const cajaPub = el("div", { class: "listo" });
+          cajaPub.append(el("button", { onclick: () => publicar(i, e.started, cajaPub) }, t("pub_btn") + ((d.share.length > 1) ? ` (${c.machine})` : "")));
+          const previa = publicado.started === e.started && publicado.notas[i];
+          if (previa) cajaPub.append(" ", previa);
+          msg.append(cajaPub);
+        }
       });
     } else if (e.exit_code && !e.busy) msg.append(el("div", { class: "error", text: t("exit_err", e.exit_code) }));
   }
@@ -647,6 +661,36 @@ async function compartir(i, started, caja) {
   if (compartido.nota) compartido.nota.remove();
   compartido = { started, nota };
   caja.append(" ", nota);
+}
+
+// Publica el <equipo>.share.json de la corrida en el servidor publico, despues de mostrar que se envia y
+// de que la persona acepte (nunca automatico)
+async function publicar(i, started, caja) {
+  let r = null;
+  try { r = await api(`/api/share?i=${i}`); } catch (err) { r = null; }
+  const nota = el("span");
+  const mostrar = () => {
+    if (publicado.started !== started) publicado = { started, notas: {} };
+    if (publicado.notas[i]) publicado.notas[i].remove();
+    publicado.notas[i] = nota;
+    caja.append(" ", nota);
+  };
+  if (!r || !r.ok) { nota.textContent = t("pub_err", (r && r.error) || "Error"); mostrar(); return; }
+  let doc = {};
+  try { doc = JSON.parse(r.content); } catch (err) { doc = {}; }
+  const filas = (doc.measurements || []).concat(doc.server_measurements || []);
+  const modelos = [...new Set(filas.map((f) => f.model).filter(Boolean))].sort();
+  const sum = t("pub_sum", (doc.machine || {}).name || r.machine, modelos.length,
+    modelos.slice(0, 6).join(", ") + (modelos.length > 6 ? ` +${modelos.length - 6}` : ""), filas.length);
+  if (!window.confirm(t("pub_confirm", info.server, sum))) return;
+  nota.textContent = t("pub_sending"); mostrar();
+  let res = null;
+  try { res = await api("/api/publish", { i }); } catch (err) { res = null; }
+  nota.textContent = "";
+  if (res && res.ok) {
+    nota.append(t("pub_ok") + " ", el("a", { href: res.url, target: "_blank", rel: "noopener", text: t("pub_run") }), " · ",
+      el("a", { href: res.machine_url, target: "_blank", rel: "noopener", text: t("pub_pc") }));
+  } else nota.textContent = t("pub_err", (res && res.error) || "Error");
 }
 
 function pintarResultados(res) {
