@@ -76,6 +76,7 @@ NOMBRE_VISIBLE = {
     "apriel1.6-15b-q4": "Apriel-1.6-15B-Thinker",
     "nemotron3-nano-30b-q4": "Nemotron-3-Nano-30B-A3B",
     "qwen3-vl-32b-thinking-q4": "Qwen3-VL-32B-Thinking",
+    "qwen4-35b-iq4": "Qwen4-35B-A3B",
     # Los que tienen dos cuantizaciones en models.txt llevan la segunda entre parentesis
     "qwen3-8b-q4": "Qwen3-8B",
     "qwen3-8b-q8": "Qwen3-8B (Q8)",
