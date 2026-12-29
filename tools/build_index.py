@@ -113,9 +113,10 @@ def volcar_equipo(doc):
 def volcar_indice(ind):
     equipos = json.dumps(ind["machines"], ensure_ascii=False, indent=1).replace("\n", "\n ")
     return ('{\n "schema_version": %d,\n "notice": %s,\n "machines": %s,\n "measurements": %s,\n'
-            ' "server_measurements": %s,\n "quality": %s\n}\n'
+            ' "server_measurements": %s,\n "quality": %s,\n "published": %s\n}\n'
             % (ind["schema_version"], json.dumps(ind["notice"], ensure_ascii=False), equipos,
-               _lista(ind["measurements"]), _lista(ind["server_measurements"]), _lista(ind.get("quality", []))))
+               _lista(ind["measurements"]), _lista(ind["server_measurements"]), _lista(ind.get("quality", [])),
+               _lista(ind.get("published", []))))
 
 
 PRUEBAS_CALIDAD = ("hellaswag", "winogrande", "mmlu", "arc", "ppl")
@@ -150,6 +151,49 @@ def cargar_calidad(ruta, errores):
         if r.get("id") in ids:
             errores.append(f"{w}: duplicate id {r.get('id')}")
         ids.add(r.get("id"))
+    return doc["results"]
+
+
+# Scores that each maker publishes for its own model (data/published.json). They are not measured
+# here: the page shows them apart, with the benchmark name as published and its source.
+PRUEBAS_PUBLICADAS = ("mmlu_pro", "gpqa", "lcb", "aime", "ifeval", "swe_verified")
+
+
+def cargar_publicados(ruta, errores):
+    """data/published.json: one row per model and benchmark, with its source. Optional."""
+    if not ruta.exists():
+        return []
+    donde = ruta.name
+    try:
+        doc = json.loads(ruta.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as e:
+        errores.append(f"{donde}: invalid JSON ({e})")
+        return []
+    if doc.get("schema_version") != VERSION or not isinstance(doc.get("results"), list):
+        errores.append(f"{donde}: needs schema_version {VERSION} and a 'results' list")
+        return []
+    vistos = set()
+    for i, r in enumerate(doc["results"]):
+        w = f"{donde}, result {i + 1}"
+        if not isinstance(r, dict):
+            errores.append(f"{w}: must be an object")
+            continue
+        for c in ("model", "benchmark", "score", "label", "source", "retrieved"):
+            if c not in r:
+                errores.append(f"{w}: '{c}' is missing")
+        if r.get("benchmark") not in PRUEBAS_PUBLICADAS:
+            errores.append(f"{w}: benchmark must be one of {', '.join(PRUEBAS_PUBLICADAS)}")
+        s = r.get("score")
+        if isinstance(s, bool) or not isinstance(s, (int, float)) or not 0 <= s <= 100:
+            errores.append(f"{w}: 'score' must be a percentage between 0 and 100")
+        if not str(r.get("source", "")).startswith("https://"):
+            errores.append(f"{w}: 'source' must be an https:// link")
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(r.get("retrieved", ""))):
+            errores.append(f"{w}: 'retrieved' must be a date (YYYY-MM-DD)")
+        clave = (r.get("model"), r.get("benchmark"))
+        if clave in vistos:
+            errores.append(f"{w}: {clave[0]} already has a '{clave[1]}' score")
+        vistos.add(clave)
     return doc["results"]
 
 
@@ -269,7 +313,7 @@ def cargar(errores, migrar=False):
     return docs, validador is not None, migrados
 
 
-def armar_indice(docs, calidad=()):
+def armar_indice(docs, calidad=(), publicados=()):
     # Orden: por la fecha de la primera medicion (el primero es la base de la comparacion)
     def clave(d):
         fechas = [m.get("date", "9999") for m in d["measurements"] + d.get("server_measurements", [])] or ["9999"]
@@ -282,6 +326,7 @@ def armar_indice(docs, calidad=()):
         "measurements": [m for d in ordenados for m in d["measurements"]],
         "server_measurements": [m for d in ordenados for m in d.get("server_measurements", [])],
         "quality": list(calidad),
+        "published": list(publicados),
     }
 
 
@@ -301,6 +346,7 @@ def main():
     errores = []
     docs, con_esquema, migrados = cargar(errores, a.migrate)
     calidad = cargar_calidad(Path(a.data) / "quality.json", errores)
+    publicados = cargar_publicados(Path(a.data) / "published.json", errores)
     if not docs and not errores:
         errores.append(f"no files in {EQUIPOS}")
     if errores:
@@ -309,12 +355,13 @@ def main():
             print("  - " + e, file=sys.stderr)
         sys.exit(1)
 
-    indice = armar_indice(docs, calidad)
+    indice = armar_indice(docs, calidad, publicados)
     n_med = len(indice["measurements"])
     n_srv = len(indice["server_measurements"])
     modo = "full schema (jsonschema)" if con_esquema else "basic checks (no jsonschema)"
     print(f"OK: {len(docs)} machines and {n_med} measurements" + (f" (+{n_srv} server)" if n_srv else "")
-          + (f" and {len(calidad)} quality results" if calidad else "") + f" are valid; {modo}.")
+          + (f" and {len(calidad)} quality results" if calidad else "")
+          + (f" and {len(publicados)} published scores" if publicados else "") + f" are valid; {modo}.")
 
     if a.check:
         actual = json.loads(INDICE.read_text(encoding="utf-8-sig")) if INDICE.exists() else None

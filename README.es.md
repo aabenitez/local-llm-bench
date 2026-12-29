@@ -243,6 +243,12 @@ instruct o de razonamiento sirven como indicador general y, sobre todo, para com
 La página las muestra en **Calidad de las respuestas**, con un gráfico de **velocidad frente a calidad** del equipo elegido
 que marca la frontera: los modelos a los que ningún otro supera en las dos cosas a la vez. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
 
+**Puntajes publicados.** `data/published.json` guarda lo que cada fabricante informa para su propio modelo a precisión
+completa (MMLU-Pro, GPQA, LiveCodeBench, AIME, IFEval, SWE-bench Verified), con el nombre de la prueba tal como lo
+publica, el modo (con o sin razonamiento) y el enlace a la fuente. No se miden acá: la página los muestra en su propia
+tabla, **Puntajes publicados por los fabricantes**, como contexto. Para sumar uno, copiá una fila, cargá solo números
+que el fabricante publica para ese mismo modelo (no para su modelo base) y corré `python tools/build_index.py`, que lo valida.
+
 ### 9. Panel de control en el navegador: `tools/panel.py`
 
 Una página web local para medir sin la consola: muestra el equipo y los controles antes de medir, lista los modelos de

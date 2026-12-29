@@ -198,6 +198,23 @@
     </details>
   </section>
 
+  <section class="card" id="publicados" hidden>
+    <h2 data-i18n="pub_title">Puntajes publicados por los fabricantes</h2>
+    <p class="sub" data-i18n="pub_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="th_model">Modelo</th>
+            <th>MMLU-Pro</th><th>GPQA</th><th>LiveCodeBench</th><th>AIME</th><th>IFEval</th><th>SWE-bench Verified</th>
+            <th data-i18n="pub_src">Fuente</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-pub"></tbody>
+      </table>
+    </div>
+  </section>
+
   <div id="leyenda-box">
     <p class="legend-help" data-i18n="legend_help">Tocá un modelo para ocultarlo o mostrarlo en los gráficos.</p>
     <ul class="legend" id="leyenda"></ul>
@@ -369,6 +386,7 @@
       q_note1: 'Cómo se califica: el modelo no escribe la respuesta, sino que se compara qué probabilidad le da a cada opción. Por eso los porcentajes, sobre todo en MMLU, salen más bajos que los que publican los fabricantes, que usan otros métodos. Sirven para ordenar modelos entre sí y, sobre todo, para ver cuánto se pierde al cuantizar. Estas pruebas están pensadas para modelos base; en modelos instruct o de razonamiento son un indicador general.',
       q_note2: 'La perplejidad solo se compara entre cuantizaciones del mismo modelo, porque cada modelo usa su propio tokenizador. Además, depende de cuánto texto plano tipo Wikipedia vio el modelo al entrenarse: gpt-oss-20b da cerca de 196 porque fue entrenado casi solo con su propio formato de chat, y eso no significa que responda mal.',
       q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven.',
+      pub_title: 'Puntajes publicados por los fabricantes', pub_sub: 'Lo que cada fabricante informa para su propio modelo a precisión completa, con sus servidores y sus métodos. No se midió acá ni con estas cuantizaciones: es contexto, no se compara con las tablas de arriba. Cada fabricante usa versiones y modos distintos de cada prueba (por ejemplo AIME 2025 o 2026, con o sin razonamiento), así que entre modelos compará con cuidado: pasá el mouse por un valor para ver el nombre exacto de la prueba y el modo. "—": el fabricante no lo publicó.', pub_src: 'Fuente', mode_think: 'con razonamiento', mode_nothink: 'sin razonamiento', mode_high: 'razonamiento alto',
       q_title: 'Calidad de las respuestas',
       th_ppl: 'Perplejidad',
       long_title: 'Contextos largos', long_sub: 'Velocidad con 32k, 64k y 128k tokens ya en el contexto (llama-bench -d, flash attention activado), hasta el contexto con el que se entrenó cada modelo. Si con la caché KV normal (f16) no entra en la VRAM, se mide con caché q8_0. «—»: no entra o el modelo no admite tanto contexto. Se mide con measure.py --suite long. En los híbridos MoE, la columna --n-cpu-moe dice cuántas capas dejan sus expertos en la CPU en cada contexto (más contexto necesita más VRAM para la caché KV).', g_long_tg: 'Generación (tok/s)', g_long_pp: 'Lectura del prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Caché KV', kv_from: 'desde {d}', aria_long: 'Tokens por segundo al generar con 16k, 32k, 64k y 128k de contexto',
@@ -440,6 +458,7 @@
       q_note1: 'How it is scored: the model does not write the answer; instead, the probability it gives to each option is compared. That is why the percentages, especially for MMLU, are lower than the ones model makers publish, which use other methods. They are useful to rank models against each other and, above all, to see how much quantization costs. These tests are designed for base models; for instruct or thinking models they are a general indicator.',
       q_note2: 'Perplexity is only comparable between quantizations of the same model, because each model has its own tokenizer. It also depends on how much plain Wikipedia-like text the model saw in training: gpt-oss-20b gets about 196 because it was trained almost only on its own chat format, and that does not mean it answers badly.',
       q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it.',
+      pub_title: 'Scores published by the makers', pub_sub: 'What each maker reports for its own model at full precision, on its servers and with its methods. It was not measured here nor with these quantizations: it is context and is not comparable with the tables above. Each maker uses different versions and modes of each test (for example AIME 2025 or 2026, with or without reasoning), so compare models with care: hover over a value to see the exact test name and mode. "—": the maker did not publish it.', pub_src: 'Source', mode_think: 'with reasoning', mode_nothink: 'without reasoning', mode_high: 'high reasoning',
       q_title: 'Answer quality',
       th_ppl: 'Perplexity',
       long_title: 'Long contexts', long_sub: 'Speed with 32k, 64k and 128k tokens already in the context (llama-bench -d, flash attention on), up to the context each model was trained with. If it does not fit in VRAM with the normal KV cache (f16), it is measured with a q8_0 cache. "—": it does not fit, or the model does not support that much context. Measured with measure.py --suite long. For MoE hybrids, the --n-cpu-moe column shows how many layers keep their experts on the CPU at each context (more context needs more VRAM for the KV cache).', g_long_tg: 'Generation (tok/s)', g_long_pp: 'Prompt processing (tok/s)', th_vram_max: 'Peak VRAM', th_kv: 'KV cache', kv_from: 'from {d}', aria_long: 'Tokens per second when generating with 16k, 32k, 64k and 128k of context',
@@ -511,6 +530,7 @@
       q_note1: 'Como se pontua: o modelo não escreve a resposta; compara-se a probabilidade que ele dá a cada opção. Por isso as porcentagens, sobretudo no MMLU, ficam abaixo das publicadas pelos fabricantes, que usam outros métodos. Servem para ordenar modelos entre si e, sobretudo, para ver quanto se perde ao quantizar. Esses testes foram pensados para modelos base; em modelos instruct ou de raciocínio são um indicador geral.',
       q_note2: 'A perplexidade só se compara entre quantizações do mesmo modelo, porque cada modelo usa seu próprio tokenizador. Também depende de quanto texto simples tipo Wikipédia o modelo viu no treino: o gpt-oss-20b dá cerca de 196 porque foi treinado quase só com seu próprio formato de chat, e isso não significa que responda mal.',
       q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele.',
+      pub_title: 'Pontuações publicadas pelos fabricantes', pub_sub: 'O que cada fabricante informa para o próprio modelo em precisão completa, nos seus servidores e com os seus métodos. Não foi medido aqui nem com estas quantizações: é contexto e não se compara com as tabelas acima. Cada fabricante usa versões e modos diferentes de cada teste (por exemplo AIME 2025 ou 2026, com ou sem raciocínio), então compare os modelos com cuidado: passe o mouse sobre um valor para ver o nome exato do teste e o modo. "—": o fabricante não publicou.', pub_src: 'Fonte', mode_think: 'com raciocínio', mode_nothink: 'sem raciocínio', mode_high: 'raciocínio alto',
       q_title: 'Qualidade das respostas',
       th_ppl: 'Perplexidade',
       long_title: 'Contextos longos', long_sub: 'Velocidade com 32k, 64k e 128k tokens já no contexto (llama-bench -d, flash attention ativado), até o contexto com que cada modelo foi treinado. Se não couber na VRAM com o cache KV normal (f16), é medido com cache q8_0. «—»: não cabe ou o modelo não suporta tanto contexto. Medido com measure.py --suite long. Nos híbridos MoE, a coluna --n-cpu-moe mostra quantas camadas deixam seus especialistas na CPU em cada contexto (mais contexto precisa de mais VRAM para o cache KV).', g_long_tg: 'Geração (tok/s)', g_long_pp: 'Leitura do prompt (tok/s)', th_vram_max: 'VRAM máx.', th_kv: 'Cache KV', kv_from: 'a partir de {d}', aria_long: 'Tokens por segundo ao gerar com 16k, 32k, 64k e 128k de contexto',
@@ -582,6 +602,7 @@
       q_note1: 'Bewertung: Das Modell schreibt die Antwort nicht selbst; verglichen wird die Wahrscheinlichkeit, die es jeder Option gibt. Deshalb liegen die Werte, vor allem bei MMLU, unter denen der Hersteller, die andere Methoden verwenden. Sie eignen sich, um Modelle untereinander zu ordnen und vor allem, um zu sehen, wie viel die Quantisierung kostet. Die Tests sind für Basismodelle gedacht; bei Instruct- oder Reasoning-Modellen sind sie ein grober Hinweis.',
       q_note2: 'Die Perplexität ist nur zwischen Quantisierungen desselben Modells vergleichbar, weil jedes Modell seinen eigenen Tokenizer hat. Außerdem hängt sie davon ab, wie viel einfachen Text im Wikipedia-Stil das Modell im Training gesehen hat: gpt-oss-20b kommt auf etwa 196, weil es fast nur mit seinem eigenen Chatformat trainiert wurde, und das heißt nicht, dass es schlecht antwortet.',
       q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm.',
+      pub_title: 'Von den Herstellern veröffentlichte Werte', pub_sub: 'Was jeder Hersteller für sein eigenes Modell in voller Präzision angibt, auf seinen Servern und mit seinen Methoden. Es wurde weder hier noch mit diesen Quantisierungen gemessen: Es dient als Kontext und ist nicht mit den Tabellen oben vergleichbar. Jeder Hersteller nutzt andere Versionen und Modi der Tests (zum Beispiel AIME 2025 oder 2026, mit oder ohne Reasoning), also Modelle vorsichtig vergleichen: Fahre über einen Wert, um den genauen Testnamen und den Modus zu sehen. „—“: vom Hersteller nicht veröffentlicht.', pub_src: 'Quelle', mode_think: 'mit Reasoning', mode_nothink: 'ohne Reasoning', mode_high: 'hohes Reasoning',
       q_title: 'Qualität der Antworten',
       th_ppl: 'Perplexität',
       long_title: 'Lange Kontexte', long_sub: 'Geschwindigkeit mit 32k, 64k und 128k Tokens bereits im Kontext (llama-bench -d, Flash Attention an), bis zu dem Kontext, mit dem jedes Modell trainiert wurde. Passt es mit dem normalen KV-Cache (f16) nicht in den VRAM, wird mit q8_0-Cache gemessen. „—“: passt nicht oder das Modell unterstützt so viel Kontext nicht. Gemessen mit measure.py --suite long. Bei MoE-Hybriden zeigt die Spalte --n-cpu-moe, wie viele Schichten ihre Experten bei jedem Kontext auf der CPU lassen (mehr Kontext braucht mehr VRAM für den KV-Cache).', g_long_tg: 'Generierung (tok/s)', g_long_pp: 'Prompt-Verarbeitung (tok/s)', th_vram_max: 'Max. VRAM', th_kv: 'KV-Cache', kv_from: 'ab {d}', aria_long: 'Tokens pro Sekunde beim Generieren mit 16k, 32k, 64k und 128k Kontext',
@@ -653,6 +674,7 @@
       q_note1: 'Notation : le modèle n\'écrit pas la réponse ; on compare la probabilité qu\'il donne à chaque option. C\'est pourquoi les pourcentages, surtout pour MMLU, sont plus bas que ceux publiés par les éditeurs, qui utilisent d\'autres méthodes. Ils servent à classer les modèles entre eux et surtout à voir ce que coûte la quantification. Ces tests sont conçus pour des modèles de base ; pour des modèles instruct ou de raisonnement, ils donnent une indication générale.',
       q_note2: 'La perplexité ne se compare qu\'entre quantifications du même modèle, car chaque modèle a son propre tokeniseur. Elle dépend aussi de la quantité de texte brut de type Wikipédia vue à l\'entraînement : gpt-oss-20b obtient environ 196 car il a été entraîné presque uniquement avec son propre format de chat, ce qui ne veut pas dire qu\'il répond mal.',
       q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas.',
+      pub_title: 'Scores publiés par les fabricants', pub_sub: 'Ce que chaque fabricant annonce pour son propre modèle en pleine précision, sur ses serveurs et avec ses méthodes. Ce n\'est mesuré ni ici ni avec ces quantifications : c\'est du contexte, non comparable aux tableaux ci-dessus. Chaque fabricant utilise des versions et des modes différents de chaque test (par exemple AIME 2025 ou 2026, avec ou sans raisonnement), donc comparez les modèles avec prudence : survolez une valeur pour voir le nom exact du test et le mode. « — » : non publié par le fabricant.', pub_src: 'Source', mode_think: 'avec raisonnement', mode_nothink: 'sans raisonnement', mode_high: 'raisonnement élevé',
       q_title: 'Qualité des réponses',
       th_ppl: 'Perplexité',
       long_title: 'Contextes longs', long_sub: 'Vitesse avec 32k, 64k et 128k tokens déjà dans le contexte (llama-bench -d, flash attention activé), jusqu’au contexte avec lequel chaque modèle a été entraîné. S’il ne tient pas en VRAM avec le cache KV normal (f16), il est mesuré avec un cache q8_0. « — » : ne tient pas, ou le modèle n’accepte pas autant de contexte. Mesuré avec measure.py --suite long. Pour les hybrides MoE, la colonne --n-cpu-moe indique combien de couches laissent leurs experts sur le CPU à chaque contexte (plus de contexte demande plus de VRAM pour le cache KV).', g_long_tg: 'Génération (tok/s)', g_long_pp: 'Lecture du prompt (tok/s)', th_vram_max: 'VRAM max.', th_kv: 'Cache KV', kv_from: 'dès {d}', aria_long: 'Tokens par seconde en génération avec 16k, 32k, 64k et 128k de contexte',
@@ -724,6 +746,7 @@
       q_note1: 'अंक कैसे मिलते हैं: मॉडल उत्तर लिखता नहीं है; हर विकल्प को दी गई संभावना की तुलना की जाती है। इसलिए प्रतिशत, खासकर MMLU में, निर्माताओं के प्रकाशित आँकड़ों से कम आते हैं, जो दूसरे तरीके इस्तेमाल करते हैं। ये मॉडलों को आपस में क्रम देने और खासकर यह देखने के लिए उपयोगी हैं कि क्वांटाइज़ेशन से कितना नुकसान होता है। ये टेस्ट बेस मॉडल के लिए बने हैं; instruct या reasoning मॉडल में ये एक सामान्य संकेत हैं।',
       q_note2: 'पर्प्लेक्सिटी की तुलना केवल एक ही मॉडल के क्वांटाइज़ेशन के बीच होती है, क्योंकि हर मॉडल का अपना टोकनाइज़र होता है। यह इस पर भी निर्भर करती है कि ट्रेनिंग में मॉडल ने Wikipedia जैसा सादा टेक्स्ट कितना देखा: gpt-oss-20b लगभग 196 देता है क्योंकि उसे लगभग केवल अपने चैट फ़ॉर्मैट पर ट्रेन किया गया था, और इसका मतलब यह नहीं कि वह खराब जवाब देता है।',
       q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं।',
+      pub_title: 'निर्माताओं द्वारा प्रकाशित स्कोर', pub_sub: 'हर निर्माता अपने मॉडल के लिए पूरी प्रिसीज़न पर, अपने सर्वरों और अपने तरीकों से जो बताता है। यह न यहाँ मापा गया है, न इन क्वांटाइज़ेशन के साथ: यह संदर्भ है और ऊपर की तालिकाओं से तुलना योग्य नहीं है। हर निर्माता हर टेस्ट के अलग संस्करण और मोड इस्तेमाल करता है (जैसे AIME 2025 या 2026, रीज़निंग के साथ या बिना), इसलिए मॉडलों की तुलना सावधानी से करें: टेस्ट का सटीक नाम और मोड देखने के लिए किसी मान पर माउस रखें। "—": निर्माता ने प्रकाशित नहीं किया।', pub_src: 'स्रोत', mode_think: 'रीज़निंग के साथ', mode_nothink: 'रीज़निंग के बिना', mode_high: 'उच्च रीज़निंग',
       q_title: 'जवाबों की गुणवत्ता',
       th_ppl: 'पर्प्लेक्सिटी',
       long_title: 'लंबे कॉन्टेक्स्ट', long_sub: 'कॉन्टेक्स्ट में पहले से 32k, 64k और 128k टोकन होने पर गति (llama-bench -d, flash attention चालू), उस कॉन्टेक्स्ट तक जिस पर हर मॉडल प्रशिक्षित हुआ। सामान्य KV कैश (f16) के साथ VRAM में न समाए तो q8_0 कैश से मापा जाता है। "—": नहीं समाता, या मॉडल इतना कॉन्टेक्स्ट सपोर्ट नहीं करता। measure.py --suite long से मापा गया। MoE हाइब्रिड मॉडलों में --n-cpu-moe कॉलम बताता है कि हर कॉन्टेक्स्ट पर कितनी लेयर अपने एक्सपर्ट CPU पर रखती हैं (ज़्यादा कॉन्टेक्स्ट के लिए KV कैश को ज़्यादा VRAM चाहिए)।', g_long_tg: 'जनरेशन (tok/s)', g_long_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', th_vram_max: 'अधिकतम VRAM', th_kv: 'KV कैश', kv_from: '{d} से', aria_long: '16k, 32k, 64k और 128k कॉन्टेक्स्ट के साथ जनरेट करते समय टोकन प्रति सेकंड',
@@ -795,6 +818,7 @@
       q_note1: '评分方式：不让模型写出答案，而是比较它给每个选项的概率。因此百分比（尤其是 MMLU）会低于厂商公布的数字，后者使用其他方法。这些结果适合在模型之间排序，尤其适合看量化带来多少损失。这些测试为基础模型设计；对指令或推理模型只是大致参考。',
       q_note2: '困惑度只能在同一模型的不同量化之间比较，因为每个模型都有自己的分词器。它还取决于模型训练时见过多少类似维基百科的纯文本：gpt-oss-20b 约为 196，因为它几乎只用自己的聊天格式训练，这并不代表它回答得差。',
       q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。',
+      pub_title: '厂商公布的分数', pub_sub: '各厂商为自家模型公布的成绩：全精度、在其自己的服务器上、用其自己的方法得出。这些分数并非在此测得，也不是用这些量化版本测得：仅供参考，不能与上方表格直接比较。各厂商使用的测试版本和模式不同（例如 AIME 2025 或 2026、开启或关闭推理），因此跨模型比较需谨慎：将鼠标悬停在数值上可查看测试的确切名称和模式。“—”：厂商未公布。', pub_src: '来源', mode_think: '开启推理', mode_nothink: '关闭推理', mode_high: '高推理',
       q_title: '回答质量',
       th_ppl: '困惑度',
       long_title: '长上下文', long_sub: '上下文中已有 32k、64k 和 128k 个 token 时的速度（llama-bench -d，开启 flash attention），最多到每个模型训练时的上下文长度。如果使用普通 KV 缓存（f16）放不进显存，则改用 q8_0 缓存测量。“—”：放不下，或模型不支持这么长的上下文。用 measure.py --suite long 测量。对于 MoE 混合模型，--n-cpu-moe 列显示每个上下文下有多少层的专家留在 CPU 上（上下文越长，KV 缓存需要的显存越多）。', g_long_tg: '生成 (tok/s)', g_long_pp: '提示处理 (tok/s)', th_vram_max: '最大显存', th_kv: 'KV 缓存', kv_from: '从 {d} 起', aria_long: '在 16k、32k、64k 和 128k 上下文下生成时的每秒 token 数',
@@ -890,6 +914,7 @@
   let allSpec = [];     // decodificacion especulativa (measure.py --suite spec), de server_measurements
   let allSrv = [];      // mediciones con llama-server (server_measurements)
   let allQ = [];        // calidad por modelo y cuantizacion (data/quality.json)
+  let allPub = [];      // puntajes publicados por cada fabricante (data/published.json); no se miden aca
   let srvModels = [];   // [{name, color, dash, load, ttft:{prompt:ms}, tot:{users:tok/s}, usr:{users:tok/s}}] del equipo actual
   const PROMPTS = [512, 4096, 16384], USERS = [1, 2, 4, 8];
   let equipos = [];     // [{id, name, chips, command, notes}] solo los que tienen datos
@@ -1271,6 +1296,44 @@
         if (fiable(r) && k !== 'ppl' && +r.score === best[k]) c.className = 'ok';
         tr.appendChild(c);
       });
+      return tr;
+    }));
+  }
+
+  // Puntajes que publica cada fabricante para su modelo a precision completa. Se buscan por el nombre
+  // visible sin el sufijo de cuantizacion: "Qwen3-30B-A3B-2507 (Q8)" usa los de "Qwen3-30B-A3B-2507".
+  const PUB_TESTS = ['mmlu_pro', 'gpqa', 'lcb', 'aime', 'ifeval', 'swe_verified'];
+  const PUB_MODO = { 'thinking': 'mode_think', 'no thinking': 'mode_nothink', 'reasoning high': 'mode_high' };
+  const sinCuant = (n) => String(n).replace(/\s*\([^)]*\)$/, '');
+  function renderPublicados() {
+    const card = document.getElementById('publicados');
+    const nombres = [];
+    models.concat(srvModels).forEach((m) => { if (!nombres.some((v) => v.name === m.name)) nombres.push(m); });
+    const filas = nombres.map((m) => {
+      const rs = allPub.filter((r) => r.model === sinCuant(m.name));
+      return { name: m.name, color: m.color, p: Object.fromEntries(rs.map((r) => [r.benchmark, r])), src: [...new Set(rs.map((r) => r.source))] };
+    }).filter((f) => Object.keys(f.p).length);
+    card.hidden = !filas.length;
+    if (!filas.length) return;
+    const gpqa = (f) => (f.p.gpqa ? +f.p.gpqa.score : -1);
+    filas.sort((a, b) => gpqa(b) - gpqa(a) || Object.keys(b.p).length - Object.keys(a.p).length);
+    document.getElementById('tabla-pub').replaceChildren(...filas.map((f) => {
+      const tr = el('tr');
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, f.name);
+      tr.appendChild(name);
+      PUB_TESTS.forEach((k) => {
+        const r = f.p[k];
+        const c = el('td', null, r ? f1(+r.score) + ' %' : '—');
+        if (r) c.title = r.label + (r.mode ? ' · ' + (PUB_MODO[r.mode] ? t(PUB_MODO[r.mode]) : r.mode) : '');
+        tr.appendChild(c);
+      });
+      const src = el('td');
+      f.src.forEach((u, i) => {
+        if (i) src.append(' · ');
+        let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) { /* enlace raro */ }
+        src.appendChild(el('a', { href: u, target: '_blank', rel: 'noopener' }, host));
+      });
+      tr.appendChild(src);
       return tr;
     }));
   }
@@ -1730,7 +1793,7 @@
     // Una corrida solo de servidor o especulativa no tiene mediciones de llama-bench: sin resumen ni graficos vacios
     const conBench = models.length > 0;
     ['resumen', 'graficos', 'leyenda-box', 'take'].forEach((id) => { document.getElementById(id).hidden = !conBench; });
-    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderSpec(); renderEnergia(e); renderServidor(); renderCalidad(); renderFlash(rows);
+    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderSpec(); renderEnergia(e); renderServidor(); renderCalidad(); renderPublicados(); renderFlash(rows);
     renderDates(rows.concat(allSrv.filter((r) => r.machine === current), allSpec.filter((r) => r.machine === current)));
     drawCharts();
   }
@@ -1909,7 +1972,7 @@
   renderAll();
 
   const pref = VISTA ? '/' : '';     // en /r/<id> una ruta relativa apuntaria a /r/data/...
-  Promise.all([getJson(pref + 'data/index.json').then(cargarVista), getJson(pref + 'data/translations.json').catch(() => ({}))])
+  Promise.all([getJson(pref + 'data/index.json').then((ind) => { allPub = (ind.published || []).filter((r) => r && r.model); return cargarVista(ind); }), getJson(pref + 'data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
       setup(indice.measurements || [], indice.machines || [], indice.server_measurements || [], indice.quality || []);

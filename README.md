@@ -244,6 +244,12 @@ thinking models they are a general indicator, and they are most useful to compar
 The page shows them in **Answer quality**, with a **speed vs. quality** chart for the selected machine that marks
 the frontier: the models that no other beats in both at once. A 7B model takes about 2 minutes on an RTX 3090.
 
+**Published scores.** `data/published.json` holds what each maker reports for its own model at full precision
+(MMLU-Pro, GPQA, LiveCodeBench, AIME, IFEval, SWE-bench Verified), with the benchmark name exactly as published, the
+mode (with or without reasoning) and the link to the source. They are not measured here: the page shows them in their
+own table, **Scores published by the makers**, as context. To add one, copy a row, keep only numbers that the maker
+publishes for that same model (not for its base model), and run `python tools/build_index.py`, which validates it.
+
 ### 9. Control panel in the browser: `tools/panel.py`
 
 A local web page to measure without the console: it shows the machine and the checks before measuring, lists the

@@ -12,6 +12,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
+import measure as medir  # noqa: E402
 import quality as q  # noqa: E402
 
 
@@ -117,6 +118,36 @@ class Archivo(unittest.TestCase):
         ruta.write_text(q.volcar_calidad({"schema_version": gi.VERSION, "results": [fila(), fila(), mal]}), encoding="utf-8")
         gi.cargar_calidad(ruta, errores)
         self.assertEqual(len(errores), 3)   # id repetido, prueba invalida, puntaje no numerico
+
+    def test_publicados(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        ruta = tmp / "published.json"
+        errores = []
+        self.assertEqual(gi.cargar_publicados(ruta, errores), [])   # opcional
+        bien = {"model": "M", "benchmark": "gpqa", "score": 70.4, "label": "GPQA Diamond", "mode": "thinking",
+                "source": "https://huggingface.co/x/M", "retrieved": "2026-12-29"}
+        ruta.write_text(json.dumps({"schema_version": gi.VERSION, "results": [bien]}), encoding="utf-8")
+        filas = gi.cargar_publicados(ruta, errores)
+        self.assertEqual((filas, errores), ([bien], []))
+        self.assertEqual(gi.armar_indice([], [], filas)["published"], filas)
+        self.assertEqual(gi.armar_indice([])["published"], [])
+        malos = [dict(bien),                                   # repetido
+                 dict(bien, benchmark="hle"),                  # prueba desconocida
+                 dict(bien, benchmark="aime", score=120),      # fuera de 0-100
+                 dict(bien, benchmark="lcb", source="http://x"),
+                 dict(bien, benchmark="ifeval", retrieved="ayer")]
+        ruta.write_text(json.dumps({"schema_version": gi.VERSION, "results": [bien] + malos}), encoding="utf-8")
+        gi.cargar_publicados(ruta, errores)
+        self.assertEqual(len(errores), 5)
+
+    def test_publicados_del_repo(self):
+        """data/published.json: valido, y cada modelo con su nombre visible de measure.py."""
+        errores = []
+        filas = gi.cargar_publicados(gi.DATOS / "published.json", errores)
+        self.assertEqual(errores, [])
+        visibles = set(medir.NOMBRE_VISIBLE.values())
+        self.assertFalse({r["model"] for r in filas} - visibles)
 
 
 if __name__ == "__main__":
