@@ -24,7 +24,7 @@ Examples:
   python tools/measure.py --only gpt-oss-20b --suite long      # long contexts: 32k, 64k and 128k
   python tools/measure.py --only gpt-oss-20b --suite kv        # KV cache f16 vs q8_0 vs q4_0
   python tools/measure.py --upload http://192.168.0.10:8000 --token XXXX   # sends to a hub (hub.py)
-  python tools/measure.py --results-server https://bench.example.org       # offers to publish at the end
+  python tools/measure.py --results-server https://bench.example.org       # offers to publish there at the end
 
 Only uses the Python 3.8+ standard library.
 """

@@ -149,6 +149,27 @@ class DesdeMeasure(ConServidor):
         self.assertEqual(len(hechos), 1)
 
 
+class PorDefecto(unittest.TestCase):
+    def test_servidor_oficial_salvo_variable(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(pub.VAR_SERVIDOR, None)
+            self.assertEqual(pub.servidor_por_defecto(), "https://localllmbench.io")
+        with mock.patch.dict(os.environ, {pub.VAR_SERVIDOR: " https://otro.example "}):
+            self.assertEqual(pub.servidor_por_defecto(), "https://otro.example")
+        for v in ("off", "OFF", "none", "no", "0"):
+            with mock.patch.dict(os.environ, {pub.VAR_SERVIDOR: v}):
+                self.assertIsNone(pub.servidor_por_defecto(), v)
+
+    def test_tokens_con_bom(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        f = d / "tokens.json"
+        f.write_bytes(b"\xef\xbb\xbf" + json.dumps({"https://a.example": "t1"}).encode())
+        self.assertEqual(pub.leer_tokens(f), {"https://a.example": "t1"})
+        pub.guardar_token("a.example", "t2", f)
+        self.assertEqual(pub.leer_tokens(f), {"https://a.example": "t2"})
+
+
 class Opciones(unittest.TestCase):
     def test_las_opciones_no_chocan(self):
         # measure.py ya tenia --server (llama-server): el del servidor publico es --results-server
