@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Publishes results on a public results server (a run with its own page), only if you choose to.
 
-  python tools/publish.py results/quick/<run>/<machine>.share.json --server https://bench.example.org
+  python tools/publish.py results/quick/<run>/<machine>.share.json      # on https://localllmbench.io
+  python tools/publish.py <file> --server https://bench.example.org     # on another server
   python tools/publish.py <file> --server URL --yes      # without asking (e.g. from a script)
 
 It shows what would be sent (machine, models, number of measurements) and asks before sending.
-The server is given with --server or the LLM_BENCH_SERVER variable; there is no default address.
+The server is https://localllmbench.io unless --server or the LLM_BENCH_SERVER variable says otherwise
+(LLM_BENCH_SERVER=off turns the offer off in measure.py and the panel).
 measure.py offers the same at the end of a saved run (--results-server URL; --publish / --no-publish)
 and the panel has a button for it (--results-server); none of them sends anything unless you choose to.
 
@@ -30,10 +32,16 @@ import machine_uid as mu  # noqa: E402
 
 VAR_SERVIDOR = "LLM_BENCH_SERVER"
 VAR_TOKENS = "LLM_BENCH_TOKENS"     # otra ruta para tokens.json (pruebas)
+SERVIDOR_OFICIAL = "https://localllmbench.io"
+APAGADO = ("off", "none", "no", "0")
 
 
 def servidor_por_defecto():
-    return (os.environ.get(VAR_SERVIDOR) or "").strip() or None
+    """El servidor publico, salvo que LLM_BENCH_SERVER diga otro; con off/none/no/0, ninguno."""
+    v = (os.environ.get(VAR_SERVIDOR) or "").strip()
+    if not v:
+        return SERVIDOR_OFICIAL
+    return None if v.lower() in APAGADO else v
 
 
 def normalizar(url):
@@ -49,7 +57,7 @@ def ruta_tokens():
 
 def leer_tokens(ruta=None):
     try:
-        d = json.loads(Path(ruta or ruta_tokens()).read_text(encoding="utf-8"))
+        d = json.loads(Path(ruta or ruta_tokens()).read_text(encoding="utf-8-sig"))   # tolera BOM (PowerShell)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -141,7 +149,7 @@ def main():
     ap.add_argument("--yes", action="store_true", help="publish without asking")
     a = ap.parse_args()
     if not a.server:
-        ap.error(f"no server: pass --server URL or set {VAR_SERVIDOR}")
+        ap.error(f"no server: pass --server URL ({VAR_SERVIDOR} is off)")
     fallos = 0
     for f in a.files:
         try:

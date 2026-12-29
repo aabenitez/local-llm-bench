@@ -132,7 +132,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
 | `--token T` | | Hub token, needed with `--upload` when the hub runs with `--lan` |
-| `--results-server URL` | `LLM_BENCH_SERVER` | Public results server (section 10). At the end of a saved run it shows what would be sent and asks whether to publish it (`[y/N]`, no by default) |
+| `--results-server URL` | `LLM_BENCH_SERVER` | Public results server (section 10; by default https://localllmbench.io, `off` turns it off). At the end of a saved run it shows what would be sent and asks whether to publish it (`[y/N]`, no by default) |
 | `--publish` / `--no-publish` | | Publish on `--results-server` without asking / never ask |
 | `--bench PATH` | searched | Path to `llama-bench` (also `LLAMA_BENCH` or `LLAMA_DIR`) |
 | `--models FILE` | `models.txt` | Alternative model list |
@@ -280,7 +280,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
   minutes to compare drivers or llama.cpp versions with the "vs. previous" column.
 - **Share on GitHub**: when a saved run ends, it opens the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
   form with `<machine>.share.json` already filled in (or copied to the clipboard if it is too long for the address).
-- **Publish on the server** (only with `--results-server`, see section 10): after a saved run, shows what would be sent and
+- **Publish on the server** (https://localllmbench.io by default, see section 10): after a saved run, shows what would be sent and
   publishes it only if you confirm; then it links the run and the history of the PC.
 - If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
@@ -292,12 +292,15 @@ A results server, run separately on a VPS, where each upload is a **run** with a
 **optional**: nothing is sent unless you choose to.
 
 ```bash
-python tools/measure.py --results-server https://bench.example.org      # at the end: shows what is sent and asks [y/N]
-python tools/publish.py results/quick/<run>/<machine>.share.json --server https://bench.example.org   # an older run
-python tools/panel.py --results-server https://bench.example.org        # adds a "Publish on the server" button (with confirmation)
+python tools/measure.py                     # at the end: shows what is sent and asks [y/N]
+python tools/publish.py results/quick/<run>/<machine>.share.json      # an older run
+python tools/panel.py                       # "Publish on the server" button after a saved run (with confirmation)
+python tools/measure.py --results-server https://bench.example.org    # another server
 ```
 
-The server address can also go in the `LLM_BENCH_SERVER` variable; there is no default address. Without an
+The default server is **https://localllmbench.io** (see the [PC ranking](https://localllmbench.io/machines)); another
+address goes in `--results-server` / `--server` or in the `LLM_BENCH_SERVER` variable, and `LLM_BENCH_SERVER=off` turns the
+offer off. Without an
 interactive console (scripts, the panel) `measure.py` does not ask and does not publish: it prints the
 `publish.py` command instead. `--publish` publishes without asking, `--no-publish` never asks.
 
