@@ -41,7 +41,7 @@ with the Radeon 780M iGPU. The following was brought over:
 
 - **The same models**, with the same repos and quantizations: they are at the end of `models.txt`.
 - **The HP measurements**, now in `data/machines/HP-805G9-780M.json`.
-- **`measure.ps1`** (formerly `quick_bench.ps1`), which repeats on the 3090 the exact command used on the HP
+- **The same measurement**: `tools/measure.py` repeats on every machine the exact command used on the HP
   (`llama-bench -fa on -p 512 -n 128 -d 0,4096,16384`) and saves the results in the same format.
   That way the numbers from both machines can be compared.
 - **`index.html`**, the HP chart page, now with a machine selector, a comparison table and a language selector.
@@ -52,7 +52,7 @@ with the Radeon 780M iGPU. The following was brought over:
 
 | Component | Supported |
 |---|---|
-| **Operating system** | Windows, Linux and macOS (`measure.py`); `measure.ps1` is Windows only |
+| **Operating system** | Windows, Linux and macOS (`measure.py`) |
 | **GPU** | Any GPU supported by llama.cpp (CUDA, ROCm, Vulkan, Metal, SYCL) or CPU only. 1 or 2 GPUs; with NVIDIA, with or without NVLink. |
 | **CPU** | Any. Tested on AMD Ryzen 7 7800X3D and Ryzen 7 8700G. |
 | **RAM** | Models that need more RAM than the machine has are skipped automatically. |
@@ -64,14 +64,13 @@ with the Radeon 780M iGPU. The following was brought over:
 |---|---|
 | `models.txt` | Editable list of models, context, minimum RAM and per-model flags |
 | `tools/measure.py` | **Cross-platform quick measurement** (Windows, Linux, macOS; CUDA, ROCm, Vulkan, Metal, SYCL or CPU only) with `llama-bench`, comparable across all machines |
-| `measure.ps1` / `measure.bat` | The original Windows + NVIDIA version of the quick measurement; same results and format as `measure.py`. With 2 GPUs it measures the `1gpu`, `2gpu-layer` and `2gpu-tensor` modes |
 | `data/machines/<machine>.json` | One file per machine: its card (hardware, command used, notes) and all its measurements |
 | `data/schema.json` | Data format (JSON Schema), versioned |
 | `data/index.json` | All machines in a single file, read by the page. Generated, do not edit by hand |
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
-| `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py`, `measure.ps1` and the panel |
+| `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py` and the panel |
 | `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
 | `tools/machine_uid.py` | This PC's random id (`~/.local-llm-bench/machine_id`), which tells apart machines with the same hardware |
 | `tools/publish.py` | Publishes a run on the public results server, after showing what is sent and asking |
@@ -123,7 +122,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
 | `--tune-moe` | | For hybrid MoE models (`--n-cpu-moe` in `models.txt`), first finds the lowest `--n-cpu-moe` that fits in VRAM on this machine, with short probes at the longest context, and measures with it. With `--suite long`, one value per context |
-| `--wait` | | If another measurement is running (console, panel or `measure.ps1`), waits until it ends. Without it, it stops with a message saying which one is running |
+| `--wait` | | If another measurement is running (console or panel), waits until it ends. Without it, it stops with a message saying which one is running |
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
@@ -138,18 +137,6 @@ and `data/index.json` is rebuilt automatically.
 | `--models FILE` | `models.txt` | Alternative model list |
 | `--data DIR` | `data/` | Alternative data folder |
 | `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` with `--suite long` or `kv`) | Benchmark parameters. **Keep the defaults** so results stay comparable |
-
-On **Windows with NVIDIA** there is also `measure.bat`, the original PowerShell version. It produces the same files
-and accepts the same options with PowerShell names: `-Only`, `-Machine`, `-Models`, `-Device`, `-Gpus`, `-GpuModes`,
-`-NvLink`, `-NoP2P`, `-NoSave`, `-NoTelemetry`, `-NoLive`, `-NoChecks`, `-Strict`, `-Wait`, `-Suite bench|server|all`, `-Bench`, `-Data`, `-FlashAttn`, `-Depth`, `-PP`, `-TG`, `-Reps`
-(`-Only all` = every model). Like `measure.py`, it samples the GPU (VRAM, power, temperature) while measuring; `-Suite server`
-runs `tools/measure.py --suite server` with the same machine, models and modes (needs Python).
-
-```bat
-measure.bat
-measure.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"
-measure.bat -GpuModes "2gpu-layer 2gpu-tensor"
-```
 
 ### 2. See the results page
 
@@ -202,7 +189,7 @@ Run it after editing a machine file by hand. With the `jsonschema` package insta
 
 The data format is at version 2, with English keys (`schema_version`, `machine`, `measurements`, `name`, `notes`…).
 Version 1 used the same structure with Spanish keys (`version_esquema`, `equipo`, `mediciones`, `nombre`, `notas`…).
-Files in v1 are still accepted: `measure.py`, `measure.ps1`, the hub and the GitHub form convert them on their own,
+Files in v1 are still accepted: `measure.py`, the hub and the GitHub form convert them on their own,
 and `--migrate` converts the ones in `data/machines/`.
 
 ### 5. Everyday server: `server/`
@@ -218,7 +205,7 @@ On Linux or macOS use `server/download-models.sh` and `server/run.sh`.
 
 ### 6. Two GPUs and NVLink
 
-With two GPUs of the same backend, `measure.py` and `measure.ps1` measure each model in the `1gpu`, `2gpu-layer`
+With two GPUs of the same backend, `measure.py` measures each model in the `1gpu`, `2gpu-layer`
 and (CUDA only) `2gpu-tensor` modes, and each mode is saved as a separate machine ending in `-NVLink` or `-PCIe`.
 To compare with and without NVLink, run twice: with the bridge and without it. The step-by-step is in section 3 of
 [GUIDE.md](GUIDE.md).
@@ -282,7 +269,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
   form with `<machine>.share.json` already filled in (or copied to the clipboard if it is too long for the address).
 - **Publish on the server** (https://localllmbench.io by default, see section 10): after a saved run, shows what would be sent and
   publishes it only if you confirm; then it links the run and the history of the PC.
-- If another measurement is running (from the console or `measure.ps1`), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
+- If another measurement is running (from the console), it says which one and offers to **wait** until it ends (it starts on its own) or to **stop** it.
 - It only listens on 127.0.0.1 and does not accept requests from other pages.
 
 ### 10. Public results server (in progress)
@@ -317,7 +304,7 @@ interactive console (scripts, the panel) `measure.py` does not ask and does not 
 
 ## Adding a machine
 
-1. Run `python tools/measure.py` on your PC (or `measure.bat` on Windows + NVIDIA). It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
+1. Run `python tools/measure.py` on your PC. It creates or updates `data/machines/<machine>.json` and regenerates `data/index.json`.
    The machine id (e.g. `7800X3D-32GB-RTX3090`) describes the hardware, so two PCs can share it. The first run creates a random
    **uid** for the PC in `~/.local-llm-bench/machine_id` (it says nothing about the hardware or about you) and saves it in the
    card. If `data/machines/<machine>.json` already belongs to another uid, your results go to `<machine>-<6 characters of your uid>`;
@@ -325,7 +312,7 @@ interactive console (scripts, the panel) `measure.py` does not ask and does not 
 2. Check the page locally (see [Usage, section 2](#2-see-the-results-page)).
 3. Share it:
    - **Without git:** paste `<machine>.share.json` in the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml) form.
-     `measure.py`, `measure.ps1` and the panel (**Share on GitHub** button) write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
+     `measure.py` and the panel (**Share on GitHub** button) write it for each run in `results/quick/<date>_<machine>/` and print its path: it has
      only that run's measurements, so it fits in an issue (GitHub allows 65,536 characters). A bot validates it and opens the pull request.
    - **With git:** open a pull request with those two files. GitHub validates the data against `data/schema.json`.
    - **Only on your network:** upload it to a local hub with `--upload` (see [Usage, section 3](#3-collect-results-from-several-pcs-toolshubpy)).

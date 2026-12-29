@@ -89,18 +89,11 @@ class Candado(Base):
         self.assertEqual(vistos[0]["models"], ["m1", "m2"])
         c.soltar()
 
-    def test_heredado(self):
-        self.tenedor()
-        with mock.patch.dict(os.environ, {rl.VAR_HEREDADO: "1"}):
-            c = rl.tomar_o_esperar({}, False, print, ruta=self.ruta)
-        self.assertIsNotNone(c)          # measure.ps1 ya lo tiene: measure.py sigue
-        c.soltar()                       # no tenia nada: no rompe
-
     def test_describir(self):
         self.assertEqual(rl.describir(None), "nobody")
-        txt = rl.describir({"source": "measure_ps1", "started": "2026-12-16T05:53:10", "pid": 12,
+        txt = rl.describir({"source": "panel", "started": "2026-12-16T05:53:10", "pid": 12,
                             "models": [f"m{i}" for i in range(8)]})
-        self.assertEqual(txt, "from measure.ps1, since 2026-12-16 05:53, pid 12, "
+        self.assertEqual(txt, "from the control panel, since 2026-12-16 05:53, pid 12, "
                               "models: m0, m1, m2, m3, m4, m5 and 2 more")
         self.assertEqual(rl.describir({"pid": None}), "from the console")
 

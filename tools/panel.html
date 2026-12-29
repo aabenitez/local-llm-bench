@@ -248,7 +248,7 @@ const T = {
     m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, por capas", "m_2gpu-tensor": "2 GPUs, tensores (experimental)",
     other_running: "Hay otra medición corriendo ({0}). Dos a la vez comparten la GPU y las dos dan menos: podés esperar a que termine o detenerla.",
     waiting_btn: "Esperando…", stop_other: "Detener la otra", wait_start: "Esperar y medir", src_panel: "desde otro panel", src_console: "desde la consola",
-    src_qb: "desde measure.ps1", since: "desde las {0}", models_txt: "modelos: {0}",
+    since: "desde las {0}", models_txt: "modelos: {0}",
     confirm_stop_other: "¿Detener la otra medición ({0})?\n\nLo que ya terminó queda guardado.",
     waiting_for: "Esperando a que termine la otra medición ({0}). Arranca sola cuando se libere.",
     busy_err: "No arrancó: hay otra medición corriendo ({0}).", stop_other_fail: "No se pudo detener la otra medición.",
@@ -299,7 +299,7 @@ const T = {
     m_1gpu: "1 GPU", "m_2gpu-layer": "2 GPUs, by layers", "m_2gpu-tensor": "2 GPUs, tensor (experimental)",
     other_running: "Another measurement is running ({0}). Two at once share the GPU and both come out lower: you can wait until it ends or stop it.",
     waiting_btn: "Waiting…", stop_other: "Stop the other one", wait_start: "Wait and measure", src_panel: "from another panel", src_console: "from the console",
-    src_qb: "from measure.ps1", since: "since {0}", models_txt: "models: {0}",
+    since: "since {0}", models_txt: "models: {0}",
     confirm_stop_other: "Stop the other measurement ({0})?\n\nWhat already finished stays saved.",
     waiting_for: "Waiting for the other measurement to end ({0}). It starts on its own when it is free.",
     busy_err: "It did not start: another measurement is running ({0}).", stop_other_fail: "Could not stop the other measurement.",
@@ -307,7 +307,7 @@ const T = {
 };
 function describirOtra(d) {
   if (!d) return "";
-  const p = [{ panel: t("src_panel"), measure_ps1: t("src_qb") }[d.source] || t("src_console")];
+  const p = [{ panel: t("src_panel") }[d.source] || t("src_console")];
   if (d.started) p.push(t("since", String(d.started).slice(11, 16)));
   const ms = d.models || [];
   if (ms.length) p.push(t("models_txt", ms.slice(0, 4).join(", ") + (ms.length > 4 ? ` +${ms.length - 4}` : "")));

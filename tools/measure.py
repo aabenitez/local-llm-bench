@@ -612,7 +612,7 @@ def armar_ficha(ctx, modo, build, previo):
 
 def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, previas, args_txt, modo, nvlink,
                        telemetria=None):
-    """Una fila por (flash attention, profundidad) con pp y tg juntos, igual que measure.ps1.
+    """Una fila por (flash attention, profundidad) con pp y tg juntos, (el formato de siempre de data/machines).
 
     telemetria: (muestras, base_mib) de Telemetria, para sumar VRAM, potencia y temperatura.
     Los benchmarks de llama-bench se numeran en el mismo orden que los resultados del JSON."""
@@ -1079,7 +1079,7 @@ def main():
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
     ap.add_argument("--strict", action="store_true", help="stop if a check before measuring gives a warning")
     ap.add_argument("--no-share", action="store_true",
-                    help="do not write <machine>.share.json nor print the form instructions (measure.ps1 does it)")
+                    help="do not write <machine>.share.json nor print the form instructions")
     ap.add_argument("--wait", action="store_true",
                     help="if another measurement is running, wait until it ends (default: stop with a message)")
     ap.add_argument("--tune-moe", action="store_true",
@@ -1119,7 +1119,7 @@ def main():
         error("llama-bench not found. Pass --bench, set LLAMA_BENCH or LLAMA_DIR, or add it to the PATH.")
         return 1
 
-    # --- Una sola medicion a la vez (consola, panel o measure.ps1): comparten la GPU y los archivos
+    # --- Una sola medicion a la vez (consola o panel): comparten la GPU y los archivos
     if not a.list:
         pedidos_txt = ["all"] if a.all else ([x.strip() for x in a.only.split(",") if x.strip()] or GRUPO_HP)
         info = {"source": os.environ.get(rl.VAR_ORIGEN) or "console", "models": pedidos_txt}
