@@ -345,7 +345,7 @@ class Corrida:
         return True
 
     def detener_otra(self, pid):
-        """Corta la medicion de otro (consola o measure.ps1) si es la que tiene el candado ahora."""
+        """Corta la medicion de otro (la consola) si es la que tiene el candado ahora."""
         d = rl.quien(self.ruta_candado)
         propio = self.proc.pid if self.activa() else None
         if not d or not pid or d.get("pid") != pid or pid in (propio, os.getpid()):

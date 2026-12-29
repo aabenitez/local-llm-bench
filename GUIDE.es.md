@@ -12,7 +12,6 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 | `models.txt` | Lista de modelos a probar (editable). |
 | `tools/measure.py` | Medición en cualquier sistema (sección 4). |
 | `tools/panel.py` / `panel.bat` | Panel de control en el navegador: elegir los modelos (con sugerencias según el hardware) y seguir la medición en vivo (sección 4). |
-| `measure.ps1` / `measure.bat` | La misma medición, versión original para Windows + NVIDIA (sección 4). |
 | `index.html` + `data/` | Página y datos de todos los equipos (sección 4). |
 | `tools/build_index.py` | Valida los datos y arma `data/index.json`, que es lo que lee la página. |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad); ver el README, sección 8. |
@@ -54,7 +53,7 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 
 ## 3. Dos GPUs, con y sin NVLink
 
-Con 2 GPUs del mismo backend, `measure.py` y `measure.ps1` prueban cada modelo en varios **modos de GPU**:
+Con 2 GPUs del mismo backend, `measure.py` prueba cada modelo en varios **modos de GPU**:
 
 | Modo | Flags de llama-bench | Qué mide |
 |---|---|---|
@@ -65,7 +64,7 @@ Con 2 GPUs del mismo backend, `measure.py` y `measure.ps1` prueban cada modelo e
 
 Puntos importantes:
 - En los modos de 2 GPUs con NVIDIA se exporta `GGML_CUDA_P2P=1`, que permite copias directas entre GPUs.
-  Si ves cuelgues o resultados raros, usá `--no-p2p` (en `measure.ps1`: `-NoP2P`).
+  Si ves cuelgues o resultados raros, usá `--no-p2p`.
 - El modo tensor no admite caché KV cuantizada (se quitan `-ctk`/`-ctv` automáticamente) ni muchos modelos MoE.
   Esos casos quedan registrados como error y la medición sigue con el resto.
 - En `models.txt` hay modelos que **solo** entran en 48 GB (`gpus_min = 2`): Llama 3.3 70B, Qwen3 32B Q8, Gemma 3 27B Q8 y GLM-4.5-Air.
@@ -91,7 +90,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
      Para volver a activarlo, borrá ese archivo, regenerá el initramfs y reiniciá.
    - **Windows:** en muchas GeForce el NVLink solo funciona con SLI activado en *Panel de control de NVIDIA → Configurar SLI*. Desactivar SLI suele equivaler a "sin NVLink".
      Confirmalo con `nvidia-smi nvlink -s`.
-3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no` (en `measure.ps1`: `-NvLink no`).
+3. Verificá que el encabezado muestre `NVLink=no`. Si la detección falla, forzalo con `--nvlink no`.
 4. Como los ids terminan distinto (`-NVLink` y `-PCIe`), las dos corridas no se pisan y la página las compara.
    El modo `1gpu` funciona como control: debería dar casi lo mismo en las dos.
 
@@ -99,7 +98,7 @@ No se puede apagar desde el script, así que hay que hacer **dos corridas**:
 
 ### En cualquier sistema: `tools/measure.py`
 
-`measure.py` hace la misma medición que `measure.ps1` (abajo) en Windows, Linux o macOS, con cualquier backend de
+`measure.py` mide en Windows, Linux o macOS, con cualquier backend de
 llama.cpp: CUDA, ROCm, Vulkan, Metal, SYCL o solo CPU. Necesita Python 3.8 o más nuevo (sin paquetes extra) y `llama-bench`.
 
 ```bash
@@ -112,7 +111,7 @@ python tools/measure.py --device none                     # solo CPU
 python tools/measure.py --modes "1gpu 2gpu-layer"         # con 2 GPUs
 ```
 
-Las opciones son las mismas que las de `measure.ps1`, en minúscula y con guiones (`--fa`, `--reps`, `--depth`,
+Opciones principales (`--fa`, `--reps`, `--depth`,
 `--machine`, `--bench`, `--no-save`, `--no-p2p`, `--nvlink`); la tabla completa está en el [README](README.es.md#uso). Detecta las GPUs con `llama-bench --list-devices`;
 `nvidia-smi` solo se usa, si está, para el driver, NVLink y la telemetría de la GPU: con NVIDIA la muestrea unas 10 veces
 por segundo mientras corre `llama-bench` y guarda, en cada fila, la VRAM máxima (`vram_gib`), la potencia media al leer
@@ -127,7 +126,7 @@ y la potencia es la de todo el chip (CPU incluida). La línea `Sensors:` del ini
 dispositivo de llama.cpp. En Linux, la velocidad de la RAM sale de `dmidecode`, que
 necesita root: si no, queda en blanco y se puede agregar a mano en `hardware.ram_mts` del archivo del equipo (se conserva).
 
-Corre una sola medición a la vez: `measure.py`, `measure.ps1` y el panel de control toman el mismo candado (`tools/runlock.py`, un archivo bloqueado por el sistema en la carpeta temporal, que se libera solo si el proceso termina). Dos a la vez compartirían la GPU y las dos darían menos. La segunda se detiene y dice cuál está corriendo (desde dónde, desde qué hora, qué modelos); con `--wait` / `-Wait` espera a que termine. `python tools/runlock.py` muestra quién está midiendo.
+Corre una sola medición a la vez: `measure.py` y el panel de control toman el mismo candado (`tools/runlock.py`, un archivo bloqueado por el sistema en la carpeta temporal, que se libera solo si el proceso termina). Dos a la vez compartirían la GPU y las dos darían menos. La segunda se detiene y dice cuál está corriendo (desde dónde, desde qué hora, qué modelos); con `--wait` espera a que termine. `python tools/runlock.py` muestra quién está midiendo.
 
 Antes de medir, `tools/checks.py` busca lo que hace que una corrida dé menos de lo que el equipo puede, y avisa:
 RAM más lenta que en los resultados guardados del equipo (EXPO/XMP apagado, por ejemplo después de actualizar la BIOS), notebook con batería o plan de ahorro de energía, CPU ocupada o poca RAM libre, otros programas de LLM abiertos (`llama-server`, Ollama, LM Studio…) y, con NVIDIA, una GPU todavía caliente, VRAM ya ocupada, GPU en uso, límite de potencia por debajo del de fábrica o enlace PCIe más angosto que la ranura.
@@ -176,8 +175,7 @@ ese tipo queda solo el contexto vacío. Las filas llevan `"test": "kv"` para que
 página las muestra en **Caché KV**, con la diferencia contra f16 y un contexto máximo estimado: cuánto crece la VRAM por
 token entre 0 y 32k, hasta llenar la GPU, y como mucho el contexto con el que se entrenó el modelo (`ctx_train`, leído del GGUF).
 
-En la PC con 7800X3D + RTX 3090 genera el mismo equipo (`7800X3D-32GB-RTX3090`) y la misma ficha que `measure.ps1`, así que
-se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
+Las pruebas están en `tools/test_*.py` (`python -m unittest discover -s tools`).
 
 ### En el navegador: el panel de control
 
@@ -185,43 +183,14 @@ se pueden usar indistintamente. Las pruebas están en `tools/test_*.py` (`python
 equipo y cuáles se sugieren, y lanzar y seguir la medición en vivo. Por debajo corre `measure.py`; ver el README,
 sección 9.
 
-### En Windows con NVIDIA: `measure.ps1`
+### Qué hace una medición
 
-`measure.ps1` repite en esta PC la medición que se hizo en la HP Elite SFF 805 G9
-(repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)):
+Repite la medición que se hizo en la HP Elite SFF 805 G9
+(repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)), así los resultados se comparan entre equipos:
 
 ```
-llama-bench -hf <repo:cuant> -dev CUDA0 -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384 -r 5
+llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384 -r 5
 ```
-
-La única diferencia con la HP es el dispositivo: allá era `-dev Vulkan1` (la Radeon 780M).
-
-```bat
-measure.bat                                       :: los 11 modelos de la HP
-measure.bat -Only "gpt-oss-20b,lfm2.5-8b-q4"      :: solo esos
-measure.bat -Only all                             :: toda la lista de models.txt
-measure.bat -FlashAttn "on,off"                   :: también sin flash attention
-measure.bat -GpuModes "2gpu-layer 2gpu-tensor"    :: con 2 GPUs, solo esos modos
-```
-
-| Opción | Defecto | Qué hace |
-|---|---|---|
-| `-Machine` | se arma solo, ej. `7800X3D-32GB-RTX3090` | Nombre del equipo en los resultados. Usá uno distinto por PC o configuración (por ejemplo, antes y después de activar EXPO). |
-| `-Only` | los modelos de la HP | Lista de nombres de `models.txt` separados por coma, o `all`. |
-| `-Gpus` | las 2 primeras | Índices de GPU de `nvidia-smi`, por ejemplo `"0,1"`. |
-| `-GpuModes` | `1gpu` (con 2 GPUs: `"1gpu 2gpu-layer 2gpu-tensor"`) | Modos de GPU a probar (sección 3). |
-| `-NvLink` | `auto` | Forzar `yes` o `no` si la detección de NVLink falla. |
-| `-NoP2P` | no | No activar `GGML_CUDA_P2P=1` en los modos de 2 GPUs (si ves cuelgues o resultados raros). |
-| `-Device` | `CUDA` + primera GPU | Dispositivo del modo `1gpu`. Ver nombres con `llama-bench --list-devices`. |
-| `-Depth` / `-PP` / `-TG` / `-Reps` | `0,4096,16384` / `512` / `128` / `5` | Conviene no cambiarlos: así los resultados se comparan con los de la HP. |
-| `-Bench` | se busca solo | Ruta a `llama-bench.exe`. También se busca en `LLAMA_DIR`, en el PATH y junto a `llama-server.exe`. |
-| `-NoSave` | no | Mide sin tocar `data/`. |
-| `-NoTelemetry` | no | No muestrea VRAM máxima, consumo y temperatura con `nvidia-smi`. |
-| `-NoLive` | no | No muestra la línea de estado en vivo (temperatura, potencia, VRAM y fase, cada un segundo). |
-| `-NoChecks` | no | No hace los controles del equipo antes de medir (`tools/checks.py`, necesita Python; ver `measure.py` arriba). |
-| `-Strict` | no | Se detiene si un control antes de medir da una advertencia. |
-| `-Wait` | no | Si hay otra medición corriendo (consola, panel u otro `measure.ps1`), espera a que termine en vez de detenerse. |
-| `-Suite` | `bench` | `server` o `all`: también tiempo de carga, primer token y concurrencia con `llama-server` (corre `tools/measure.py --suite server`, necesita Python). |
 
 Qué hace con cada modelo:
 
@@ -249,7 +218,7 @@ Los JSON crudos de llama-bench y los logs quedan en `results/quick/<fecha>_<equi
 
 ### Con dos GPUs
 
-Con 2 GPUs, `measure.ps1` mide cada modelo en los modos de la sección 3:
+Con 2 GPUs, `measure.py` mide cada modelo en los modos de la sección 3:
 
 | Modo | Flags de llama-bench | Equipo en los resultados |
 |---|---|---|
@@ -264,7 +233,7 @@ así que para comparar con y sin NVLink alcanza con correr dos veces (con el pue
 sección 3) y los resultados no se pisan.
 
 Los índices `CUDA0`/`CUDA1` coinciden con los de `nvidia-smi`: el script fija `CUDA_DEVICE_ORDER=PCI_BUS_ID`.
-En los modos de 2 GPUs exporta `GGML_CUDA_P2P=1`, salvo con `-NoP2P`.
+En los modos de 2 GPUs exporta `GGML_CUDA_P2P=1`, salvo con `--no-p2p`.
 
 ### Ver la página
 
@@ -350,5 +319,5 @@ dentro de `server\` y en el PATH.
 2. **llama.cpp con CUDA** (sección 1). En la carpeta tienen que quedar `llama-server.exe` y `llama-bench.exe`.
 3. **Python 3.8+** para `measure.py` (sección 1) y, opcional, **uv** para servir la página.
 4. Descargar los modelos con `server\download-models.bat` (unos 135 GB con Nemotron Lightning).
-5. Medir con `python tools/measure.py` o `measure.bat` y abrir la página (sección 4).
+5. Medir con `python tools/measure.py` y abrir la página (sección 4).
    El tiempo hasta el primer token, la VRAM y el consumo quedan como ideas en `docs/ideas.md`.

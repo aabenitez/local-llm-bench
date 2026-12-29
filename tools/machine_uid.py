@@ -10,7 +10,7 @@ PCs with the same hardware get the same one. The uid tells them apart:
   - it stays the same when the hardware changes (the card records the new configuration);
   - a fresh Windows install without that file creates a new one (back it up to keep the history).
 
-measure.py and measure.ps1 put it in the machine card ("uid"). When a file with the same id
+measure.py puts it in the machine card ("uid"). When a file with the same id
 already belongs to another uid, the run is saved under "<id>-<first 6 characters of the uid>"
 (the same rule as tools/machine_from_issue.py and the hub). A card without a uid (made before
 this existed) is adopted by the first PC with that id that measures.
