@@ -281,7 +281,8 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
 ### 10. Servidor público de resultados (en desarrollo)
 
 Un servidor de resultados, que corre aparte en un VPS, donde cada subida es una **corrida** con un id corto que asigna
-el servidor (`/r/a7Kx92Qe`) y cada PC tiene su historial (`/m/<uid>`); esta misma página muestra las dos cosas.
+el servidor (`/r/a7Kx92Qe`), cada PC tiene su historial (`/m/<uid>`) y cada placa de video o procesador tiene una página con todo lo
+medido con esa pieza (`/gpu/nvidia-geforce-rtx-3090`, `/cpu/<nombre>`); esta misma página muestra todo eso.
 Publicar es siempre **opcional**: no se manda nada si no lo elegís.
 
 ```bash

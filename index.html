@@ -112,6 +112,20 @@
     vertical-align: middle; opacity: .75; }
   .vista .rk-hw { color: var(--muted); font-size: .85em; }
   .vista td.rk-pc { white-space: normal; min-width: 14em; text-align: left; }
+  .ficha { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 16px 0 0; }
+  .pieza { --marca: var(--muted); display: flex; gap: 12px; align-items: center; min-width: 0; color: inherit; text-decoration: none;
+    background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--marca); border-radius: 10px; padding: 10px 12px; }
+  a.pieza:hover { border-color: var(--marca); }
+  a.pieza:focus-visible { outline: 2px solid var(--marca); outline-offset: 2px; }
+  .pieza svg { flex: none; color: var(--marca); }
+  .pieza div { min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
+  .pieza .tipo, .pieza .det { font-size: .78rem; color: var(--muted); }
+  .pieza .nom { font-weight: 600; font-size: .93rem; }
+  a.pieza .nom { text-decoration: underline; text-decoration-color: var(--marca); text-underline-offset: 3px; }
+  .m-nvidia { --marca: #5f9400; } .m-amd { --marca: #d8322a; } .m-intel { --marca: #1a73c7; } .m-apple { --marca: #7d8087; }
+  .vista .pieza { display: inline-flex; margin: 0 0 12px; max-width: 100%; }
+  header .vista { margin: 16px 0 20px; }
+  .vista h3 { font-size: .95rem; margin: 20px 0 0; }
 </style>
 </head>
 <body>
@@ -128,6 +142,7 @@
     </div>
     <p class="take" id="take">Cargando resultados…</p>
     <ul class="equipos" id="equipos" aria-label="Equipo" hidden></ul>
+    <div class="ficha" id="ficha" hidden></div>
     <ul class="chips" id="chips"></ul>
   </header>
 
@@ -394,6 +409,7 @@
       th_clock: 'Frecuencia limitada', lim_heat: 'calor', lim_pow: 'potencia', en_clock: 'Frecuencia limitada = parte del tiempo medido en que la GPU bajó la frecuencia, por calor o por llegar a su límite de potencia. Por potencia es normal a plena carga; por calor (en rojo desde el 5 %) indica que el resultado puede salir más bajo de lo que da el equipo bien refrigerado. «—»: medido antes de que se registrara.', thr_tip: 'La GPU bajó la frecuencia por calor el {v} % del tiempo medido: el resultado puede estar bajo.',
       kv_title: 'Caché KV: f16, q8_0 y q4_0', kv_sub: 'El mismo modelo con la caché KV (la memoria del contexto) en f16, q8_0 y q4_0, con contexto vacío y con 32k tokens (llama-bench -ctk/-ctv, flash attention activado). Entre paréntesis, la diferencia con f16. El contexto máximo estimado sale de cuánto crece la VRAM entre 0 y 32k, hasta llenar la VRAM de la GPU dejando 0,5 GiB libres, y como mucho el contexto con el que se entrenó el modelo. «—»: no entra con 32k. Se mide con measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexto máx. estimado', ctx_model: 'máx. del modelo',
       spec_title: 'Decodificación especulativa', spec_sub: 'Velocidad de generación con pedidos de chat reales a temperatura 0 (llama-server, 256 tokens): escribir código nuevo, devolver un archivo con cambios y texto común. «n-gramas» propone tokens copiando fragmentos que ya están en la conversación, sin otro modelo; «borrador» usa un modelo chico de la misma familia que propone mientras el grande verifica. El texto generado es el mismo que sin especulación (salvo diferencias numéricas mínimas): solo cambia la velocidad. Entre paréntesis, cuántas veces más rápido que sin especulación. Aceptación = tokens propuestos que el modelo aceptó. Se mide con measure.py --suite spec.', th_method: 'Método', k_code: 'Código nuevo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceptación', m_none: 'sin especulación', m_ngram: 'n-gramas', m_draft: 'borrador',
+      hw_cpu: "Procesador", hw_gpu: "Placa de video", hw_ram: "Memoria RAM", hw_os: "Sistema", hw_vram: "{v} GB de VRAM", hw_igpu: "integrada", hw_ch1: "1 canal", hw_chn: "{n} canales", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} modelos", cp_mod1: "1 modelo", cp_sub_gpu: "Generación (tok/s) sin contexto previo, usando una sola placa. Cada PC entra con su mejor configuración.", cp_sub_cpu: "Resultados de las PCs que tienen este procesador. Si el modelo corre en la placa de video, la velocidad depende sobre todo de ella, no del procesador.", cp_med: "Mediana (tok/s)", cp_best: "Mejor (tok/s)", cp_bestpc: "PC más rápida", cp_npc: "PCs", cp_runs: "Corridas con este componente", cp_missing: "No hay corridas visibles con este componente.", cp_speed: "Velocidad por modelo",
       v_run: 'Corrida {id}', v_uploaded: 'subida el {d}', v_pc_runs: 'Ver todas las corridas de esta PC', v_all: 'Ver todos los equipos', v_copy: 'Copiar enlace', v_copied: 'Enlace copiado', v_pc_title: 'Historial de esta PC', v_pc_n: '{n} corridas', th_date: 'Fecha', th_run: 'Corrida', th_models: 'Modelos', v_missing: 'Esta corrida no existe o fue ocultada.', v_missing_pc: 'No hay corridas visibles de esta PC.', rk_link: 'Ranking de PCs', rk_title: 'Ranking de PCs', rk_sub: '{n} PCs. Velocidad de generación (tokens por segundo, sin contexto previo) con el modelo elegido; cada PC con su mejor configuración y el promedio de sus corridas.', rk_model: 'Modelo:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generación (tok/s)', rk_pp: 'Lectura del prompt (tok/s)', rk_runs: 'Corridas', rk_last: 'Última subida', rk_none: 'no lo midió', rk_empty: 'Todavía no hay mediciones para comparar.',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
       srv_sub: 'Medido a través de llama-server, como lo usaría un chat: incluye el servidor HTTP y el reparto entre usuarios, por eso no se mezcla con lo de arriba. Carga = segundos hasta que el modelo queda listo. Primer token = cuánto tarda en empezar a responder un prompt nuevo de 512, 4k o 16k tokens. Varios usuarios = tokens por segundo sumando todos los pedidos simultáneos (512 tokens de entrada y 128 de salida cada uno).',
@@ -466,6 +482,7 @@
       th_clock: 'Throttled', lim_heat: 'heat', lim_pow: 'power', en_clock: 'Throttled = share of the measured time in which the GPU lowered its clocks, because of heat or because it reached its power limit. Power is normal at full load; heat (red from 5 %) means the result may be lower than what the machine gives when well cooled. "—": measured before this was recorded.', thr_tip: 'The GPU lowered its clocks because of heat during {v} % of the measured time: the result may be low.',
       kv_title: 'KV cache: f16, q8_0 and q4_0', kv_sub: 'The same model with the KV cache (the context memory) in f16, q8_0 and q4_0, with an empty context and with 32k tokens (llama-bench -ctk/-ctv, flash attention on). In brackets, the difference from f16. The estimated maximum context comes from how much the VRAM grows between 0 and 32k, until the GPU VRAM is full leaving 0.5 GiB free, and at most the context the model was trained with. "—": it does not fit at 32k. Measured with measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Est. max context', ctx_model: 'model max',
       spec_title: 'Speculative decoding', spec_sub: 'Generation speed with real chat requests at temperature 0 (llama-server, 256 tokens): writing new code, returning a file with changes, and plain text. "n-gram" proposes tokens by copying pieces already in the conversation, with no other model; "draft" uses a small model of the same family that proposes while the big one verifies. The text is the same as without speculation (except for tiny numeric differences): only the speed changes. In brackets, how many times faster than without speculation. Acceptance = proposed tokens the model accepted. Measured with measure.py --suite spec.', th_method: 'Method', k_code: 'New code', k_edit: 'Edit code', k_chat: 'Text', th_accept: 'Acceptance', m_none: 'no speculation', m_ngram: 'n-gram', m_draft: 'draft',
+      hw_cpu: "Processor", hw_gpu: "Graphics card", hw_ram: "Memory (RAM)", hw_os: "System", hw_vram: "{v} GB of VRAM", hw_igpu: "integrated", hw_ch1: "1 channel", hw_chn: "{n} channels", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} models", cp_mod1: "1 model", cp_sub_gpu: "Generation (tok/s) with no prior context, using a single card. Each PC enters with its best configuration.", cp_sub_cpu: "Results from the PCs that have this processor. When the model runs on the graphics card, speed depends mostly on the card, not on the processor.", cp_med: "Median (tok/s)", cp_best: "Best (tok/s)", cp_bestpc: "Fastest PC", cp_npc: "PCs", cp_runs: "Runs with this component", cp_missing: "There are no visible runs with this component.", cp_speed: "Speed by model",
       v_run: 'Run {id}', v_uploaded: 'uploaded on {d}', v_pc_runs: 'See every run of this PC', v_all: 'See every machine', v_copy: 'Copy link', v_copied: 'Link copied', v_pc_title: 'History of this PC', v_pc_n: '{n} runs', th_date: 'Date', th_run: 'Run', th_models: 'Models', v_missing: 'This run does not exist or was hidden.', v_missing_pc: 'This PC has no visible runs.', rk_link: 'PC ranking', rk_title: 'PC ranking', rk_sub: '{n} PCs. Generation speed (tokens per second, no prior context) with the chosen model; each PC with its best configuration and the average of its runs.', rk_model: 'Model:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generation (tok/s)', rk_pp: 'Prompt processing (tok/s)', rk_runs: 'Runs', rk_last: 'Last upload', rk_none: 'not measured', rk_empty: 'There are no measurements to compare yet.',
       srv_title: 'As a server: load time, first response and several users',
       srv_sub: 'Measured through llama-server, the way a chat would use it: it includes the HTTP server and the sharing between users, so it is kept apart from the numbers above. Load = seconds until the model is ready. First token = how long it takes to start answering a new prompt of 512, 4k or 16k tokens. Several users = tokens per second adding all the simultaneous requests (512 input and 128 output tokens each).',
@@ -538,6 +555,7 @@
       th_clock: 'Frequência limitada', lim_heat: 'calor', lim_pow: 'potência', en_clock: 'Frequência limitada = parte do tempo medido em que a GPU baixou a frequência, por calor ou por atingir seu limite de potência. Por potência é normal com carga total; por calor (em vermelho a partir de 5 %) indica que o resultado pode sair mais baixo do que o equipamento bem refrigerado dá. «—»: medido antes de isso ser registrado.', thr_tip: 'A GPU baixou a frequência por calor durante {v} % do tempo medido: o resultado pode estar baixo.',
       kv_title: 'Cache KV: f16, q8_0 e q4_0', kv_sub: 'O mesmo modelo com o cache KV (a memória do contexto) em f16, q8_0 e q4_0, com contexto vazio e com 32k tokens (llama-bench -ctk/-ctv, flash attention ativado). Entre parênteses, a diferença em relação ao f16. O contexto máximo estimado vem de quanto a VRAM cresce entre 0 e 32k, até encher a VRAM da GPU deixando 0,5 GiB livres, e no máximo o contexto com que o modelo foi treinado. «—»: não cabe com 32k. Medido com measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexto máx. estimado', ctx_model: 'máx. do modelo',
       spec_title: 'Decodificação especulativa', spec_sub: 'Velocidade de geração com pedidos de chat reais à temperatura 0 (llama-server, 256 tokens): escrever código novo, devolver um arquivo com mudanças e texto comum. «n-gramas» propõe tokens copiando trechos que já estão na conversa, sem outro modelo; «rascunho» usa um modelo pequeno da mesma família que propõe enquanto o grande verifica. O texto gerado é o mesmo que sem especulação (salvo diferenças numéricas mínimas): só muda a velocidade. Entre parênteses, quantas vezes mais rápido que sem especulação. Aceitação = tokens propostos que o modelo aceitou. Medido com measure.py --suite spec.', th_method: 'Método', k_code: 'Código novo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceitação', m_none: 'sem especulação', m_ngram: 'n-gramas', m_draft: 'rascunho',
+      hw_cpu: "Processador", hw_gpu: "Placa de vídeo", hw_ram: "Memória RAM", hw_os: "Sistema", hw_vram: "{v} GB de VRAM", hw_igpu: "integrada", hw_ch1: "1 canal", hw_chn: "{n} canais", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} modelos", cp_mod1: "1 modelo", cp_sub_gpu: "Geração (tok/s) sem contexto prévio, usando uma única placa. Cada PC entra com sua melhor configuração.", cp_sub_cpu: "Resultados dos PCs que têm este processador. Se o modelo roda na placa de vídeo, a velocidade depende sobretudo dela, não do processador.", cp_med: "Mediana (tok/s)", cp_best: "Melhor (tok/s)", cp_bestpc: "PC mais rápido", cp_npc: "PCs", cp_runs: "Execuções com este componente", cp_missing: "Não há execuções visíveis com este componente.", cp_speed: "Velocidade por modelo",
       v_run: 'Execução {id}', v_uploaded: 'enviada em {d}', v_pc_runs: 'Ver todas as execuções deste PC', v_all: 'Ver todos os equipamentos', v_copy: 'Copiar link', v_copied: 'Link copiado', v_pc_title: 'Histórico deste PC', v_pc_n: '{n} execuções', th_date: 'Data', th_run: 'Execução', th_models: 'Modelos', v_missing: 'Esta execução não existe ou foi ocultada.', v_missing_pc: 'Este PC não tem execuções visíveis.', rk_link: 'Ranking de PCs', rk_title: 'Ranking de PCs', rk_sub: '{n} PCs. Velocidade de geração (tokens por segundo, sem contexto prévio) com o modelo escolhido; cada PC com sua melhor configuração e a média de suas execuções.', rk_model: 'Modelo:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Geração (tok/s)', rk_pp: 'Leitura do prompt (tok/s)', rk_runs: 'Execuções', rk_last: 'Último envio', rk_none: 'não mediu', rk_empty: 'Ainda não há medições para comparar.',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
       srv_sub: 'Medido através do llama-server, como um chat o usaria: inclui o servidor HTTP e a divisão entre usuários, por isso fica separado dos números acima. Carga = segundos até o modelo ficar pronto. Primeiro token = quanto demora para começar a responder um prompt novo de 512, 4k ou 16k tokens. Vários usuários = tokens por segundo somando todos os pedidos simultâneos (512 tokens de entrada e 128 de saída cada um).',
@@ -610,6 +628,7 @@
       th_clock: 'Takt gedrosselt', lim_heat: 'Hitze', lim_pow: 'Leistung', en_clock: 'Takt gedrosselt = Anteil der Messzeit, in dem die GPU ihren Takt senkte, wegen Hitze oder weil sie ihr Leistungslimit erreichte. Wegen Leistung ist das unter Volllast normal; wegen Hitze (rot ab 5 %) kann das Ergebnis niedriger ausfallen als bei guter Kühlung. „—“: gemessen, bevor dies erfasst wurde.', thr_tip: 'Die GPU senkte ihren Takt während {v} % der Messzeit wegen Hitze: das Ergebnis kann zu niedrig sein.',
       kv_title: 'KV-Cache: f16, q8_0 und q4_0', kv_sub: 'Dasselbe Modell mit dem KV-Cache (dem Kontextspeicher) in f16, q8_0 und q4_0, mit leerem Kontext und mit 32k Tokens (llama-bench -ctk/-ctv, Flash Attention an). In Klammern der Unterschied zu f16. Der geschätzte maximale Kontext ergibt sich daraus, wie stark der VRAM zwischen 0 und 32k wächst, bis der VRAM der GPU mit 0,5 GiB Rest voll ist, höchstens aber der Trainingskontext des Modells. „—“: passt mit 32k nicht. Gemessen mit measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Geschätzter max. Kontext', ctx_model: 'Modellmaximum',
       spec_title: 'Spekulatives Dekodieren', spec_sub: 'Generierungsgeschwindigkeit mit echten Chat-Anfragen bei Temperatur 0 (llama-server, 256 Tokens): neuen Code schreiben, eine Datei mit Änderungen zurückgeben und normaler Text. „N-Gramme“ schlägt Tokens vor, indem Stücke kopiert werden, die schon im Gespräch stehen, ohne weiteres Modell; „Entwurf“ nutzt ein kleines Modell derselben Familie, das vorschlägt, während das große prüft. Der Text ist derselbe wie ohne Spekulation (bis auf winzige numerische Unterschiede): nur die Geschwindigkeit ändert sich. In Klammern, wie viel schneller als ohne Spekulation. Akzeptanz = vorgeschlagene Tokens, die das Modell angenommen hat. Gemessen mit measure.py --suite spec.', th_method: 'Methode', k_code: 'Neuer Code', k_edit: 'Code bearbeiten', k_chat: 'Text', th_accept: 'Akzeptanz', m_none: 'ohne Spekulation', m_ngram: 'N-Gramme', m_draft: 'Entwurf',
+      hw_cpu: "Prozessor", hw_gpu: "Grafikkarte", hw_ram: "Arbeitsspeicher", hw_os: "System", hw_vram: "{v} GB VRAM", hw_igpu: "integriert", hw_ch1: "1 Kanal", hw_chn: "{n} Kanäle", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} Modelle", cp_mod1: "1 Modell", cp_sub_gpu: "Generierung (tok/s) ohne vorherigen Kontext, mit einer einzigen Karte. Jeder PC zählt mit seiner besten Konfiguration.", cp_sub_cpu: "Ergebnisse der PCs mit diesem Prozessor. Läuft das Modell auf der Grafikkarte, hängt die Geschwindigkeit vor allem von ihr ab, nicht vom Prozessor.", cp_med: "Median (tok/s)", cp_best: "Bestwert (tok/s)", cp_bestpc: "Schnellster PC", cp_npc: "PCs", cp_runs: "Läufe mit dieser Komponente", cp_missing: "Es gibt keine sichtbaren Läufe mit dieser Komponente.", cp_speed: "Geschwindigkeit nach Modell",
       v_run: 'Lauf {id}', v_uploaded: 'hochgeladen am {d}', v_pc_runs: 'Alle Läufe dieses PCs ansehen', v_all: 'Alle Rechner ansehen', v_copy: 'Link kopieren', v_copied: 'Link kopiert', v_pc_title: 'Verlauf dieses PCs', v_pc_n: '{n} Läufe', th_date: 'Datum', th_run: 'Lauf', th_models: 'Modelle', v_missing: 'Dieser Lauf existiert nicht oder wurde ausgeblendet.', v_missing_pc: 'Dieser PC hat keine sichtbaren Läufe.', rk_link: 'PC-Rangliste', rk_title: 'PC-Rangliste', rk_sub: '{n} PCs. Generierungsgeschwindigkeit (Tokens pro Sekunde, ohne vorherigen Kontext) mit dem gewählten Modell; jeder PC mit seiner besten Konfiguration und dem Mittelwert seiner Läufe.', rk_model: 'Modell:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generierung (tok/s)', rk_pp: 'Prompt-Verarbeitung (tok/s)', rk_runs: 'Läufe', rk_last: 'Letzter Upload', rk_none: 'nicht gemessen', rk_empty: 'Noch keine Messungen zum Vergleichen.',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
       srv_sub: 'Über llama-server gemessen, so wie ein Chat ihn nutzen würde: Der HTTP-Server und die Aufteilung zwischen Nutzern sind enthalten, deshalb steht es getrennt von den Zahlen oben. Laden = Sekunden, bis das Modell bereit ist. Erstes Token = wie lange es dauert, bis die Antwort auf einen neuen Prompt mit 512, 4k oder 16k Tokens beginnt. Mehrere Nutzer = Tokens pro Sekunde, summiert über alle gleichzeitigen Anfragen (je 512 Eingabe- und 128 Ausgabe-Tokens).',
@@ -682,6 +701,7 @@
       th_clock: 'Fréquence limitée', lim_heat: 'chaleur', lim_pow: 'puissance', en_clock: 'Fréquence limitée = part du temps mesuré pendant laquelle le GPU a baissé sa fréquence, à cause de la chaleur ou parce qu’il a atteint sa limite de puissance. Par la puissance, c’est normal à pleine charge ; par la chaleur (en rouge à partir de 5 %), le résultat peut être plus bas que celui de la machine bien refroidie. « — » : mesuré avant que ce soit enregistré.', thr_tip: 'Le GPU a baissé sa fréquence à cause de la chaleur pendant {v} % du temps mesuré : le résultat peut être bas.',
       kv_title: 'Cache KV : f16, q8_0 et q4_0', kv_sub: 'Le même modèle avec le cache KV (la mémoire du contexte) en f16, q8_0 et q4_0, avec un contexte vide et avec 32k tokens (llama-bench -ctk/-ctv, flash attention activé). Entre parenthèses, l’écart par rapport à f16. Le contexte maximal estimé vient de la croissance de la VRAM entre 0 et 32k, jusqu’à remplir la VRAM du GPU en laissant 0,5 GiB libres, et au plus le contexte d’entraînement du modèle. « — » : ne tient pas avec 32k. Mesuré avec measure.py --suite kv.', g_vram: 'VRAM (GiB)', th_ctx_est: 'Contexte max. estimé', ctx_model: 'max. du modèle',
       spec_title: 'Décodage spéculatif', spec_sub: 'Vitesse de génération avec de vraies requêtes de chat à température 0 (llama-server, 256 tokens) : écrire du code nouveau, renvoyer un fichier modifié et du texte courant. « n-grammes » propose des tokens en copiant des morceaux déjà présents dans la conversation, sans autre modèle ; « brouillon » utilise un petit modèle de la même famille qui propose pendant que le grand vérifie. Le texte est le même que sans spéculation (à de minimes différences numériques près) : seule la vitesse change. Entre parenthèses, combien de fois plus rapide que sans spéculation. Acceptation = tokens proposés que le modèle a acceptés. Mesuré avec measure.py --suite spec.', th_method: 'Méthode', k_code: 'Code nouveau', k_edit: 'Modifier du code', k_chat: 'Texte', th_accept: 'Acceptation', m_none: 'sans spéculation', m_ngram: 'n-grammes', m_draft: 'brouillon',
+      hw_cpu: "Processeur", hw_gpu: "Carte graphique", hw_ram: "Mémoire RAM", hw_os: "Système", hw_vram: "{v} Go de VRAM", hw_igpu: "intégrée", hw_ch1: "1 canal", hw_chn: "{n} canaux", cp_pcs: "{n} PC", cp_pc1: "1 PC", cp_mods: "{n} modèles", cp_mod1: "1 modèle", cp_sub_gpu: "Génération (tok/s) sans contexte préalable, avec une seule carte. Chaque PC compte avec sa meilleure configuration.", cp_sub_cpu: "Résultats des PC équipés de ce processeur. Si le modèle tourne sur la carte graphique, la vitesse dépend surtout d’elle, pas du processeur.", cp_med: "Médiane (tok/s)", cp_best: "Meilleur (tok/s)", cp_bestpc: "PC le plus rapide", cp_npc: "PC", cp_runs: "Exécutions avec ce composant", cp_missing: "Il n’y a aucune exécution visible avec ce composant.", cp_speed: "Vitesse par modèle",
       v_run: 'Exécution {id}', v_uploaded: 'envoyée le {d}', v_pc_runs: 'Voir toutes les exécutions de ce PC', v_all: 'Voir toutes les machines', v_copy: 'Copier le lien', v_copied: 'Lien copié', v_pc_title: 'Historique de ce PC', v_pc_n: '{n} exécutions', th_date: 'Date', th_run: 'Exécution', th_models: 'Modèles', v_missing: 'Cette exécution n’existe pas ou a été masquée.', v_missing_pc: 'Ce PC n’a aucune exécution visible.', rk_link: 'Classement des PC', rk_title: 'Classement des PC', rk_sub: '{n} PC. Vitesse de génération (tokens par seconde, sans contexte préalable) avec le modèle choisi ; chaque PC avec sa meilleure configuration et la moyenne de ses exécutions.', rk_model: 'Modèle :', rk_count: '{n} PC', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Génération (tok/s)', rk_pp: 'Lecture du prompt (tok/s)', rk_runs: 'Exécutions', rk_last: 'Dernier envoi', rk_none: 'non mesuré', rk_empty: 'Il n’y a pas encore de mesures à comparer.',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
       srv_sub: 'Mesuré via llama-server, comme l\'utiliserait un chat : cela inclut le serveur HTTP et le partage entre utilisateurs, d\'où la séparation avec les chiffres ci-dessus. Chargement = secondes jusqu\'à ce que le modèle soit prêt. Premier token = temps avant de commencer à répondre à un nouveau prompt de 512, 4k ou 16k tokens. Plusieurs utilisateurs = tokens par seconde en additionnant toutes les requêtes simultanées (512 tokens en entrée et 128 en sortie chacune).',
@@ -754,6 +774,7 @@
       th_clock: 'सीमित क्लॉक', lim_heat: 'गर्मी', lim_pow: 'पावर', en_clock: 'सीमित क्लॉक = मापे गए समय का वह हिस्सा जिसमें GPU ने अपनी फ़्रीक्वेंसी घटाई, गर्मी की वजह से या अपनी पावर सीमा तक पहुँचने से। पावर की वजह से यह पूरे लोड पर सामान्य है; गर्मी की वजह से (5 % से लाल) नतीजा अच्छी कूलिंग वाली मशीन से कम आ सकता है। «—»: इसे दर्ज करने से पहले मापा गया।', thr_tip: 'मापे गए समय के {v} % हिस्से में GPU ने गर्मी की वजह से फ़्रीक्वेंसी घटाई: नतीजा कम हो सकता है।',
       kv_title: 'KV कैश: f16, q8_0 और q4_0', kv_sub: 'वही मॉडल, KV कैश (कॉन्टेक्स्ट की मेमोरी) को f16, q8_0 और q4_0 में रखकर, खाली कॉन्टेक्स्ट और 32k टोकन के साथ (llama-bench -ctk/-ctv, flash attention चालू)। कोष्ठक में f16 से अंतर। अनुमानित अधिकतम कॉन्टेक्स्ट इस बात से निकाला गया है कि 0 से 32k के बीच VRAM कितनी बढ़ती है, जब तक GPU की VRAM 0.5 GiB खाली छोड़कर भर न जाए, और ज़्यादा से ज़्यादा मॉडल के प्रशिक्षण कॉन्टेक्स्ट तक। «—»: 32k पर नहीं समाता। measure.py --suite kv से मापा गया।', g_vram: 'VRAM (GiB)', th_ctx_est: 'अनुमानित अधिकतम कॉन्टेक्स्ट', ctx_model: 'मॉडल की सीमा',
       spec_title: 'स्पेक्युलेटिव डिकोडिंग', spec_sub: 'तापमान 0 पर असली चैट अनुरोधों के साथ जनरेशन गति (llama-server, 256 टोकन): नया कोड लिखना, बदलावों के साथ एक फ़ाइल लौटाना और सामान्य टेक्स्ट। «n-ग्राम» बातचीत में पहले से मौजूद टुकड़ों की नकल करके टोकन सुझाता है, किसी दूसरे मॉडल के बिना; «ड्राफ़्ट» उसी परिवार का एक छोटा मॉडल इस्तेमाल करता है जो सुझाता है और बड़ा मॉडल जाँचता है। टेक्स्ट वही रहता है जो बिना स्पेक्युलेशन के होता (बहुत छोटे संख्यात्मक अंतर के अलावा): सिर्फ़ गति बदलती है। कोष्ठक में, बिना स्पेक्युलेशन की तुलना में कितने गुना तेज़। स्वीकृति = सुझाए गए टोकन जिन्हें मॉडल ने स्वीकार किया। measure.py --suite spec से मापा गया।', th_method: 'तरीका', k_code: 'नया कोड', k_edit: 'कोड संपादन', k_chat: 'टेक्स्ट', th_accept: 'स्वीकृति', m_none: 'बिना स्पेक्युलेशन', m_ngram: 'n-ग्राम', m_draft: 'ड्राफ़्ट',
+      hw_cpu: "प्रोसेसर", hw_gpu: "ग्राफ़िक्स कार्ड", hw_ram: "RAM मेमोरी", hw_os: "सिस्टम", hw_vram: "{v} GB VRAM", hw_igpu: "इंटीग्रेटेड", hw_ch1: "1 चैनल", hw_chn: "{n} चैनल", cp_pcs: "{n} PC", cp_pc1: "1 PC", cp_mods: "{n} मॉडल", cp_mod1: "1 मॉडल", cp_sub_gpu: "बिना पिछले कॉन्टेक्स्ट के जनरेशन (tok/s), सिर्फ़ एक कार्ड के साथ। हर PC अपनी सबसे अच्छी कॉन्फ़िगरेशन के साथ गिना जाता है।", cp_sub_cpu: "इस प्रोसेसर वाले PC के नतीजे। अगर मॉडल ग्राफ़िक्स कार्ड पर चलता है, तो गति मुख्य रूप से कार्ड पर निर्भर करती है, प्रोसेसर पर नहीं।", cp_med: "माध्यिका (tok/s)", cp_best: "सर्वश्रेष्ठ (tok/s)", cp_bestpc: "सबसे तेज़ PC", cp_npc: "PC", cp_runs: "इस कंपोनेंट वाले रन", cp_missing: "इस कंपोनेंट का कोई दिखने वाला रन नहीं है।", cp_speed: "मॉडल के अनुसार गति",
       v_run: 'रन {id}', v_uploaded: '{d} को अपलोड किया गया', v_pc_runs: 'इस PC के सभी रन देखें', v_all: 'सभी मशीनें देखें', v_copy: 'लिंक कॉपी करें', v_copied: 'लिंक कॉपी हो गया', v_pc_title: 'इस PC का इतिहास', v_pc_n: '{n} रन', th_date: 'तारीख', th_run: 'रन', th_models: 'मॉडल', v_missing: 'यह रन मौजूद नहीं है या छिपा दिया गया है।', v_missing_pc: 'इस PC का कोई दिखने वाला रन नहीं है।', rk_link: 'PC रैंकिंग', rk_title: 'PC रैंकिंग', rk_sub: '{n} PC. चुने गए मॉडल के साथ जनरेशन गति (टोकन प्रति सेकंड, बिना पिछले कॉन्टेक्स्ट के); हर PC अपनी सबसे अच्छी कॉन्फ़िगरेशन और अपने रनों के औसत के साथ।', rk_model: 'मॉडल:', rk_count: '{n} PC', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'जनरेशन (tok/s)', rk_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', rk_runs: 'रन', rk_last: 'आखिरी अपलोड', rk_none: 'नहीं मापा', rk_empty: 'तुलना के लिए अभी कोई माप नहीं है।',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
       srv_sub: 'llama-server के ज़रिए मापा गया, जैसे कोई चैट इसे इस्तेमाल करेगा: इसमें HTTP सर्वर और उपयोगकर्ताओं के बीच बँटवारा शामिल है, इसलिए इसे ऊपर के आँकड़ों से अलग रखा गया है। लोड = मॉडल तैयार होने तक के सेकंड। पहला टोकन = 512, 4k या 16k टोकन के नए प्रॉम्प्ट का जवाब शुरू होने में लगने वाला समय। कई उपयोगकर्ता = एक साथ भेजे गए सभी अनुरोधों को जोड़कर टोकन प्रति सेकंड (हर एक में 512 इनपुट और 128 आउटपुट टोकन)।',
@@ -826,6 +847,7 @@
       th_clock: '频率受限', lim_heat: '过热', lim_pow: '功耗', en_clock: '频率受限 = 测量期间 GPU 降低频率的时间占比，原因是过热或达到功耗上限。因功耗受限在满载时属正常；因过热受限（5 % 起标红）说明结果可能低于散热良好时的水平。“—”：在开始记录此项之前测得。', thr_tip: '测量期间有 {v} % 的时间 GPU 因过热降频：结果可能偏低。',
       kv_title: 'KV 缓存：f16、q8_0 与 q4_0', kv_sub: '同一模型分别使用 f16、q8_0 和 q4_0 的 KV 缓存（上下文所占的内存），在空上下文和 32k token 下测量（llama-bench -ctk/-ctv，开启 flash attention）。括号内为与 f16 的差异。估算的最大上下文根据 0 到 32k 之间显存的增长推算，直到占满 GPU 显存并保留 0.5 GiB，且不超过模型训练时的上下文长度。“—”：32k 时放不下。用 measure.py --suite kv 测量。', g_vram: '显存 (GiB)', th_ctx_est: '估算最大上下文', ctx_model: '模型上限',
       spec_title: '推测解码', spec_sub: '在温度 0 下用真实的聊天请求测量生成速度（llama-server，256 个 token）：编写新代码、返回修改后的文件和普通文本。“n-gram”通过复制对话中已有的片段来提议 token，不需要其他模型；“草稿”使用同一系列的小模型提议，由大模型验证。生成的文本与不使用推测时相同（除了极小的数值差异）：只有速度变化。括号内为相对不使用推测快多少倍。接受率 = 模型接受的提议 token 比例。用 measure.py --suite spec 测量。', th_method: '方法', k_code: '新代码', k_edit: '修改代码', k_chat: '文本', th_accept: '接受率', m_none: '不使用推测', m_ngram: 'n-gram', m_draft: '草稿',
+      hw_cpu: "处理器", hw_gpu: "显卡", hw_ram: "内存", hw_os: "系统", hw_vram: "{v} GB 显存", hw_igpu: "集成", hw_ch1: "单通道", hw_chn: "{n} 通道", cp_pcs: "{n} 台电脑", cp_pc1: "1 台电脑", cp_mods: "{n} 个模型", cp_mod1: "1 个模型", cp_sub_gpu: "无先前上下文时的生成速度 (tok/s)，仅使用一张显卡。每台电脑取其最佳配置。", cp_sub_cpu: "配备此处理器的电脑的结果。如果模型在显卡上运行，速度主要取决于显卡，而不是处理器。", cp_med: "中位数 (tok/s)", cp_best: "最佳 (tok/s)", cp_bestpc: "最快的电脑", cp_npc: "电脑数", cp_runs: "使用此部件的运行", cp_missing: "没有使用此部件的可见运行。", cp_speed: "各模型速度",
       v_run: '运行 {id}', v_uploaded: '上传于 {d}', v_pc_runs: '查看这台电脑的所有运行', v_all: '查看所有机器', v_copy: '复制链接', v_copied: '链接已复制', v_pc_title: '这台电脑的历史', v_pc_n: '{n} 次运行', th_date: '日期', th_run: '运行', th_models: '模型', v_missing: '此运行不存在或已被隐藏。', v_missing_pc: '这台电脑没有可见的运行。', rk_link: '电脑排行', rk_title: '电脑排行', rk_sub: '{n} 台电脑。所选模型的生成速度（每秒 token 数，无先前上下文）；每台电脑取其最佳配置及多次运行的平均值。', rk_model: '模型：', rk_count: '{n} 台电脑', rk_one: '1 台电脑', rk_pc: '电脑', rk_tg: '生成 (tok/s)', rk_pp: '提示词处理 (tok/s)', rk_runs: '运行次数', rk_last: '最近上传', rk_none: '未测量', rk_empty: '还没有可比较的测量数据。',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
       srv_sub: '通过 llama-server 测量，就像聊天应用实际使用时那样：包含 HTTP 服务器和用户之间的分配，因此与上面的数据分开。加载 = 模型就绪所需的秒数。首个 token = 对 512、4k 或 16k token 的新提示开始回答所需的时间。多用户 = 所有同时请求合计的每秒 token 数（每个请求输入 512、输出 128 个 token）。',
@@ -1703,9 +1725,74 @@
     }));
   }
 
+  // ----------------------------- Componentes -----------------------------
+  // Nombre de un CPU o GPU en la direccion de su pagina. Igual que slug() en bench_server.py (repo del servidor).
+  const slug = (n) => String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const marca = (n) => (/nvidia|geforce|quadro|tesla/i.test(n) ? 'nvidia' : /\bamd\b|radeon|ryzen|epyc|threadripper/i.test(n) ? 'amd'
+    : /intel|\barc\b|xeon/i.test(n) ? 'intel' : /apple/i.test(n) ? 'apple' : '');
+  // En el servidor hay rutas propias; en GitHub Pages, la misma pagina con ?gpu= o ?cpu=
+  const urlComp = (tipo, n) => { const k = slug(n); return !k ? null : enServidor ? `/${tipo}/${k}` : `?${tipo}=${k}`; };
+  const inicio = () => (enServidor ? '/' : './');
+  const compsDe = (m, tipo) => { const h = (m && m.hardware) || {}; return tipo === 'cpu' ? (h.cpu ? [{ name: h.cpu }] : []) : (h.gpus || []); };
+  const tieneComp = (m, tipo, k) => compsDe(m, tipo).some((c) => slug(c.name) === k);
+
+  // Dibujos propios, sin fotos ni logos de fabricantes
+  const pins = 'M16 4v5M24 4v5M32 4v5M16 39v5M24 39v5M32 39v5M4 16h5M4 24h5M4 32h5M39 16h5M39 24h5M39 32h5';
+  const ICONOS = {
+    cpu: [['path', { d: pins }], ['rect', { x: 9, y: 9, width: 30, height: 30, rx: 4 }], ['rect', { x: 17, y: 17, width: 14, height: 14, rx: 2, fill: 'currentColor', 'fill-opacity': .25 }]],
+    gpu: [['rect', { x: 6, y: 12, width: 39, height: 21, rx: 3 }], ['path', { d: 'M3 8v32M12 33v5h16v-5' }],
+      ['circle', { cx: 17, cy: 22.5, r: 6.5, fill: 'currentColor', 'fill-opacity': .2 }], ['circle', { cx: 34, cy: 22.5, r: 6.5, fill: 'currentColor', 'fill-opacity': .2 }],
+      ['path', { d: 'M17 16v13M10.5 22.5h13M34 16v13M27.5 22.5h13' }]],
+    ram: [['path', { d: 'M4 14h40v7a3 3 0 0 0 0 6v7H4v-7a3 3 0 0 0 0-6z' }],
+      ...[10, 18, 26, 34].map((x) => ['rect', { x, y: 18, width: 5, height: 9, rx: 1, fill: 'currentColor', 'fill-opacity': .25 }]), ['path', { d: 'M10 34v-3M16 34v-3M22 34v-3M28 34v-3M34 34v-3' }]],
+    os: [['rect', { x: 5, y: 8, width: 38, height: 25, rx: 3, fill: 'currentColor', 'fill-opacity': .12 }], ['path', { d: 'M24 33v7M15 40h18' }]],
+  };
+  function icono(tipo) {
+    const n = svg('svg', { width: 42, height: 42, viewBox: '0 0 48 48', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+    n.append(...ICONOS[tipo].map(([tag, a]) => svg(tag, a)));
+    return n;
+  }
+  function pieza(tipo, titulo, nombre, detalle, href) {
+    const m = tipo === 'cpu' || tipo === 'gpu' ? marca(nombre) : '';
+    const n = el(href ? 'a' : 'div', { class: 'pieza' + (m ? ' m-' + m : ''), ...(href ? { href } : {}) });
+    const txt = el('div');
+    txt.append(el('div', { class: 'tipo' }, titulo), el('div', { class: 'nom' }, nombre));
+    if (detalle) txt.append(el('div', { class: 'det' }, detalle));
+    n.append(icono(tipo), txt);
+    return n;
+  }
+  const detGpu = (g) => [g.vram_gb ? t('hw_vram', { v: f0(+g.vram_gb) }) : '', g.integrated ? t('hw_igpu') : ''].filter(Boolean).join(' · ');
+  function renderFicha(e) {
+    const h = e.hardware || {}, ps = [];
+    if (h.cpu) ps.push(pieza('cpu', t('hw_cpu'), h.cpu, '', urlComp('cpu', h.cpu)));
+    const gpus = new Map();              // dos placas iguales: una sola tarjeta con "2 ×"
+    (h.gpus || []).forEach((g) => { const k = g.name + '|' + g.vram_gb; gpus.set(k, { g, n: (gpus.get(k) || { n: 0 }).n + 1 }); });
+    gpus.forEach(({ g, n }) => ps.push(pieza('gpu', t('hw_gpu'), (n > 1 ? n + ' × ' : '') + g.name, detGpu(g), urlComp('gpu', g.name))));
+    if (h.ram_gb) {
+      const ch = h.ram_channels ? (h.ram_channels === 1 ? t('hw_ch1') : t('hw_chn', { n: h.ram_channels })) : '';
+      ps.push(pieza('ram', t('hw_ram'), f0(h.ram_gb) + ' GB', [h.ram_mts ? h.ram_mts + ' MT/s' : '', ch].filter(Boolean).join(' · ')));
+    }
+    if (h.os) ps.push(pieza('os', t('hw_os'), td(h.os), [h.backend, h.driver, h.llama_cpp ? 'llama.cpp ' + h.llama_cpp : ''].filter(Boolean).join(' · ')));
+    const box = document.getElementById('ficha');
+    box.hidden = !ps.length;
+    box.replaceChildren(...ps);
+  }
+  // Etiquetas que la ficha no muestra ya (por ejemplo "GTT 24 GB"): se descartan las que repiten un dato con numeros
+  function chipsExtra(e) {
+    const h = e.hardware;
+    if (!h) return e.chips || [];
+    const claves = [h.cpu, h.os, h.driver, h.llama_cpp, h.ram_mts, ...(h.gpus || []).map((g) => g.name)].filter(Boolean)
+      .flatMap((x) => String(x).toLowerCase().split(/[^a-z0-9.]+/)).filter((x) => x.length >= 3 && /\d/.test(x));
+    return (e.chips || []).filter((c) => {
+      const pal = c.toLowerCase().split(/[^a-z0-9.]+/);
+      return c !== h.os && !pal.some((x) => claves.includes(x));
+    });
+  }
+
   function renderChips(e) {
     const ul = document.getElementById('chips');
-    ul.replaceChildren(...(e.chips || []).map((c) => el('li', null, td(c))));
+    renderFicha(e);
+    ul.replaceChildren(...chipsExtra(e).map((c) => el('li', null, td(c))));
     const li = el('li', { id: 'fechas' }); ul.appendChild(li);
     document.getElementById('resumen-titulo').textContent = t('resumen') + ' · ' + nombreEq(e);
     // Las secciones que dependen del equipo llevan su nombre en el titulo
@@ -1802,11 +1889,15 @@
     .then((r) => { if (!r.ok) throw new Error(url + ': HTTP ' + r.status); return r.json(); });
 
   // En el servidor publico de resultados (repo aparte): /r/<id> muestra una corrida, /m/<uid> el historial de una PC
-  // y /machines el ranking de todas las PCs. En GitHub Pages esas rutas no existen y la pagina muestra todo, como siempre.
+  // /machines el ranking de todas las PCs y /gpu/<componente> o /cpu/<componente> todo lo medido con esa pieza. En GitHub
+  // Pages esas rutas no existen: la pagina muestra todo, o un componente con ?gpu= y ?cpu= (sin la lista de corridas).
   const VISTA = (() => {
     if (/^\/machines\/?$/.test(location.pathname)) return { tipo: 'pcs' };
-    const m = location.pathname.match(/^\/(r|m)\/([A-Za-z0-9-]+)\/?$/);
-    return m ? { tipo: m[1], clave: m[2] } : null;
+    const m = location.pathname.match(/^\/(r|m|gpu|cpu)\/([A-Za-z0-9-]+)\/?$/);
+    if (m) return { tipo: m[1], clave: m[2] };
+    const q = new URLSearchParams(location.search);      // GitHub Pages: ?gpu=<componente> o ?cpu=<componente>
+    for (const tipo of ['gpu', 'cpu']) if (slug(q.get(tipo))) return { tipo, clave: slug(q.get(tipo)), consulta: true };
+    return null;
   })();
   let vistaDatos = null, vistaFalta = false, enServidor = false;
   let rkCombo = new URLSearchParams(location.search).get('model') || '';
@@ -1820,6 +1911,14 @@
         vistaDatos = { pcs: r.machines || [], indice };
         return indice;
       });
+    }
+    if (VISTA.tipo === 'gpu' || VISTA.tipo === 'cpu') {
+      const maqs = (indice.machines || []).filter((x) => tieneComp(x, VISTA.tipo, VISTA.clave));
+      if (!maqs.length) return Promise.reject(new Error(VISTA.clave)).catch(faltante);
+      const ids = new Set(maqs.map((x) => x.id)), de = (l) => (l || []).filter((x) => ids.has(x.machine));
+      const sub = { machines: maqs, measurements: de(indice.measurements), server_measurements: de(indice.server_measurements), quality: indice.quality || [] };
+      const corridas = enServidor ? getJson(`/api/hardware/${VISTA.tipo}/${VISTA.clave}`).then((r) => r.runs || []).catch(() => []) : Promise.resolve([]);
+      return corridas.then((runs) => { vistaDatos = { ...sub, runs }; return sub; });
     }
     if (VISTA.tipo === 'r') {
       return getJson('/api/runs/' + VISTA.clave).catch(faltante).then((r) => {
@@ -1849,6 +1948,7 @@
       return;
     }
     if (VISTA.tipo === 'pcs') { renderRanking(box, enlace, fecha); return; }
+    if (VISTA.tipo === 'gpu' || VISTA.tipo === 'cpu') { renderComponente(box, enlace, fecha); return; }
     const copiar = el('button', { type: 'button' }, t('v_copy'));
     copiar.addEventListener('click', () => {
       navigator.clipboard.writeText(location.origin + location.pathname).then(() => { copiar.textContent = t('v_copied'); });
@@ -1862,45 +1962,90 @@
     }
     const m = vistaDatos, p = el('p', { class: 'sub' });
     p.append(t('v_pc_n', { n: m.runs.length }) + ' · ', enlace('/', t('v_all')), ' · ', enlace('/machines', t('rk_link')), copiar);
-    const head = el('tr');
-    [t('th_date'), t('th_run'), t('equipo_label'), t('th_models')].forEach((x) => head.appendChild(el('th', null, x)));
-    const filas = m.runs.map((r) => {
-      const tr = el('tr'), id = el('td'), a = el('a', { href: '/r/' + r.id }); a.appendChild(el('code', null, r.id)); id.appendChild(a);
-      // Hasta 3 modelos y "+N"; la lista completa, con el mouse
-      const mods = el('td', { title: r.models.join(', ') },
-        r.models.slice(0, 3).join(', ') + (r.models.length > 3 ? ` +${r.models.length - 3}` : ''));
-      tr.append(el('td', null, fecha(r.created)), id, el('td', null, td(r.name)), mods);
-      return tr;
-    });
+    box.replaceChildren(el('h2', null, t('v_pc_title')), p, tablaCorridas(m.runs, fecha));
+  }
+
+  function tablaDe(titulos, filas) {
+    const head = el('tr'); titulos.forEach((x) => head.appendChild(el('th', null, x)));
     const thead = el('thead'); thead.appendChild(head);
     const tbody = el('tbody'); tbody.replaceChildren(...filas);
     const tabla = el('table'); tabla.append(thead, tbody);
     const scroll = el('div', { class: 'scroll' }); scroll.appendChild(tabla);
-    box.replaceChildren(el('h2', null, t('v_pc_title')), p, scroll);
+    return scroll;
   }
+  const tablaCorridas = (runs, fecha) => tablaDe([t('th_date'), t('th_run'), t('equipo_label'), t('th_models')], runs.map((r) => {
+      const tr = el('tr'), id = el('td'), a = el('a', { href: '/r/' + r.id }); a.appendChild(el('code', null, r.id)); id.appendChild(a);
+      // Hasta 3 modelos y "+N"; la lista completa, con el mouse
+      const mods = el('td', { title: r.models.join(', ') },
+        r.models.slice(0, 3).join(', ') + (r.models.length > 3 ? ` +${r.models.length - 3}` : ''));
+      const pc = el('td'); pc.appendChild(r.uid ? el('a', { href: '/m/' + r.uid }, td(r.name)) : document.createTextNode(td(r.name)));
+      tr.append(el('td', null, fecha(r.created)), id, pc, mods);
+      return tr;
+    }));
 
-  // Ranking: velocidad de generacion sin contexto previo (depth 0) con un modelo y cuantizacion. Cada configuracion
-  // (flash attention, argumentos, modo de GPU) es el promedio de sus corridas, y cada PC entra con la mejor.
-  function renderRanking(box, enlace, fecha) {
-    const ind = vistaDatos.indice;
-    const combo = (r) => r.model + ' · ' + r.quant;
+  // Mejor velocidad de cada equipo por modelo y cuantizacion: Map(combo -> Map(machine -> {tg, pp})). Sin contexto previo;
+  // cada configuracion (flash attention, argumentos, modo de GPU) es el promedio de sus corridas y cuenta la mejor.
+  function mejoresPorCombo(filas) {
     const grupos = new Map();
-    (ind.measurements || []).forEach((r) => {
+    filas.forEach((r) => {
       if (r.test || r.depth !== 0 || typeof r.tg_tps !== 'number') return;
-      const k = [combo(r), r.machine, r.flash_attn, r.args || '', r.gpu_mode || ''].join('\u0001');
-      if (!grupos.has(k)) grupos.set(k, { combo: combo(r), machine: r.machine, tg: [], pp: [] });
+      const combo = r.model + ' · ' + r.quant;
+      const k = [combo, r.machine, r.flash_attn, r.args || '', r.gpu_mode || ''].join('\u0001');
+      if (!grupos.has(k)) grupos.set(k, { combo, machine: r.machine, tg: [], pp: [] });
       const g = grupos.get(k);
       g.tg.push(r.tg_tps);
       if (typeof r.pp_tps === 'number') g.pp.push(r.pp_tps);
     });
-    const prom = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-    const mejor = new Map();             // combo -> Map(machine -> {tg, pp})
+    const mejor = new Map();
     grupos.forEach((g) => {
-      const v = { tg: prom(g.tg), pp: prom(g.pp) };
+      const v = { tg: mean(g.tg), pp: g.pp.length ? mean(g.pp) : null };
       if (!mejor.has(g.combo)) mejor.set(g.combo, new Map());
       const m = mejor.get(g.combo), ant = m.get(g.machine);
       if (!ant || v.tg > ant.tg) m.set(g.machine, v);
     });
+    return mejor;
+  }
+
+  // Pagina de un CPU o GPU: resumen por modelo y todas las corridas hechas con esa pieza
+  function renderComponente(box, enlace, fecha) {
+    const { tipo, clave } = VISTA, d = vistaDatos;
+    const comp = d.machines.flatMap((m) => compsDe(m, tipo)).find((c) => slug(c.name) === clave);
+    // De una GPU cuentan las mediciones con una sola placa, en PCs donde esa placa es la que se uso (la primera o la unica)
+    const sirve = new Set(d.machines.filter((m) => tipo === 'cpu' || slug(compsDe(m, 'gpu')[0].name) === clave).map((m) => m.id));
+    const mejor = mejoresPorCombo(d.measurements.filter((r) => sirve.has(r.machine) && (tipo === 'cpu' || !r.gpu_mode || r.gpu_mode === '1gpu')));
+    const nombre = new Map(d.machines.map((m) => [m.id, m]));
+    const nPcs = new Set(d.machines.map((m) => m.uid || m.id)).size;
+    const res = [...mejor].map(([combo, m]) => {
+      const vs = [...m].sort((a, b) => b[1].tg - a[1].tg), n = vs.length, tg = vs.map((x) => x[1].tg);
+      return { combo, n, top: vs[0], med: n % 2 ? tg[(n - 1) / 2] : (tg[n / 2 - 1] + tg[n / 2]) / 2 };
+    }).sort((a, b) => b.med - a.med);
+    const tope = Math.max(...res.map((x) => x.med));
+    const filas = res.map((x) => {
+      const tr = el('tr'), pc = el('td'), med = el('td', { class: 'rk-num' }), m = nombre.get(x.top[0]);
+      const barra = el('span', { class: 'rk-bar' }); barra.style.width = Math.max(4, Math.round(80 * x.med / tope)) + 'px';
+      med.append(barra, el('b', null, f1(x.med)));
+      pc.append(enServidor && m.uid ? enlace('/m/' + m.uid, td(m.name || m.id)) : td(m.name || m.id));
+      tr.append(el('td', null, x.combo), med, el('td', { class: 'rk-num' }, f1(x.top[1].tg)), pc, el('td', { class: 'rk-num' }, String(x.n)));
+      return tr;
+    });
+    const p = el('p', { class: 'sub' });
+    p.append([nPcs === 1 ? t('cp_pc1') : t('cp_pcs', { n: nPcs }), res.length === 1 ? t('cp_mod1') : t('cp_mods', { n: res.length })].join(' · ') + ' · ',
+      enlace(inicio(), t('v_all')));
+    if (enServidor) p.append(' · ', enlace('/machines', t('rk_link')));
+    const partes = [pieza(tipo, t('hw_' + tipo), comp.name, tipo === 'gpu' ? detGpu(comp) : ''), p];
+    if (res.length) {
+      partes.push(el('h3', null, t('cp_speed')), el('p', { class: 'sub' }, t('cp_sub_' + tipo)),
+        tablaDe([t('th_model'), t('cp_med'), t('cp_best'), t('cp_bestpc'), t('cp_npc')], filas));
+    }
+    if (d.runs.length) partes.push(el('h3', null, t('cp_runs')), tablaCorridas(d.runs, fecha));
+    box.replaceChildren(...partes);
+    document.querySelector('header .top').after(box);    // la pieza primero; la ficha y los graficos de cada PC, debajo
+  }
+
+  // Ranking: velocidad de generacion con un modelo y cuantizacion, una fila por PC
+  function renderRanking(box, enlace, fecha) {
+    const ind = vistaDatos.indice;
+    const mejor = mejoresPorCombo(ind.measurements || []);
     const combos = [...mejor.keys()].sort((a, b) => mejor.get(b).size - mejor.get(a).size || a.localeCompare(b));
     const titulo = el('h2', null, t('rk_title'));
     if (!combos.length) { box.replaceChildren(titulo, el('p', { class: 'sub' }, t('rk_empty'))); return; }
@@ -1930,8 +2075,13 @@
     const filas = lista.map(({ m, v }) => {
       const tr = el('tr'), pc = el('td', { class: 'rk-pc' });
       pc.append(m.uid ? enlace('/m/' + m.uid, m.name || m.id) : (m.name || m.id));
-      const hw = (m.chips || []).slice(1, 4).map(td).join(' · ');
-      if (hw) pc.append(el('br'), el('span', { class: 'rk-hw' }, hw));
+      const h = m.hardware || {}, hw = el('span', { class: 'rk-hw' });
+      const partes = [['cpu', h.cpu], ...[...new Set((h.gpus || []).map((g) => g.name))].map((n) => ['gpu', n])].filter((x) => x[1])
+        .map(([tipo, n]) => { const u = urlComp(tipo, n); return u ? enlace(u, n) : n; });
+      if (h.ram_gb) partes.push(f0(h.ram_gb) + ' GB RAM' + (h.ram_mts ? ' @ ' + h.ram_mts + ' MT/s' : ''));
+      if (!partes.length) partes.push(...(m.chips || []).slice(1, 4).map(td));
+      partes.forEach((x, i) => hw.append(...(i ? [' · ', x] : [x])));
+      if (partes.length) pc.append(el('br'), hw);
       const tg = el('td', { class: 'rk-num' });
       if (v) {
         const barra = el('span', { class: 'rk-bar' }); barra.style.width = Math.max(4, Math.round(80 * v.tg / tope)) + 'px';
@@ -1958,7 +2108,7 @@
   function showStatus() {
     const p = document.getElementById('take');
     p.className = loadError ? 'take error' : 'take';
-    p.textContent = vistaFalta ? t(VISTA.tipo === 'r' ? 'v_missing' : 'v_missing_pc')
+    p.textContent = vistaFalta ? t({ r: 'v_missing', m: 'v_missing_pc' }[VISTA.tipo] || 'cp_missing')
       : loadError ? t('load_err', { e: loadError }) : t('loading');
     // Con un error no hay nada que mostrar: sin las tablas y graficos vacios del esqueleto
     ['resumen', 'graficos', 'leyenda-box'].forEach((id) => { document.getElementById(id).hidden = !!loadError; });
@@ -1971,7 +2121,7 @@
   setupLang(renderAll);
   renderAll();
 
-  const pref = VISTA ? '/' : '';     // en /r/<id> una ruta relativa apuntaria a /r/data/...
+  const pref = VISTA && !VISTA.consulta ? '/' : '';     // en /r/<id> una ruta relativa apuntaria a /r/data/...
   Promise.all([getJson(pref + 'data/index.json').then((ind) => { allPub = (ind.published || []).filter((r) => r && r.model); return cargarVista(ind); }), getJson(pref + 'data/translations.json').catch(() => ({}))])
     .then(([indice, trad]) => {
       DATA = trad || {};
