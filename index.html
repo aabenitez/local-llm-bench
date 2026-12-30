@@ -43,6 +43,12 @@
   tbody tr:last-child td { border-bottom: 0; }
   td.ok { color: var(--ok); font-weight: 600; } td.warn { color: var(--warn); } td.bad { color: var(--bad); }
   td .dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 8px; vertical-align: baseline; }
+  .logo { display: inline-flex; width: 16px; height: 16px; margin-right: 7px; vertical-align: middle; position: relative; top: -1px; flex: none; }
+  .logo svg { width: 100%; height: 100%; }
+  .logo.ini { align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; color: var(--muted);
+    font-size: 8px; font-weight: 700; line-height: 1; }
+  .legend .logo { margin-right: 0; top: 0; }
+  @media (prefers-color-scheme: dark) { .logo.l-qwen { background: #fff; border-radius: 4px; padding: 1.5px; } }
   .legend-help { font-size: .85rem; color: var(--muted); }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 8px 0 0; padding: 0; list-style: none; }
   .legend button { font: inherit; font-size: .85rem; color: var(--fg); background: var(--panel); border: 1px solid var(--line);
@@ -335,6 +341,7 @@
     <span data-i18n="f_scripts">Scripts</span>: <a href="https://github.com/aabenitez/local-llm-bench">local-llm-bench</a> ·
     <span data-i18n="f_hp">Guía de la HP</span>: <a href="https://github.com/aabenitez/llm-local-hp-805-g9">llm-local-hp-805-g9</a> ·
     <span data-i18n="f_code">Código</span>: <a href="https://github.com/aabenitez/local-llm-bench/blob/main/LICENSE" rel="license">MIT</a>
+    <p><span data-i18n="f_marcas">Los logos son marcas de sus dueños y solo identifican al fabricante de cada modelo; este sitio no está afiliado a ellos.</span> <a href="https://github.com/aabenitez/local-llm-bench/blob/main/THIRD_PARTY_NOTICES.md">Lobe Icons (MIT)</a></p>
   </footer>
 </main>
 
@@ -379,6 +386,7 @@
       metodo_p1: 'Todos los equipos se miden con los mismos parámetros ({cmd}), así que sus números se pueden comparar. Cuando un modelo se midió más de una vez en el mismo equipo, la tabla y los gráficos muestran el promedio de las corridas.',
       metodo_p2: 'Los modelos densos (' + DENSOS + ') usan todos sus parámetros en cada token. Los demás son MoE y activan solo una parte, por eso generan más rápido aunque pesen más.',
       metodo_p3: 'Estos números miden velocidad, no la calidad de las respuestas.',
+      f_marcas: "Los logos son marcas de sus dueños y solo identifican al fabricante de cada modelo; este sitio no está afiliado a ellos.",
       f_data: 'Datos', and: 'y', f_scripts: 'Scripts', f_hp: 'Guía de la HP', f_code: 'Código',
       load_err: 'No se pudieron cargar los resultados ({e}).',
       en_title: 'Memoria y consumo',
@@ -452,6 +460,7 @@
       metodo_p1: 'All machines are measured with the same parameters ({cmd}), so their numbers can be compared. When a model was measured more than once on the same machine, the table and charts show the average of the runs.',
       metodo_p2: 'The dense models (' + DENSOS + ') use all their parameters for every token. The rest are MoE and activate only part of them, which is why they generate faster even though they are larger.',
       metodo_p3: 'These numbers measure speed, not the quality of the answers.',
+      f_marcas: "Logos are trademarks of their owners and only identify the maker of each model; this site is not affiliated with them.",
       f_data: 'Data', and: 'and', f_scripts: 'Scripts', f_hp: 'HP guide', f_code: 'Code',
       load_err: 'Could not load the results ({e}).',
       en_title: 'Memory and power',
@@ -525,6 +534,7 @@
       metodo_p1: 'Todas as máquinas são medidas com os mesmos parâmetros ({cmd}), então seus números podem ser comparados. Quando um modelo foi medido mais de uma vez na mesma máquina, a tabela e os gráficos mostram a média das execuções.',
       metodo_p2: 'Os modelos densos (' + DENSOS + ') usam todos os seus parâmetros em cada token. Os demais são MoE e ativam apenas uma parte, por isso geram mais rápido mesmo sendo maiores.',
       metodo_p3: 'Estes números medem velocidade, não a qualidade das respostas.',
+      f_marcas: "Os logos são marcas de seus donos e só identificam o fabricante de cada modelo; este site não é afiliado a eles.",
       f_data: 'Dados', and: 'e', f_scripts: 'Scripts', f_hp: 'Guia da HP', f_code: 'Código',
       load_err: 'Não foi possível carregar os resultados ({e}).',
       en_title: 'Memória e consumo',
@@ -598,6 +608,7 @@
       metodo_p1: 'Alle Rechner werden mit denselben Parametern gemessen ({cmd}), daher sind ihre Zahlen vergleichbar. Wurde ein Modell mehrmals auf demselben Rechner gemessen, zeigen Tabelle und Diagramme den Mittelwert der Durchläufe.',
       metodo_p2: 'Die dichten Modelle (' + DENSOS + ') nutzen für jedes Token alle Parameter. Die übrigen sind MoE und aktivieren nur einen Teil, deshalb generieren sie schneller, obwohl sie größer sind.',
       metodo_p3: 'Diese Zahlen messen die Geschwindigkeit, nicht die Qualität der Antworten.',
+      f_marcas: "Die Logos sind Marken ihrer Inhaber und kennzeichnen nur den Hersteller des jeweiligen Modells; diese Website ist nicht mit ihnen verbunden.",
       f_data: 'Daten', and: 'und', f_scripts: 'Skripte', f_hp: 'HP-Anleitung', f_code: 'Code',
       load_err: 'Die Ergebnisse konnten nicht geladen werden ({e}).',
       en_title: 'Speicher und Verbrauch',
@@ -671,6 +682,7 @@
       metodo_p1: 'Toutes les machines sont mesurées avec les mêmes paramètres ({cmd}), donc leurs chiffres sont comparables. Quand un modèle a été mesuré plusieurs fois sur la même machine, le tableau et les graphiques affichent la moyenne des exécutions.',
       metodo_p2: 'Les modèles denses (' + DENSOS + ') utilisent tous leurs paramètres à chaque token. Les autres sont des MoE et n’en activent qu’une partie, c’est pourquoi ils génèrent plus vite bien qu’ils soient plus lourds.',
       metodo_p3: 'Ces chiffres mesurent la vitesse, pas la qualité des réponses.',
+      f_marcas: "Les logos sont des marques de leurs propriétaires et servent uniquement à identifier le fabricant de chaque modèle ; ce site ne leur est pas affilié.",
       f_data: 'Données', and: 'et', f_scripts: 'Scripts', f_hp: 'Guide du HP', f_code: 'Code',
       load_err: 'Impossible de charger les résultats ({e}).',
       en_title: 'Mémoire et consommation',
@@ -744,6 +756,7 @@
       metodo_p1: 'सभी मशीनें एक ही पैरामीटर ({cmd}) से मापी जाती हैं, इसलिए उनके आँकड़ों की तुलना की जा सकती है। अगर किसी मॉडल को एक ही मशीन पर एक से अधिक बार मापा गया, तो तालिका और चार्ट सभी रन का औसत दिखाते हैं।',
       metodo_p2: 'डेंस मॉडल (' + DENSOS + ') हर टोकन के लिए अपने सभी पैरामीटर इस्तेमाल करते हैं। बाकी MoE हैं और केवल एक हिस्सा सक्रिय करते हैं, इसलिए बड़े होने पर भी वे तेज़ जनरेट करते हैं।',
       metodo_p3: 'ये आँकड़े गति मापते हैं, उत्तरों की गुणवत्ता नहीं।',
+      f_marcas: "लोगो उनके मालिकों के ट्रेडमार्क हैं और सिर्फ़ हर मॉडल के निर्माता की पहचान के लिए हैं; यह साइट उनसे संबद्ध नहीं है।",
       f_data: 'डेटा', and: 'और', f_scripts: 'स्क्रिप्ट', f_hp: 'HP गाइड', f_code: 'कोड',
       load_err: 'परिणाम लोड नहीं हो सके ({e})।',
       en_title: 'मेमोरी और बिजली की खपत',
@@ -817,6 +830,7 @@
       metodo_p1: '所有设备都使用相同的参数（{cmd}）测量，因此数据可以相互比较。如果某个模型在同一台设备上测量了多次，表格和图表显示各次运行的平均值。',
       metodo_p2: '稠密模型（' + DENSOS + '）每个 token 都使用全部参数。其余为 MoE 模型，只激活一部分参数，所以即使体积更大，生成速度也更快。',
       metodo_p3: '这些数字衡量的是速度，而不是回答的质量。',
+      f_marcas: "徽标是其所有者的商标，仅用于标识各模型的开发者；本网站与它们没有关联。",
       f_data: '数据', and: '和', f_scripts: '脚本', f_hp: 'HP 指南', f_code: '代码',
       load_err: '无法加载结果（{e}）。',
       en_title: '显存与功耗',
@@ -1051,6 +1065,35 @@
     srvModels = current ? srvModelsOf(current) : [];
   }
 
+  // ----------------------------- Logos de los fabricantes de los modelos -----------------------------
+  // Solo para identificar a quien hizo cada modelo: son marcas de sus duenos. Trazos de Lobe Icons (MIT), salvo ServiceNow e
+  // InternScience, redibujados a partir de sus logos. Avisos en THIRD_PARTY_NOTICES.md. [nombre, [[trazo, color], ...]], 24 x 24.
+  const LOGOS = {
+    qwen: ["Qwen (Alibaba)", [["M19.713 2.825h-5.907c0-.251-.066-.503-.196-.728L12.819.728A1.46 1.46 0 0 0 11.559 0h-1.58c-.52 0-1 .275-1.26.728l-2.42 4.19a1.45 1.45 0 0 0 0 1.453l.791 1.37c.26.448.74.727 1.26.727h11.36c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-.79-1.37a1.46 1.46 0 0 0-1.26-.728zM.195 9.905l2.951 5.115a1.46 1.46 0 0 0-.531.531l-.791 1.37a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h4.84c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451L5.086 7.083a1.46 1.46 0 0 0-1.26-.728h-1.58c-.52 0-1 .276-1.26.728l-.79 1.37a1.45 1.45 0 0 0 0 1.452m15.888 13.367 2.951-5.115c.217.125.469.196.728.196h1.582c.52 0 1-.275 1.26-.728l.79-1.37a1.45 1.45 0 0 0 0-1.451l-2.42-4.191a1.46 1.46 0 0 0-1.259-.728h-1.582c-.52 0-1 .276-1.259.728l-5.678 9.838a1.45 1.45 0 0 0 0 1.452l.79 1.37c.26.448.74.727 1.26.727h1.582c.52 0 1-.275 1.26-.728z", "#082dff"]]],
+    nvidia: ["NVIDIA", [["M10.212 8.976V7.62c.127-.01.256-.017.388-.021 3.596-.117 5.957 3.184 5.957 3.184s-2.548 3.647-5.282 3.647a3.227 3.227 0 01-1.063-.175v-4.109c1.4.174 1.681.812 2.523 2.258l1.873-1.627a4.905 4.905 0 00-3.67-1.846 6.594 6.594 0 00-.729.044m0-4.476v2.025c.13-.01.259-.019.388-.024 5.002-.174 8.261 4.226 8.261 4.226s-3.743 4.69-7.643 4.69c-.338 0-.675-.031-1.007-.092v1.25c.278.038.558.057.838.057 3.629 0 6.253-1.91 8.794-4.169.421.347 2.146 1.193 2.501 1.564-2.416 2.083-8.048 3.763-11.24 3.763-.308 0-.603-.02-.894-.048V19.5H24v-15H10.21zm0 9.756v1.068c-3.356-.616-4.287-4.21-4.287-4.21a7.173 7.173 0 014.287-2.138v1.172h-.005a3.182 3.182 0 00-2.502 1.178s.615 2.276 2.507 2.931m-5.961-3.3c1.436-1.935 3.604-3.148 5.961-3.336V6.523C5.81 6.887 2 10.723 2 10.723s2.158 6.427 8.21 7.015v-1.166C5.77 16 4.25 10.958 4.25 10.958h-.002z", "#74B71B"]]],
+    google: ["Google", [["M23 12.245c0-.905-.075-1.565-.236-2.25h-10.54v4.083h6.186c-.124 1.014-.797 2.542-2.294 3.569l-.021.136 3.332 2.53.23.022C21.779 18.417 23 15.593 23 12.245z", "#4285F4"], ["M12.225 23c3.03 0 5.574-.978 7.433-2.665l-3.542-2.688c-.948.648-2.22 1.1-3.891 1.1a6.745 6.745 0 01-6.386-4.572l-.132.011-3.465 2.628-.045.124C4.043 20.531 7.835 23 12.225 23z", "#34A853"], ["M5.84 14.175A6.65 6.65 0 015.463 12c0-.758.138-1.491.361-2.175l-.006-.147-3.508-2.67-.115.054A10.831 10.831 0 001 12c0 1.772.436 3.447 1.197 4.938l3.642-2.763z", "#FBBC05"], ["M12.225 5.253c2.108 0 3.529.892 4.34 1.638l3.167-3.031C17.787 2.088 15.255 1 12.225 1 7.834 1 4.043 3.469 2.197 7.062l3.63 2.763a6.77 6.77 0 016.398-4.572z", "#EB4335"]]],
+    openai: ["OpenAI", [["M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z", "currentColor"]]],
+    zai: ["Z.ai", [["M12.105 2L9.927 4.953H.653L2.83 2h9.276zM23.254 19.048L21.078 22h-9.242l2.174-2.952h9.244zM24 2L9.264 22H0L14.736 2H24z", "currentColor"]]],
+    liquid: ["Liquid AI", [["M12.028 8.546l-.008.005 3.03 5.25a3.94 3.94 0 01.643 2.162c0 .754-.212 1.46-.58 2.062l6.173-1.991L11.63 0 9.304 3.872l2.724 4.674zM6.837 24l4.85-4.053h-.013c-2.219 0-4.017-1.784-4.017-3.984 0-.794.235-1.534.64-2.156l2.865-4.976-2.381-4.087L2 16.034 6.83 24h.007zM13.737 19.382h-.001L8.222 24h8.182l4.148-6.769-6.815 2.151z", "currentColor"]]],
+    servicenow: ["ServiceNow", [["M5 0h14a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5V5a5 5 0 0 1 5-5z", "#032d42"], ["M8.2 17.85A6.5 6.5 0 1 1 15.8 17.85C14.9 17.1 13.6 16.6 12 16.6C10.4 16.6 9.1 17.1 8.2 17.85zM12 9.4a3.3 3.3 0 1 0 0 6.6a3.3 3.3 0 0 0 0-6.6z", "#81f077"]]],
+    internscience: ["InternScience", [["M5 0h14a5 5 0 0 1 5 5v14a5 5 0 0 1-5 5H5a5 5 0 0 1-5-5V5a5 5 0 0 1 5-5z", "#16009b"], ["M9 5h6v1.7h-.9v4l4.3 6.9a1.6 1.6 0 0 1-1.35 2.4H6.95A1.6 1.6 0 0 1 5.6 17.6l4.3-6.9v-4H9zM11.6 6.7v4.5L9.3 14.9h5.4l-2.3-3.7V6.7z", "#ffffff"]]],
+  };
+  // Primera regla que coincide con el nombre del modelo. null: hecho por la comunidad, sin logo aunque el nombre se parezca
+  const FABRICANTES = [[/^Nemotron-9B-OpenCode/i, null], [/^(qwen|qwq)/i, 'qwen'], [/nemotron/i, 'nvidia'], [/^gemma/i, 'google'],
+    [/^gpt-oss/i, 'openai'], [/^glm/i, 'zai'], [/^lfm/i, 'liquid'], [/^apriel/i, 'servicenow'], [/^sage-a1/i, 'internscience']];
+  function logo(modelo) {
+    const k = (FABRICANTES.find(([re]) => re.test(modelo)) || [])[1];
+    if (!k) {                            // fabricante desconocido: las dos primeras letras del modelo
+      return el('span', { class: 'logo ini', 'aria-hidden': 'true' }, modelo.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase());
+    }
+    const [nombre, trazos] = LOGOS[k];
+    const box = el('span', { class: 'logo l-' + k, title: nombre, 'aria-hidden': 'true' });
+    const n = svg('svg', { viewBox: '0 0 24 24', 'fill-rule': 'evenodd' });
+    n.append(...trazos.map(([d, fill]) => svg('path', { d, fill })));
+    box.appendChild(n);
+    return box;
+  }
+
   function swatch(m) {
     const s = svg('svg', { width: 22, height: 10, viewBox: '0 0 22 10', 'aria-hidden': 'true' });
     s.appendChild(svg('line', { x1: 1, y1: 5, x2: 21, y2: 5, stroke: m.color, 'stroke-width': 2.5, 'stroke-dasharray': m.dash, 'stroke-linecap': 'round' }));
@@ -1089,7 +1132,7 @@
       const tr = el('tr');
       const name = el('td');
       const dot = el('span', { class: 'dot' }); dot.style.background = m.color;
-      name.append(dot, m.name);
+      name.append(dot, logo(m.name), m.name);
       // Aviso si la GPU bajo la frecuencia por calor en alguna medicion (puede haber salido bajo)
       const thr = Math.max(...DEPTHS.map((d) => m.thr[d] ?? 0));
       if (thr >= 5) name.append(el('span', { class: 'bad', title: t('thr_tip', { v: f0(thr) }) }, ' ⚠'));
@@ -1115,7 +1158,7 @@
     const ul = document.getElementById('leyenda');
     ul.replaceChildren(...models.map((m) => {
       const b = el('button', { type: 'button', 'aria-pressed': String(!hidden.has(m.name)) });
-      b.append(swatch(m), m.name);
+      b.append(swatch(m), logo(m.name), m.name);
       b.addEventListener('click', () => {
         if (hidden.has(m.name)) hidden.delete(m.name); else hidden.add(m.name);
         b.setAttribute('aria-pressed', String(!hidden.has(m.name)));
@@ -1211,7 +1254,7 @@
     const temps = (m) => DEPTHS.map((d) => m.temp[d]).filter((v) => v != null);
     document.getElementById('tabla-en').replaceChildren(...sorted.map((m) => {
       const tr = el('tr');
-      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name);
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, logo(m.name), m.name);
       tr.appendChild(name);
       [m.vram[0], m.vram[16384]].forEach((v) => {
         const c = el('td', null, v == null ? '—' : f2(v));
@@ -1308,7 +1351,7 @@
     filas.sort((a, b) => (fiable(b.q.mmlu) ? +b.q.mmlu.score : -1) - (fiable(a.q.mmlu) ? +a.q.mmlu.score : -1));
     document.getElementById('tabla-q').replaceChildren(...filas.map((f) => {
       const tr = el('tr');
-      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, f.name);
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, logo(f.name), f.name);
       tr.append(name, el('td', null, f.quant || '—'));
       TESTS.forEach((k) => {
         const r = f.q[k];
@@ -1341,7 +1384,7 @@
     filas.sort((a, b) => gpqa(b) - gpqa(a) || Object.keys(b.p).length - Object.keys(a.p).length);
     document.getElementById('tabla-pub').replaceChildren(...filas.map((f) => {
       const tr = el('tr');
-      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, f.name);
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = f.color; name.append(dot, logo(f.name), f.name);
       tr.appendChild(name);
       PUB_TESTS.forEach((k) => {
         const r = f.p[k];
@@ -1502,7 +1545,7 @@
     const sorted = srvModels.slice().sort((a, b) => (b.tot[USERS[USERS.length - 1]] ?? -1) - (a.tot[USERS[USERS.length - 1]] ?? -1));
     document.getElementById('tabla-srv').replaceChildren(...sorted.map((m) => {
       const tr = el('tr');
-      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name);
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, logo(m.name), m.name);
       tr.appendChild(name);
       cols.forEach(([fn, fmt], i) => {
         const v = fn(m);
@@ -1540,7 +1583,7 @@
     const sorted = lista.slice().sort((a, b) => hasta(b) - hasta(a) || (b.tg[hasta(b)] ?? 0) - (a.tg[hasta(a)] ?? 0));
     document.getElementById('tabla-long').replaceChildren(...sorted.map((m) => {
       const tr = el('tr');
-      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name);
+      const name = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, logo(m.name), m.name);
       tr.appendChild(name);
       cols.forEach(([fn, fmt], i) => {
         const v = fn(m);
@@ -1613,7 +1656,7 @@
       m.tipos.forEach((o, i) => {
         const tr = el('tr');
         const name = el('td');
-        if (i === 0) { const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name); }
+        if (i === 0) { const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, logo(m.name), m.name); }
         tr.append(name, el('td', null, o.kv));
         const celda = (v, fmt, k) => {
           const base = ref && o !== ref ? ref[k] : null;
@@ -1670,7 +1713,7 @@
       m.metodos.forEach((o, i) => {
         const tr = el('tr');
         const name = el('td');
-        if (i === 0) { const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, m.name); }
+        if (i === 0) { const dot = el('span', { class: 'dot' }); dot.style.background = m.color; name.append(dot, logo(m.name), m.name); }
         const met = el('td', null, t('m_' + o.sp));
         if (o.draft) met.appendChild(el('span', { class: 'muted' }, ' · ' + nombreBorrador(o.draft)));
         tr.append(name, met);
@@ -1836,7 +1879,7 @@
     const orden = names.slice().sort((a, b) => ((metricas[0].f(por[otros[0].id][b]) ?? -1) - (metricas[0].f(por[otros[0].id][a]) ?? -1)));
     document.getElementById('comp-body').replaceChildren(...orden.map((n) => {
       const tr = el('tr');
-      const td = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = style[n].color; td.append(dot, n); tr.appendChild(td);
+      const td = el('td'); const dot = el('span', { class: 'dot' }); dot.style.background = style[n].color; td.append(dot, logo(n), n); tr.appendChild(td);
       metricas.forEach((mt) => {
         equipos.forEach((e) => { const v = mt.f(por[e.id][n]); tr.appendChild(el('td', null, v == null ? '—' : f2(v))); });
         otros.forEach((e) => {
@@ -2025,7 +2068,8 @@
       const barra = el('span', { class: 'rk-bar' }); barra.style.width = Math.max(4, Math.round(80 * x.med / tope)) + 'px';
       med.append(barra, el('b', null, f1(x.med)));
       pc.append(enServidor && m.uid ? enlace('/m/' + m.uid, td(m.name || m.id)) : td(m.name || m.id));
-      tr.append(el('td', null, x.combo), med, el('td', { class: 'rk-num' }, f1(x.top[1].tg)), pc, el('td', { class: 'rk-num' }, String(x.n)));
+      const mod = el('td'); mod.append(logo(x.combo), x.combo);
+      tr.append(mod, med, el('td', { class: 'rk-num' }, f1(x.top[1].tg)), pc, el('td', { class: 'rk-num' }, String(x.n)));
       return tr;
     });
     const p = el('p', { class: 'sub' });
@@ -2061,7 +2105,7 @@
       const u = new URL(location.href); u.searchParams.set('model', rkCombo); history.replaceState(null, '', u);
       renderVista();
     });
-    const lab = el('label', null, t('rk_model')); lab.appendChild(sel);
+    const lab = el('label', null, t('rk_model') + ' '); lab.append(logo(rkCombo), sel);
     const pcs = new Map(vistaDatos.pcs.map((x) => [x.uid, x]));
     const conApi = pcs.size > 0;
     const res = mejor.get(rkCombo);

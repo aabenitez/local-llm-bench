@@ -81,6 +81,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/machine_from_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
 | `tools/test_*.py` | Tests for the tools, with sample outputs from every backend (run on GitHub on Linux and Windows) |
 | `CONTRIBUTING.md` | How to share results and contribute |
+| `THIRD_PARTY_NOTICES.md` | License of the model makers' logos and trademark notice |
 | `LICENSE` / `LICENSE-DATA` | Licenses: MIT for the code, CC BY 4.0 for the data |
 | `index.html` | Page with tables and charts from `data/` (GitHub Pages) |
 | `server/` | Everyday server with every model and a model picker in the chat (`models.ini`, `run.bat`, `download-models.bat` and their `.sh` versions) |
