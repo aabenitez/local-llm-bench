@@ -98,3 +98,8 @@ qwen3-vl-32b-thinking-q4 | Qwen/Qwen3-VL-32B-Thinking-GGUF:Q4_K_M | Qwen/Qwen3-V
 #  UD-IQ4_XS is 29.8 GiB in 2 parts, but on a 3090 it fits whole with 16k of context
 #  (peak 19.5 GiB; --tune-moe found --n-cpu-moe 0). Also understands images.
 qwen4-35b-iq4    | unsloth/Qwen4-35B-A3B-GGUF:UD-IQ4_XS             | Qwen/Qwen4-35B-A3B                          | 32768 | 32 | --no-mmproj
+
+# --- Sage-A1.5 (October 2026) ---------------------------------------------------
+#  Sage-A1.5 (InternScience, Apache 2.0): MoE with 3B active, trained for agents on top of
+#  Qwen3.6-35B-A3B (same architecture and size). IQ4_XS is 17.9 GiB; also understands images.
+sage-a1.5-iq4    | mradermacher/Sage-A1.5-i1-GGUF:IQ4_XS            | InternScience/Sage-A1.5                     | 32768 | 32 | --no-mmproj
