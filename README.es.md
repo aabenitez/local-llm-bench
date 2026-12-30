@@ -80,6 +80,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
 | `tools/test_*.py` | Pruebas de las herramientas, con salidas de ejemplo de cada backend (GitHub las corre en Linux y Windows) |
 | `CONTRIBUTING.md` | Cómo compartir resultados y contribuir |
+| `THIRD_PARTY_NOTICES.md` | Licencia de los logos de los fabricantes de modelos y aviso de marcas |
 | `LICENSE` / `LICENSE-DATA` | Licencias: MIT para el código, CC BY 4.0 para los datos |
 | `index.html` | Página con tablas y gráficos de `data/` (GitHub Pages) |
 | `server/` | Servidor diario con todos los modelos y selector en el chat (`models.ini`, `run.bat`, `download-models.bat` y sus versiones `.sh`) |
