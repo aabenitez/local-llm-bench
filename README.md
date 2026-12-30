@@ -281,7 +281,8 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 ### 10. Public results server (in progress)
 
 A results server, run separately on a VPS, where each upload is a **run** with a short id assigned by the server
-(`/r/a7Kx92Qe`) and each PC has its history (`/m/<uid>`); this same page shows both. Publishing is always
+(`/r/a7Kx92Qe`), each PC has its history (`/m/<uid>`) and each graphics card or processor has a page with everything
+measured on it (`/gpu/nvidia-geforce-rtx-3090`, `/cpu/<name>`); this same page shows them all. Publishing is always
 **optional**: nothing is sent unless you choose to.
 
 ```bash
