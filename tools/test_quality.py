@@ -2,12 +2,15 @@
 
 Correr:  python -m unittest discover -s tools -v
 """
+import contextlib
+import io
 import json
 import shutil
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
@@ -102,6 +105,42 @@ class Archivo(unittest.TestCase):
         doc["results"][3]["score"] = 8.0
         self.assertEqual(q.marcar_no_fiables(doc), [])
         self.assertFalse(any("unreliable" in r for r in doc["results"]))
+
+    def test_sin_soporte_en_llama_cpp(self):
+        """Una prueba que llama.cpp no puede correr se anota sin puntaje, con el motivo, y no cuenta como error."""
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        (tmp / "exe").write_text("")
+        (tmp / "models.txt").write_text("qwen4-35b-iq4 | org/X-GGUF:UD-IQ4_XS | x | 32768 | 32 |\n", encoding="utf-8")
+
+        def correr(cmd, ruta_out, ruta_err):
+            ruta_out.write_text("")
+            ruta_err.write_text('GGML_ASSERT(x && "PLE n-gram embeddings ' + q.ERROR_SIN_SOPORTE + '") failed')
+            return 3, ""
+        argv = ["quality.py", "--perplexity", str(tmp / "exe"), "--models", str(tmp / "models.txt"), "--only", "qwen4-35b-iq4",
+                "--tests", "mmlu,arc", "--data", str(tmp)]
+        with mock.patch.object(q, "RAIZ", tmp), mock.patch.object(q, "correr", correr), mock.patch.object(q, "preparar_datos", return_value=tmp), \
+                mock.patch.object(q, "ruta_gguf", return_value=Path("X-UD-IQ4_XS.gguf")), mock.patch.object(q.sb, "version_server", return_value="b1"), \
+                mock.patch.object(q.medir, "actualizar_indice"), mock.patch.object(sys, "argv", argv), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(q.main(), 0)
+        doc = q.leer_calidad(tmp / "quality.json")
+        self.assertEqual([(r["test"], r["score"], r["unreliable"], r["note"]) for r in doc["results"]],
+                         [(p, None, True, q.NOTA_SIN_SOPORTE) for p in ("mmlu", "arc")])
+        q.marcar_no_fiables(doc)                                     # no borra el motivo
+        self.assertTrue(all(r["note"] == q.NOTA_SIN_SOPORTE for r in doc["results"]))
+        errores = []
+        self.assertEqual((len(gi.cargar_calidad(tmp / "quality.json", errores)), errores), (2, []))
+        del doc["results"][0]["note"]
+        (tmp / "quality.json").write_text(q.volcar_calidad(doc), encoding="utf-8")
+        gi.cargar_calidad(tmp / "quality.json", errores)
+        self.assertEqual(len(errores), 1)                            # sin puntaje hay que decir por que
+
+    def test_notas_traducidas(self):
+        trad = json.loads((q.RAIZ / "data" / "translations.json").read_text(encoding="utf-8"))
+        for idioma, textos in trad.items():
+            for nota in (q.NOTA_NO_FIABLE, q.NOTA_SIN_SOPORTE):
+                self.assertIn(nota, textos, idioma)
 
     def test_indice_y_validacion(self):
         tmp = Path(tempfile.mkdtemp())

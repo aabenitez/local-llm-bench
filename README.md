@@ -259,6 +259,8 @@ python tools/quality.py --tests mmlu,arc --force   # measure again
 The test files (about 13.5 MB) are downloaded the first time to `results/datasets/` and checked with SHA256.
 These are multiple-choice tests scored with the model's probabilities, designed for base models: for instruct or
 thinking models they are a general indicator, and they are most useful to compare quantizations of the same model.
+If llama.cpp cannot run a test with a model's architecture yet (as with Qwen4-35B-A3B), it is noted without a score and the page says
+why; with a newer llama.cpp, `--force` tries it again.
 The page shows them in **Answer quality**, with a **speed vs. quality** chart for the selected machine that marks
 the frontier: the models that no other beats in both at once. A 7B model takes about 2 minutes on an RTX 3090.
 
@@ -336,6 +338,14 @@ pick your card or its VRAM and it shows which models fit with 16k of context, wi
 the VRAM it used leaves 1 GiB free, or if it was already measured on that card. Quality is the average of HellaSwag, Winogrande,
 MMLU and ARC-C; ties within the margin of error go to the fastest. For the best balance, doubling the speed is worth 5 points of
 quality. For a card with no measurements, the speeds of the most measured one are shown as a reference, and labeled so.
+
+**Side-by-side comparison** ([`/?vs=`](https://localllmbench.io/?vs=), also on [GitHub Pages](https://aabenitez.github.io/local-llm-bench/?vs=)):
+pick two cards or two machines and it shows how many times faster one is than the other, with a per-model breakdown of generation, prompt
+reading, efficiency, power and VRAM. Only models measured on both with the same quantization count; the summary is the geometric mean,
+and a difference below 3 % is a tie. The address keeps the comparison, so it can be shared.
+
+**CSV.** Every table on the page has a **Download CSV** link, ready for a spreadsheet: numbers come without units or thousands separators,
+and with the decimal separator of the chosen language.
 
 The default server is **https://localllmbench.io** (see the [PC ranking](https://localllmbench.io/machines)); another
 address goes in `--results-server` / `--server` or in the `LLM_BENCH_SERVER` variable, and `LLM_BENCH_SERVER=off` turns the

@@ -148,6 +148,8 @@ def cargar_calidad(ruta, errores):
         for c in ("score", "stderr", "tasks", "budget", "tokens", "blank", "cut"):
             if r.get(c) is not None and (isinstance(r[c], bool) or not isinstance(r[c], (int, float))):
                 errores.append(f"{w}: '{c}' must be a number")
+        if "score" in r and r["score"] is None and not (r.get("unreliable") and r.get("note")):
+            errores.append(f"{w}: a result without a score needs 'unreliable' and a 'note' with the reason")
         if r.get("id") in ids:
             errores.append(f"{w}: duplicate id {r.get('id')}")
         ids.add(r.get("id"))

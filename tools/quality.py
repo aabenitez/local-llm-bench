@@ -74,6 +74,9 @@ PRUEBAS = {
 PPL_NO_FIABLE = 1000    # con texto plano, algunos modelos de chat contestan en su formato (ej. Gemma-4-26B-A4B)
 NOTA_NO_FIABLE = ("Con texto plano contesta con su formato de chat, así que estas pruebas no lo pueden medir "
                   "(su perplejidad dio más de 1000).")
+# llama.cpp corta las pruebas de opciones en los modelos con embeddings n-gram por capa (ej. Qwen4-35B-A3B)
+ERROR_SIN_SOPORTE = "do not support tokens shared by multiple sequences"
+NOTA_SIN_SOPORTE = "llama.cpp todavía no puede correr esta prueba con la arquitectura de este modelo."
 SIN_AVANCE_S = 180      # sin salida nueva durante este tiempo: se corta (llama-perplexity a veces se cuelga)
 MAX_S = 3600
 
@@ -194,8 +197,10 @@ def marcar_no_fiables(doc):
 
     Pasa con modelos tan entrenados en su formato de chat que, ante texto plano, contestan con ese formato;
     estas pruebas comparan como continua el texto, asi que los porcentajes tambien salen cerca del azar."""
-    rotos = {r["repo"] for r in doc["results"] if r["test"] == "ppl" and r["score"] > PPL_NO_FIABLE}
+    rotos = {r["repo"] for r in doc["results"] if r["test"] == "ppl" and (r["score"] or 0) > PPL_NO_FIABLE}
     for r in doc["results"]:
+        if r["score"] is None:               # no se pudo medir: la marca y su motivo quedan
+            continue
         if r["test"] == "mmlu_pro":          # contesta en su formato de chat (tools/mmlu_pro.py): esto no le afecta
             continue
         if r["repo"] in rotos:
@@ -268,7 +273,7 @@ def main():
     build = sb.version_server(exe)
     salida = RAIZ / "results" / "quality" / f"{dt.datetime.now():%Y%m%d_%H%M%S}"
     salida.mkdir(parents=True, exist_ok=True)
-    ok = fallos = 0
+    ok = fallos = sin_soporte = 0
     for m in lista:
         pendientes = [p for p in pruebas if a.force or f"{m['repo']}:{p}" not in hechos]
         if not pendientes:
@@ -291,16 +296,23 @@ def main():
             codigo, motivo = correr(cmd, salida / f"{m['nombre']}.{p}.out", salida / f"{m['nombre']}.{p}.err")
             res = leer_resultado(p, (salida / f"{m['nombre']}.{p}.out").read_text(encoding="utf-8", errors="replace"),
                                  (salida / f"{m['nombre']}.{p}.err").read_text(encoding="utf-8", errors="replace"))
+            fila = {"id": f"{m['repo']}:{p}", "model": visible, "quant": cuant, "repo": m["repo"], "test": p, "score": None, "stderr": None,
+                    "unit": unidad, "tasks": None, "build": build, "date": dt.date.today().isoformat(), "args": " ".join(args_modelo(m["extra"]))}
+            if not res and ERROR_SIN_SOPORTE in (salida / f"{m['nombre']}.{p}.err").read_text(encoding="utf-8", errors="replace"):
+                # Se anota sin puntaje, asi la pagina dice por que falta. Con --force se vuelve a probar (con otra version)
+                medir.aviso(f"{p}: llama.cpp cannot run it with this model's architecture yet; noted without a score.")
+                sumar_resultado(doc, dict(fila, unreliable=True, note=NOTA_SIN_SOPORTE))
+                sin_soporte += 1
+                if not a.no_save:
+                    ruta_calidad.write_text(volcar_calidad(doc), encoding="utf-8", newline="\n")
+                continue
             if codigo != 0 or not res:
                 medir.error(f"{p} failed ({motivo or f'exit code {codigo}'}); see {salida / (m['nombre'] + '.' + p + '.err')}")
                 fallos += 1
                 continue
             puntaje, err, tareas = res
             medir.log(f"{p:11} {puntaje:.2f}{'' if unidad == 'ppl' else ' %'} +/- {err:.2f}  ({tareas} tasks, {time.time() - t0:.0f} s)")
-            fila = {"id": f"{m['repo']}:{p}", "model": visible, "quant": cuant, "repo": m["repo"], "test": p,
-                    "score": round(puntaje, 4), "stderr": round(err, 4), "unit": unidad, "tasks": tareas,
-                    "build": build, "date": dt.date.today().isoformat(), "args": " ".join(args_modelo(m["extra"]))}
-            sumar_resultado(doc, fila)
+            sumar_resultado(doc, dict(fila, score=round(puntaje, 4), stderr=round(err, 4), tasks=tareas))
             ok += 1
             if m["repo"] in marcar_no_fiables(doc):
                 medir.aviso(f"{visible}: perplexity over {PPL_NO_FIABLE}; its results are marked as unreliable "
@@ -308,9 +320,9 @@ def main():
             if not a.no_save:
                 ruta_calidad.write_text(volcar_calidad(doc), encoding="utf-8", newline="\n")
     print()
-    if not a.no_save and ok:
+    if not a.no_save and (ok or sin_soporte):
         medir.actualizar_indice(Path(a.data), True)
-    medir.log(f"Done: {ok} results, {fallos} failed. Logs in {salida}")
+    medir.log(f"Done: {ok} results, {fallos} failed" + (f", {sin_soporte} not supported by llama.cpp" if sin_soporte else "") + f". Logs in {salida}")
     return 0 if fallos == 0 else 2
 
 
