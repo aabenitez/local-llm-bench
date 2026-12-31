@@ -75,6 +75,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `tools/publish.py` | Publica una medición en el servidor público de resultados, después de mostrar qué se envía y preguntar |
 | `tools/moe_tune.py` | Busca el mejor `--n-cpu-moe` de los modelos MoE híbridos en cada equipo (`measure.py --tune-moe`) |
 | `tools/checks.py` | Controles del equipo antes de medir: velocidad de la RAM (EXPO/XMP), plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia y enlace PCIe (NVIDIA; en Linux también AMD con `amdgpu`: temperatura, memoria en uso y uso de la GPU) |
+| `tools/hw_detail.py` | Más datos de hardware para la ficha (núcleos, caché L3, tipo de RAM, límite de potencia de la GPU, enlace PCIe, bus de memoria). `--update` los agrega a un equipo ya medido |
 | `tools/quality.py` | Calidad de las respuestas por modelo y cuantización (HellaSwag, Winogrande, MMLU, ARC, perplejidad) con `llama-perplexity`, guardada en `data/quality.json` |
 | `tools/hub.py` | Central de resultados en tu red: una PC sirve la página y recibe los resultados de las demás, sin git |
 | `tools/machine_from_issue.py` | Convierte un issue "Agregar mi equipo" en el archivo del equipo y un pull request (lo usa una GitHub Action) |
@@ -331,6 +332,15 @@ Detalles en [CONTRIBUTING.md](CONTRIBUTING.md#español).
 `measure.py` detecta las GPUs con `llama-bench --list-devices`, así que no depende de herramientas del fabricante.
 En Linux, la velocidad de la RAM necesita `dmidecode` con permisos de root; sin eso queda en blanco, y se puede agregar a mano
 en `hardware.ram_mts` del archivo del equipo (se conserva en las corridas siguientes).
+
+La ficha también guarda núcleos, hilos y caché L3 del procesador, tipo y cantidad de módulos de RAM, y de cada placa NVIDIA
+su límite de potencia, enlace PCIe y ancho del bus de memoria (AMD en Linux: solo el límite de potencia). Lo que el sistema no
+informa se omite, y no se leen números de serie. Para agregarlos a una PC ya medida, sin volver a medir:
+
+```
+python tools/hw_detail.py --update data/machines/<equipo>.json
+python tools/build_index.py
+```
 
 ## Qué mide y qué genera
 

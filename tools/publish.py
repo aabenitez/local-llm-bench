@@ -78,8 +78,16 @@ def resumen(doc):
     modelos = sorted({f.get("model") for f in filas if f.get("model")})
     hw = m.get("hardware") or {}
     gpus = ", ".join(g.get("name", "?") for g in hw.get("gpus") or []) or "-"
+    # Los datos extra de la ficha (tools/hw_detail.py), para que se vea todo lo que se envia
+    det = [f"{hw[k]} {txt}".strip() for k, txt in (("cpu_cores", "cores"), ("cpu_threads", "threads"), ("cpu_l3_mb", "MB L3"),
+                                                   ("ram_type", ""), ("ram_modules", "RAM modules")) if hw.get(k)]
+    for g in hw.get("gpus") or []:
+        det += [f"{g['power_limit_w']} W limit"] if g.get("power_limit_w") else []
+        det += [f"PCIe {g['pcie_gen']}.0 x{g['pcie_width']}"] if g.get("pcie_gen") and g.get("pcie_width") else []
+        det += [f"{g['mem_bus_bits']}-bit memory bus"] if g.get("mem_bus_bits") else []
     lineas = [f"  Machine: {m.get('name', m.get('id', '?'))}",
               f"  Hardware: {hw.get('cpu', '?')} / {gpus} / {hw.get('ram_gb', '?')} GB RAM / {hw.get('os', '?')}",
+              *([f"  Details: {', '.join(det)}"] if det else []),
               f"  Models ({len(modelos)}): " + (", ".join(modelos[:6]) + (f" and {len(modelos) - 6} more" if len(modelos) > 6 else "")),
               f"  Measurements: {len(filas)}",
               f"  PC uid: {m.get('uid', '(none)')} (random, says nothing about you)"]

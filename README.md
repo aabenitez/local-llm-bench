@@ -76,6 +76,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/publish.py` | Publishes a run on the public results server, after showing what is sent and asking |
 | `tools/moe_tune.py` | Finds the best `--n-cpu-moe` for hybrid MoE models on each machine (`measure.py --tune-moe`) |
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
+| `tools/hw_detail.py` | Extra hardware details for the machine card (cores, L3 cache, RAM type, GPU power limit, PCIe link, memory bus). `--update` adds them to a machine already measured |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
 | `tools/machine_from_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
@@ -330,6 +331,15 @@ Details in [CONTRIBUTING.md](CONTRIBUTING.md).
 `measure.py` detects the GPUs with `llama-bench --list-devices`, so it doesn't depend on vendor tools.
 On Linux, RAM speed needs `dmidecode` with root permissions; without it, the speed is left blank and can be added by hand
 to `hardware.ram_mts` in the machine file (it is kept on later runs).
+
+The card also saves CPU cores, threads and L3 cache, RAM type and modules, and for each NVIDIA card its power limit, PCIe
+link and memory bus width (AMD on Linux: only the power limit). What the system does not report is left out, and no serial numbers are
+read. To add them to a PC you already measured, without measuring again:
+
+```
+python tools/hw_detail.py --update data/machines/<machine>.json
+python tools/build_index.py
+```
 
 ## What it measures and generates
 
