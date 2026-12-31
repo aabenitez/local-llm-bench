@@ -344,6 +344,12 @@ pick two cards or two machines and it shows how many times faster one is than th
 reading, efficiency, power and VRAM. Only models measured on both with the same quantization count; the summary is the geometric mean,
 and a difference below 3 % is a tie. The address keeps the comparison, so it can be shared.
 
+**Statistics by card** (only on the server): each card's page shows how all the uploaded runs are distributed, and each run's or PC's page
+shows where yours stands ("performs at 97 % of a typical RTX 3090"). Each speed is divided by the median of that card with the same
+model, so runs with different models can be compared. Every upload counts, even several from the same PC; the low, typical and high
+values (percentiles 5, 50 and 95) appear from 5 runs on. The [ranking](https://localllmbench.io/machines) shows the median of each card
+first.
+
 **CSV.** Every table on the page has a **Download CSV** link, ready for a spreadsheet: numbers come without units or thousands separators,
 and with the decimal separator of the chosen language.
 
