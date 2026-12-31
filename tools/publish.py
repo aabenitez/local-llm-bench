@@ -20,7 +20,9 @@ import argparse
 import json
 import os
 import re
+import ssl
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -94,6 +96,42 @@ def resumen(doc):
     return "\n".join(lineas)
 
 
+def vencido(der, ahora=None):
+    """True si el certificado (DER) ya vencio. Si no se puede saber, False: decide la verificacion de siempre."""
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    try:
+        ctx.load_verify_locations(cadata=der)
+        return any(ssl.cert_time_to_seconds(c["notAfter"]) < (ahora or time.time()) for c in ctx.get_ca_certs())
+    except (ssl.SSLError, ValueError, KeyError):
+        return False
+
+
+def contexto_tls(enumerar=getattr(ssl, "enum_certificates", None)):
+    """Contexto TLS con la verificacion completa. En Windows, sin los certificados vencidos de su almacen: a veces guarda
+    la copia vieja de un intermedio, y Python la usa en lugar de la vigente que manda el sitio ("certificate has expired")."""
+    ctx = ssl.create_default_context()
+    if not enumerar:
+        return ctx
+    limpio = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)        # exige certificado valido y que coincida el nombre
+    limpio.verify_flags = ctx.verify_flags
+    limpio.set_default_verify_paths()                       # respeta SSL_CERT_FILE, como el contexto normal
+    cargados = 0
+    for almacen in ("CA", "ROOT"):
+        try:
+            certs = enumerar(almacen)
+        except OSError:
+            continue
+        for der, tipo, usos in certs:
+            if tipo != "x509_asn" or not (usos is True or ssl.Purpose.SERVER_AUTH.oid in usos) or vencido(der):
+                continue
+            try:
+                limpio.load_verify_locations(cadata=der)
+                cargados += 1
+            except ssl.SSLError:
+                pass
+    return limpio if cargados else ctx
+
+
 def enviar(doc, servidor, token=None, timeout=60):
     """POST /api/runs. Devuelve (codigo HTTP, respuesta). Codigo 0: no se pudo conectar."""
     req = urllib.request.Request(normalizar(servidor) + "/api/runs", method="POST",
@@ -102,7 +140,8 @@ def enviar(doc, servidor, token=None, timeout=60):
     if token:
         req.add_header("Authorization", "Bearer " + token)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        tls = contexto_tls() if req.type == "https" else None
+        with urllib.request.urlopen(req, timeout=timeout, context=tls) as r:
             return r.status, json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         try:
