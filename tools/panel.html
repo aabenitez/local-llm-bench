@@ -644,7 +644,10 @@ function pintarEstado(e) {
     if (e.stopped) msg.append(el("div", { class: "aviso", text: t("stopped") }));
     if (e.done) {                            // con MMLU-Pro detenida a la mitad, la velocidad igual se puede compartir
       const d = e.done, ok = el("div", { class: "listo" }, t("done", d.ok, d.failed, d.skipped) + (d.saved ? t("done_saved") : "") + " ");
-      if (d.saved) ok.append(el("a", { href: "/index.html", target: "_blank", text: t("see") }));
+      if (d.saved) {                          // en el equipo recien medido, no en el que trae el repo con mas modelos
+        const eq = ((d.share || [])[0] || {}).machine || (info && info.hardware && info.hardware.machine);
+        ok.append(el("a", { href: "/index.html" + (eq ? "#machine=" + encodeURIComponent(eq) : ""), target: "_blank", text: t("see") }));
+      }
       msg.append(ok);
       (d.share || []).forEach((c, i) => {
         if (!c.fits) { msg.append(el("div", { class: "aviso", text: t("share_big", c.chars.toLocaleString(lang)) })); return; }

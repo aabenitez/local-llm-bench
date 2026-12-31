@@ -27,6 +27,8 @@ The results page is live at [localllmbench.io](https://localllmbench.io) and on 
 |---|---|---|
 | <a href="docs/img/guide-en.png"><img src="docs/img/guide-en.png" alt="Which model should I use?" width="250"></a> | <a href="docs/img/quality-en.png"><img src="docs/img/quality-en.png" alt="Answer quality" width="250"></a> | <a href="docs/img/panel-en.png"><img src="docs/img/panel-en.png" alt="Control panel (runs on your PC)" width="250"></a> |
 
+**To add your PC**, follow the steps at [localllmbench.io/#join](https://localllmbench.io/#join) (Windows, Linux and macOS).
+
 Click an image to enlarge it. Screenshots from December 31, 2026, with real measurements; the site may have newer ones.
 
 ## Goal
@@ -345,8 +347,8 @@ reading, efficiency, power and VRAM. Only models measured on both with the same 
 and a difference below 3 % is a tie. The address keeps the comparison, so it can be shared.
 
 **Home page.** It opens on the PC with the most models measured (on a tie, the oldest), so a new upload does not change it. The buttons
-choose between that one and the 5 latest different PCs, with a link to see them all. **Latest runs** (only on the server) lists the newest
-run of those 5 PCs, and the latest 20 with "Show more". **Comparison between graphics cards** has one column per card, with the median of
+choose between that one and the 5 latest different PCs, with a link to see them all. **Latest runs** (only on the server) lists the 10
+newest, even if they are from the same PC. **Comparison between graphics cards** has one column per card, with the median of
 the PCs that have it, instead of one per PC. PCs with the same name are told apart by the first 4 characters of their uid.
 
 **Statistics by card** (only on the server): each card's page shows how all the uploaded runs are distributed, and each run's or PC's page

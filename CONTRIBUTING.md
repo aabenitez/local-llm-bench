@@ -6,6 +6,9 @@ Every machine adds value: desktops, laptops, mini PCs, Macs, servers, any GPU or
 
 ## Share your results
 
+The shortest way, step by step for Windows, Linux and macOS: [Add your PC](https://localllmbench.io/#join). It uses the control panel
+(`tools/panel.py`), and its *Publish on the server* button sends the results only if you accept. To add them to this repo instead:
+
 1. Get [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) for your platform (it includes `llama-bench`) and Python 3.8+.
 2. Clone or download this repo and run:
 
@@ -48,6 +51,9 @@ python tools/build_index.py --check
 Cada equipo suma: PCs de escritorio, notebooks, mini PCs, Macs, servidores, cualquier GPU o solo CPU.
 
 ### Compartir tus resultados
+
+Lo más corto, paso a paso para Windows, Linux y macOS: [Sumá tu PC](https://localllmbench.io/#join). Usa el panel de control
+(`tools/panel.py`), y su botón *Publicar en el servidor* manda los resultados solo si aceptás. Para sumarlos a este repo:
 
 1. Bajá [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) para tu sistema (incluye `llama-bench`) y tené Python 3.8 o más nuevo.
 2. Cloná o descargá este repo y corré:

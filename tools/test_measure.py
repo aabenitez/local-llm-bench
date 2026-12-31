@@ -7,14 +7,32 @@ cada maquina (CUDA, Vulkan, ROCm, Metal, SYCL, 2 GPUs, solo CPU).
 Correr:  python -m unittest discover -s tools -v
 """
 import json
+import os
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import measure as medir  # noqa: E402
+
+class BuscarBench(unittest.TestCase):
+    def test_en_la_carpeta_del_kit(self):
+        """llama.cpp descomprimido dentro del repo, suelto o con su propia carpeta adentro, sin nada en el PATH."""
+        exe = "llama-bench.exe" if os.name == "nt" else "llama-bench"
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(medir, "RAIZ", Path(d)), \
+                mock.patch.object(medir.shutil, "which", return_value=None), mock.patch.dict(os.environ):
+            for v in ("LLAMA_BENCH", "LLAMA_DIR"):
+                os.environ.pop(v, None)
+            self.assertIsNone(medir.buscar_bench())
+            for carpeta in (Path(d) / "llama.cpp" / "llama-b13805-bin", Path(d) / "llama.cpp"):       # la suelta tiene prioridad
+                carpeta.mkdir(parents=True, exist_ok=True)
+                (carpeta / exe).write_bytes(b"")
+                self.assertEqual(Path(medir.buscar_bench()), (carpeta / exe).resolve())
+
 
 CABECERA = """ggml_cuda_init: found 2 CUDA devices:
 load_backend: loaded CPU backend from libggml-cpu.so

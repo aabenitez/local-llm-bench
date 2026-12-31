@@ -24,7 +24,8 @@ command, and shows the results of every machine on a page with tables and charts
 
 1. **llama.cpp** with your GPU's backend. It must include `llama-bench` (and `llama-server` for the everyday server).
    - Windows with NVIDIA: download `llama-*-bin-win-cuda-*.zip` (and the `cudart` zip) from
-     [releases](https://github.com/ggml-org/llama.cpp/releases), extract both into the same folder and add it to the PATH.
+     [releases](https://github.com/ggml-org/llama.cpp/releases), extract both into the same folder and add it to the PATH,
+     or into a `llama.cpp` folder inside this repo. Use a release named `bNNNN`: the one marked *Latest* has no programs to download.
      With AMD or Intel on Windows, use the `vulkan` zip.
    - Linux: download the release for your GPU or build it, for example with `cmake -B build -DGGML_CUDA=ON && cmake --build build -j`
      (`-DGGML_VULKAN=ON` or `-DGGML_HIP=ON` for AMD). Then add `build/bin` to the PATH.
