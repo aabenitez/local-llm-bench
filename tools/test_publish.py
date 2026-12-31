@@ -1,9 +1,11 @@
 """Pruebas de tools/publish.py y de la publicacion opcional desde measure.py y el panel."""
 import argparse
+import base64
 import io
 import json
 import os
 import shutil
+import ssl
 import sys
 import tempfile
 import threading
@@ -55,6 +57,54 @@ class FalsoServidor(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(b)))
         self.end_headers()
         self.wfile.write(b)
+
+
+# Dos certificados de prueba (la clave no se guardo): uno vencio en 2001 y el otro vence en 2126
+VENCIDO = base64.b64decode(
+    "MIIBZjCCAQygAwIBAgIUC/AAagc+w2/OM7nTcBHClRzMz0kwCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOUHJ1ZWJhIHZlbmNpZGEwHhcNMDAwMTAx"
+    "MDAwMDAwWhcNMDEwMTAxMDAwMDAwWjAZMRcwFQYDVQQDDA5QcnVlYmEgdmVuY2lkYTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABIT42LT4zgr3"
+    "iOvOsgQUcZ23++c/G0B3m4OpMfopYNCfcTHdgiLfOWrBe9nhNM+RwXwQq9Osnw7UTkufGU0w5aijMjAwMB0GA1UdDgQWBBQDoJJ+clB5VtJIIXjv"
+    "+hmPGfr5fzAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIHyMkroUfgnQYCCPUHrObwn3yRCyNOJ8dVOl2tMJksiUAiEA0Pdw2Ka1"
+    "Y4v2FebYs3kTJ3UeuGkkgnAgOfm/jLfcCZQ=")
+VIGENTE = base64.b64decode(
+    "MIIBZzCCAQ6gAwIBAgIUZoBY+eAmXJxYU9ApI0PHYR7Ac6wwCgYIKoZIzj0EAwIwGTEXMBUGA1UEAwwOUHJ1ZWJhIHZpZ2VudGUwIBcNMjYwMTAx"
+    "MDAwMDAwWhgPMjEyNjAxMDEwMDAwMDBaMBkxFzAVBgNVBAMMDlBydWViYSB2aWdlbnRlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEbgND2mjb"
+    "l8kW/mMcF2o2eIqS4aKIdu/a4x/irrzyfFZeS13Dd4c+eMwBSWQaSuQFydId4qPT2++dbxoYSb9bqqMyMDAwHQYDVR0OBBYEFI6+k5Smgc45GAXw"
+    "MNswPHeIF4GzMA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDRwAwRAIgbWE6lSDHJpf4J+oagsjLnnUrO7ZNnO4mWBqejChU6kUCIEcAu65l"
+    "2K6CXc0SG2YFywZVJKTjySdm/Pc6PJx+Ip1o")
+
+
+class Certificados(unittest.TestCase):
+    """El almacen de Windows puede guardar intermedios vencidos: no se usan, y la verificacion sigue completa."""
+
+    @staticmethod
+    def nombres(ctx):
+        return {v for c in ctx.get_ca_certs() for rdn in c["subject"] for k, v in rdn if k == "commonName"}
+
+    def test_descarta_los_vencidos(self):
+        almacen = {"CA": [(VENCIDO, "x509_asn", True), (b"roto", "x509_asn", True), (VIGENTE, "pkcs_7_asn", True)],
+                   "ROOT": [(VIGENTE, "x509_asn", {ssl.Purpose.SERVER_AUTH.oid})]}
+        ctx = pub.contexto_tls(almacen.__getitem__)
+        self.assertIn("Prueba vigente", self.nombres(ctx))
+        self.assertNotIn("Prueba vencida", self.nombres(ctx))
+        self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(ctx.check_hostname)
+        self.assertEqual(ctx.verify_flags, ssl.create_default_context().verify_flags)
+
+    def test_respeta_los_usos_del_certificado(self):
+        ctx = pub.contexto_tls({"CA": [], "ROOT": [(VIGENTE, "x509_asn", {ssl.Purpose.CLIENT_AUTH.oid})]}.__getitem__)
+        self.assertNotIn("Prueba vigente", self.nombres(ctx))        # solo sirve para clientes: no avala a un sitio
+
+    def test_sin_almacen_queda_el_contexto_normal(self):
+        for enumerar in (None, lambda almacen: []):                  # Linux y macOS; o un almacen vacio
+            ctx = pub.contexto_tls(enumerar)
+            self.assertEqual(ctx.verify_mode, ssl.CERT_REQUIRED)
+            self.assertTrue(ctx.check_hostname)
+
+    def test_vencido(self):
+        self.assertTrue(pub.vencido(VENCIDO))
+        self.assertFalse(pub.vencido(VIGENTE))
+        self.assertFalse(pub.vencido(b"roto"))
 
 
 class ConServidor(unittest.TestCase):
