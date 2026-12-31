@@ -93,6 +93,7 @@ class Archivo(unittest.TestCase):
         roto = "org/Chat-GGUF:Q4_K_M"
         doc = {"schema_version": gi.VERSION, "results": [fila("mmlu", 40.0, bien), fila("ppl", 9.0, bien),
                                                          fila("mmlu", 33.0, roto), fila("ppl", 17000.0, roto)]}
+        self.assertEqual(q.marcar_no_fiables(dict(doc, results=[fila("mmlu_pro", 60.0, roto), doc["results"][3]])), [roto])
         self.assertEqual(q.marcar_no_fiables(doc), [roto])
         marcas = {(r["repo"], r["test"]): (r.get("unreliable"), r.get("note")) for r in doc["results"]}
         self.assertEqual(marcas[(roto, "mmlu")], (True, q.NOTA_NO_FIABLE))

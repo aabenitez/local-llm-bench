@@ -90,6 +90,10 @@
   #servidor th, #servidor td { text-align: right; }
   #servidor tr:first-child th:first-child, #servidor td:first-child { text-align: left; }
   #servidor th.grp { text-align: center; border-bottom: 0; }
+  .mpbar { position: relative; width: 140px; height: 8px; border-radius: 4px; background: var(--line); }
+  .mpbar i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 4px; background: var(--muted); }
+  .mpbar b { position: absolute; top: -3px; bottom: -3px; border: solid var(--fg); border-width: 0 1.5px; }
+  .mpbar b::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1.5px solid var(--fg); }
   .h2b { margin-top: 24px; }
   .qdet { margin-top: 14px; }
   td .muted { color: var(--muted); font-size: .85em; }
@@ -206,7 +210,7 @@
         <thead>
           <tr>
             <th data-i18n="th_model">Modelo</th><th data-i18n="th_quant">Cuantización</th>
-            <th>HellaSwag</th><th>Winogrande</th><th>MMLU</th><th>ARC-C</th><th data-i18n="th_ppl">Perplejidad</th>
+            <th>HellaSwag</th><th>Winogrande</th><th>MMLU</th><th id="th-mp" hidden>MMLU-Pro</th><th>ARC-C</th><th data-i18n="th_ppl">Perplejidad</th>
           </tr>
         </thead>
         <tbody id="tabla-q"></tbody>
@@ -226,6 +230,7 @@
         <li><b>HellaSwag</b>: <span data-i18n="q_hs"></span></li>
         <li><b>Winogrande</b>: <span data-i18n="q_wg"></span></li>
         <li><b>MMLU</b>: <span data-i18n="q_mmlu"></span></li>
+        <li id="li-mp" hidden><b>MMLU-Pro</b>: <span data-i18n="q_mmlu_pro"></span></li>
         <li><b>ARC-C</b>: <span data-i18n="q_arc"></span></li>
         <li><b data-i18n="th_ppl">Perplejidad</b>: <span data-i18n="q_ppl"></span></li>
       </ul>
@@ -233,6 +238,24 @@
       <p data-i18n="q_note2"></p>
       <p data-i18n="q_na"></p>
     </details>
+  </section>
+
+  <section class="card" id="mmlupro" hidden>
+    <h2 data-i18n="mp_title">MMLU-Pro</h2>
+    <p class="sub" data-i18n="mp_sub"></p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th data-i18n="th_model">Modelo</th><th data-i18n="th_quant">Cuantización</th>
+            <th data-i18n="mp_score">Aciertos</th><th aria-hidden="true"></th><th data-i18n="mp_n">Preguntas</th>
+            <th id="mp-tok" data-i18n="mp_tok">Tokens por respuesta</th><th id="mp-blank" data-i18n="mp_blank">Sin respuesta</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-mp"></tbody>
+      </table>
+    </div>
+    <p class="sub" id="mp-nota"></p>
   </section>
 
   <section class="card" id="publicados" hidden>
@@ -425,6 +448,7 @@
       q_note1: 'Cómo se califica: el modelo no escribe la respuesta, sino que se compara qué probabilidad le da a cada opción. Por eso los porcentajes, sobre todo en MMLU, salen más bajos que los que publican los fabricantes, que usan otros métodos. Sirven para ordenar modelos entre sí y, sobre todo, para ver cuánto se pierde al cuantizar. Estas pruebas están pensadas para modelos base; en modelos instruct o de razonamiento son un indicador general.',
       q_note2: 'La perplejidad solo se compara entre cuantizaciones del mismo modelo, porque cada modelo usa su propio tokenizador. Además, depende de cuánto texto plano tipo Wikipedia vio el modelo al entrenarse: gpt-oss-20b da cerca de 196 porque fue entrenado casi solo con su propio formato de chat, y eso no significa que responda mal.',
       q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven.',
+      mp_title: "MMLU-Pro: razonando antes de contestar", mp_sub: "Una prueba más difícil que las de arriba: preguntas de 14 materias con hasta diez opciones, y el modelo razona y escribe su respuesta, como en un chat. No depende del equipo, solo del modelo y su cuantización. En verde, el mejor y los que no se distinguen de él por el margen de error.", mp_score: "Aciertos", mp_n: "Preguntas", mp_tok: "Tokens por respuesta", mp_tok_tip: "Promedio de tokens que escribe en cada respuesta, contando el razonamiento", mp_blank: "Sin respuesta", mp_blank_tip: "Respuestas en las que no se reconoció ninguna letra; cuentan como error", mp_note: "Todos los modelos contestan las mismas preguntas, con hasta {b} tokens para razonar; al llegar a ese límite se les pide que respondan. El margen (±) es del 95 %. Con la muestra de 500 preguntas, dos modelos separados por menos de unos 6 puntos pueden ser igual de buenos. Estos porcentajes no son los que publica cada fabricante, que mide a precisión completa y sin ese límite.", q_mmlu_pro: "la versión difícil de MMLU: hasta diez opciones, y el modelo razona y escribe la respuesta en vez de calificarse por probabilidad. No se compara con la columna MMLU. El detalle está en su propia sección.",
       pub_title: 'Puntajes publicados por los fabricantes', pub_sub: 'Lo que cada fabricante informa para su propio modelo a precisión completa, con sus servidores y sus métodos. No se midió acá ni con estas cuantizaciones: es contexto, no se compara con las tablas de arriba. Cada fabricante usa versiones y modos distintos de cada prueba (por ejemplo AIME 2025 o 2026, con o sin razonamiento), así que entre modelos compará con cuidado: pasá el mouse por un valor para ver el nombre exacto de la prueba y el modo. "—": el fabricante no lo publicó.', pub_src: 'Fuente', mode_think: 'con razonamiento', mode_nothink: 'sin razonamiento', mode_high: 'razonamiento alto',
       q_title: 'Calidad de las respuestas',
       th_ppl: 'Perplejidad',
@@ -501,6 +525,7 @@
       q_note1: 'How it is scored: the model does not write the answer; instead, the probability it gives to each option is compared. That is why the percentages, especially for MMLU, are lower than the ones model makers publish, which use other methods. They are useful to rank models against each other and, above all, to see how much quantization costs. These tests are designed for base models; for instruct or thinking models they are a general indicator.',
       q_note2: 'Perplexity is only comparable between quantizations of the same model, because each model has its own tokenizer. It also depends on how much plain Wikipedia-like text the model saw in training: gpt-oss-20b gets about 196 because it was trained almost only on its own chat format, and that does not mean it answers badly.',
       q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it.',
+      mp_title: "MMLU-Pro: reasoning before answering", mp_sub: "A harder test than the ones above: questions from 14 subjects with up to ten options, and the model reasons and writes its answer, as in a chat. It does not depend on the machine, only on the model and its quantization. In green, the best one and those that the margin of error cannot tell apart from it.", mp_score: "Correct", mp_n: "Questions", mp_tok: "Tokens per answer", mp_tok_tip: "Average tokens written per answer, including the reasoning", mp_blank: "No answer", mp_blank_tip: "Answers where no letter was recognized; they count as wrong", mp_note: "Every model answers the same questions, with up to {b} tokens to reason; at that limit it is asked to answer. The margin (±) is 95 %. With the 500-question sample, two models less than about 6 points apart may be equally good. These percentages are not the ones each maker publishes, which are measured at full precision and without that limit.", q_mmlu_pro: "the hard version of MMLU: up to ten options, and the model reasons and writes the answer instead of being scored by probability. Not comparable with the MMLU column. Details are in its own section.",
       pub_title: 'Scores published by the makers', pub_sub: 'What each maker reports for its own model at full precision, on its servers and with its methods. It was not measured here nor with these quantizations: it is context and is not comparable with the tables above. Each maker uses different versions and modes of each test (for example AIME 2025 or 2026, with or without reasoning), so compare models with care: hover over a value to see the exact test name and mode. "—": the maker did not publish it.', pub_src: 'Source', mode_think: 'with reasoning', mode_nothink: 'without reasoning', mode_high: 'high reasoning',
       q_title: 'Answer quality',
       th_ppl: 'Perplexity',
@@ -577,6 +602,7 @@
       q_note1: 'Como se pontua: o modelo não escreve a resposta; compara-se a probabilidade que ele dá a cada opção. Por isso as porcentagens, sobretudo no MMLU, ficam abaixo das publicadas pelos fabricantes, que usam outros métodos. Servem para ordenar modelos entre si e, sobretudo, para ver quanto se perde ao quantizar. Esses testes foram pensados para modelos base; em modelos instruct ou de raciocínio são um indicador geral.',
       q_note2: 'A perplexidade só se compara entre quantizações do mesmo modelo, porque cada modelo usa seu próprio tokenizador. Também depende de quanto texto simples tipo Wikipédia o modelo viu no treino: o gpt-oss-20b dá cerca de 196 porque foi treinado quase só com seu próprio formato de chat, e isso não significa que responda mal.',
       q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele.',
+      mp_title: "MMLU-Pro: raciocinando antes de responder", mp_sub: "Um teste mais difícil que os de cima: perguntas de 14 matérias com até dez opções, e o modelo raciocina e escreve a resposta, como em um chat. Não depende do equipamento, só do modelo e da sua quantização. Em verde, o melhor e os que a margem de erro não permite distinguir dele.", mp_score: "Acertos", mp_n: "Perguntas", mp_tok: "Tokens por resposta", mp_tok_tip: "Média de tokens escritos em cada resposta, contando o raciocínio", mp_blank: "Sem resposta", mp_blank_tip: "Respostas em que nenhuma letra foi reconhecida; contam como erro", mp_note: "Todos os modelos respondem às mesmas perguntas, com até {b} tokens para raciocinar; nesse limite, pede-se que respondam. A margem (±) é de 95 %. Com a amostra de 500 perguntas, dois modelos separados por menos de uns 6 pontos podem ser igualmente bons. Essas porcentagens não são as que cada fabricante publica, medidas em precisão completa e sem esse limite.", q_mmlu_pro: "a versão difícil do MMLU: até dez opções, e o modelo raciocina e escreve a resposta em vez de ser avaliado por probabilidade. Não se compara com a coluna MMLU. Os detalhes estão na sua própria seção.",
       pub_title: 'Pontuações publicadas pelos fabricantes', pub_sub: 'O que cada fabricante informa para o próprio modelo em precisão completa, nos seus servidores e com os seus métodos. Não foi medido aqui nem com estas quantizações: é contexto e não se compara com as tabelas acima. Cada fabricante usa versões e modos diferentes de cada teste (por exemplo AIME 2025 ou 2026, com ou sem raciocínio), então compare os modelos com cuidado: passe o mouse sobre um valor para ver o nome exato do teste e o modo. "—": o fabricante não publicou.', pub_src: 'Fonte', mode_think: 'com raciocínio', mode_nothink: 'sem raciocínio', mode_high: 'raciocínio alto',
       q_title: 'Qualidade das respostas',
       th_ppl: 'Perplexidade',
@@ -653,6 +679,7 @@
       q_note1: 'Bewertung: Das Modell schreibt die Antwort nicht selbst; verglichen wird die Wahrscheinlichkeit, die es jeder Option gibt. Deshalb liegen die Werte, vor allem bei MMLU, unter denen der Hersteller, die andere Methoden verwenden. Sie eignen sich, um Modelle untereinander zu ordnen und vor allem, um zu sehen, wie viel die Quantisierung kostet. Die Tests sind für Basismodelle gedacht; bei Instruct- oder Reasoning-Modellen sind sie ein grober Hinweis.',
       q_note2: 'Die Perplexität ist nur zwischen Quantisierungen desselben Modells vergleichbar, weil jedes Modell seinen eigenen Tokenizer hat. Außerdem hängt sie davon ab, wie viel einfachen Text im Wikipedia-Stil das Modell im Training gesehen hat: gpt-oss-20b kommt auf etwa 196, weil es fast nur mit seinem eigenen Chatformat trainiert wurde, und das heißt nicht, dass es schlecht antwortet.',
       q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm.',
+      mp_title: "MMLU-Pro: erst nachdenken, dann antworten", mp_sub: "Ein schwierigerer Test als die oben: Fragen aus 14 Fächern mit bis zu zehn Optionen, und das Modell denkt nach und schreibt seine Antwort wie in einem Chat. Hängt nicht vom Rechner ab, nur vom Modell und seiner Quantisierung. Grün: das beste und alle, die sich innerhalb der Fehlerspanne nicht von ihm unterscheiden.", mp_score: "Richtig", mp_n: "Fragen", mp_tok: "Tokens pro Antwort", mp_tok_tip: "Durchschnittlich geschriebene Tokens pro Antwort, einschließlich des Nachdenkens", mp_blank: "Ohne Antwort", mp_blank_tip: "Antworten, in denen kein Buchstabe erkannt wurde; sie zählen als falsch", mp_note: "Alle Modelle beantworten dieselben Fragen, mit bis zu {b} Tokens zum Nachdenken; an dieser Grenze werden sie um die Antwort gebeten. Die Fehlerspanne (±) gilt für 95 %. Bei der Stichprobe von 500 Fragen können zwei Modelle, die weniger als etwa 6 Punkte auseinanderliegen, gleich gut sein. Diese Werte sind nicht die der Hersteller, die mit voller Präzision und ohne diese Grenze messen.", q_mmlu_pro: "die schwierige Version von MMLU: bis zu zehn Optionen, und das Modell denkt nach und schreibt die Antwort, statt nach Wahrscheinlichkeit bewertet zu werden. Nicht mit der Spalte MMLU vergleichbar. Einzelheiten stehen im eigenen Abschnitt.",
       pub_title: 'Von den Herstellern veröffentlichte Werte', pub_sub: 'Was jeder Hersteller für sein eigenes Modell in voller Präzision angibt, auf seinen Servern und mit seinen Methoden. Es wurde weder hier noch mit diesen Quantisierungen gemessen: Es dient als Kontext und ist nicht mit den Tabellen oben vergleichbar. Jeder Hersteller nutzt andere Versionen und Modi der Tests (zum Beispiel AIME 2025 oder 2026, mit oder ohne Reasoning), also Modelle vorsichtig vergleichen: Fahre über einen Wert, um den genauen Testnamen und den Modus zu sehen. „—“: vom Hersteller nicht veröffentlicht.', pub_src: 'Quelle', mode_think: 'mit Reasoning', mode_nothink: 'ohne Reasoning', mode_high: 'hohes Reasoning',
       q_title: 'Qualität der Antworten',
       th_ppl: 'Perplexität',
@@ -729,6 +756,7 @@
       q_note1: 'Notation : le modèle n\'écrit pas la réponse ; on compare la probabilité qu\'il donne à chaque option. C\'est pourquoi les pourcentages, surtout pour MMLU, sont plus bas que ceux publiés par les éditeurs, qui utilisent d\'autres méthodes. Ils servent à classer les modèles entre eux et surtout à voir ce que coûte la quantification. Ces tests sont conçus pour des modèles de base ; pour des modèles instruct ou de raisonnement, ils donnent une indication générale.',
       q_note2: 'La perplexité ne se compare qu\'entre quantifications du même modèle, car chaque modèle a son propre tokeniseur. Elle dépend aussi de la quantité de texte brut de type Wikipédia vue à l\'entraînement : gpt-oss-20b obtient environ 196 car il a été entraîné presque uniquement avec son propre format de chat, ce qui ne veut pas dire qu\'il répond mal.',
       q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas.',
+      mp_title: "MMLU-Pro : raisonner avant de répondre", mp_sub: "Un test plus difficile que ceux du dessus : des questions de 14 matières avec jusqu'à dix options, et le modèle raisonne puis écrit sa réponse, comme dans un chat. Il ne dépend pas de la machine, seulement du modèle et de sa quantification. En vert, le meilleur et ceux que la marge d'erreur ne permet pas de distinguer de lui.", mp_score: "Réussite", mp_n: "Questions", mp_tok: "Tokens par réponse", mp_tok_tip: "Moyenne de tokens écrits par réponse, raisonnement compris", mp_blank: "Sans réponse", mp_blank_tip: "Réponses où aucune lettre n'a été reconnue ; elles comptent comme fausses", mp_note: "Tous les modèles répondent aux mêmes questions, avec jusqu'à {b} tokens pour raisonner ; à cette limite, on leur demande de répondre. La marge (±) est de 95 %. Avec l'échantillon de 500 questions, deux modèles séparés de moins d'environ 6 points peuvent être aussi bons l'un que l'autre. Ces pourcentages ne sont pas ceux que publie chaque fabricant, mesurés en pleine précision et sans cette limite.", q_mmlu_pro: "la version difficile de MMLU : jusqu'à dix options, et le modèle raisonne et écrit la réponse au lieu d'être noté par probabilité. Non comparable à la colonne MMLU. Le détail est dans sa propre section.",
       pub_title: 'Scores publiés par les fabricants', pub_sub: 'Ce que chaque fabricant annonce pour son propre modèle en pleine précision, sur ses serveurs et avec ses méthodes. Ce n\'est mesuré ni ici ni avec ces quantifications : c\'est du contexte, non comparable aux tableaux ci-dessus. Chaque fabricant utilise des versions et des modes différents de chaque test (par exemple AIME 2025 ou 2026, avec ou sans raisonnement), donc comparez les modèles avec prudence : survolez une valeur pour voir le nom exact du test et le mode. « — » : non publié par le fabricant.', pub_src: 'Source', mode_think: 'avec raisonnement', mode_nothink: 'sans raisonnement', mode_high: 'raisonnement élevé',
       q_title: 'Qualité des réponses',
       th_ppl: 'Perplexité',
@@ -805,6 +833,7 @@
       q_note1: 'अंक कैसे मिलते हैं: मॉडल उत्तर लिखता नहीं है; हर विकल्प को दी गई संभावना की तुलना की जाती है। इसलिए प्रतिशत, खासकर MMLU में, निर्माताओं के प्रकाशित आँकड़ों से कम आते हैं, जो दूसरे तरीके इस्तेमाल करते हैं। ये मॉडलों को आपस में क्रम देने और खासकर यह देखने के लिए उपयोगी हैं कि क्वांटाइज़ेशन से कितना नुकसान होता है। ये टेस्ट बेस मॉडल के लिए बने हैं; instruct या reasoning मॉडल में ये एक सामान्य संकेत हैं।',
       q_note2: 'पर्प्लेक्सिटी की तुलना केवल एक ही मॉडल के क्वांटाइज़ेशन के बीच होती है, क्योंकि हर मॉडल का अपना टोकनाइज़र होता है। यह इस पर भी निर्भर करती है कि ट्रेनिंग में मॉडल ने Wikipedia जैसा सादा टेक्स्ट कितना देखा: gpt-oss-20b लगभग 196 देता है क्योंकि उसे लगभग केवल अपने चैट फ़ॉर्मैट पर ट्रेन किया गया था, और इसका मतलब यह नहीं कि वह खराब जवाब देता है।',
       q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं।',
+      mp_title: "MMLU-Pro: उत्तर देने से पहले तर्क", mp_sub: "ऊपर वाली परीक्षाओं से कठिन: 14 विषयों के प्रश्न, दस तक विकल्प, और मॉडल चैट की तरह तर्क करके अपना उत्तर लिखता है। यह मशीन पर नहीं, केवल मॉडल और उसके क्वांटाइज़ेशन पर निर्भर है। हरे रंग में सबसे अच्छा मॉडल और वे जिन्हें त्रुटि-सीमा उससे अलग नहीं कर पाती।", mp_score: "सही उत्तर", mp_n: "प्रश्न", mp_tok: "प्रति उत्तर टोकन", mp_tok_tip: "हर उत्तर में लिखे गए औसत टोकन, तर्क सहित", mp_blank: "बिना उत्तर", mp_blank_tip: "वे उत्तर जिनमें कोई अक्षर नहीं पहचाना गया; इन्हें गलत गिना जाता है", mp_note: "सभी मॉडल वही प्रश्न हल करते हैं, तर्क के लिए {b} टोकन तक; उस सीमा पर उनसे उत्तर देने को कहा जाता है। त्रुटि-सीमा (±) 95 % की है। 500 प्रश्नों के नमूने में, लगभग 6 अंकों से कम के अंतर वाले दो मॉडल बराबर अच्छे हो सकते हैं। ये प्रतिशत निर्माताओं के प्रकाशित अंक नहीं हैं, जो पूर्ण प्रिसीज़न पर और इस सीमा के बिना मापे जाते हैं।", q_mmlu_pro: "MMLU का कठिन संस्करण: दस तक विकल्प, और मॉडल संभावना से अंक पाने के बजाय तर्क करके उत्तर लिखता है। MMLU कॉलम से इसकी तुलना नहीं होती। विवरण इसके अपने खंड में है।",
       pub_title: 'निर्माताओं द्वारा प्रकाशित स्कोर', pub_sub: 'हर निर्माता अपने मॉडल के लिए पूरी प्रिसीज़न पर, अपने सर्वरों और अपने तरीकों से जो बताता है। यह न यहाँ मापा गया है, न इन क्वांटाइज़ेशन के साथ: यह संदर्भ है और ऊपर की तालिकाओं से तुलना योग्य नहीं है। हर निर्माता हर टेस्ट के अलग संस्करण और मोड इस्तेमाल करता है (जैसे AIME 2025 या 2026, रीज़निंग के साथ या बिना), इसलिए मॉडलों की तुलना सावधानी से करें: टेस्ट का सटीक नाम और मोड देखने के लिए किसी मान पर माउस रखें। "—": निर्माता ने प्रकाशित नहीं किया।', pub_src: 'स्रोत', mode_think: 'रीज़निंग के साथ', mode_nothink: 'रीज़निंग के बिना', mode_high: 'उच्च रीज़निंग',
       q_title: 'जवाबों की गुणवत्ता',
       th_ppl: 'पर्प्लेक्सिटी',
@@ -881,6 +910,7 @@
       q_note1: '评分方式：不让模型写出答案，而是比较它给每个选项的概率。因此百分比（尤其是 MMLU）会低于厂商公布的数字，后者使用其他方法。这些结果适合在模型之间排序，尤其适合看量化带来多少损失。这些测试为基础模型设计；对指令或推理模型只是大致参考。',
       q_note2: '困惑度只能在同一模型的不同量化之间比较，因为每个模型都有自己的分词器。它还取决于模型训练时见过多少类似维基百科的纯文本：gpt-oss-20b 约为 196，因为它几乎只用自己的聊天格式训练，这并不代表它回答得差。',
       q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。',
+      mp_title: "MMLU-Pro：先推理再作答", mp_sub: "比上面的测试更难：14 个学科的题目，最多十个选项，模型像聊天一样先推理再写出答案。结果与机器无关，只取决于模型及其量化。绿色表示最好的模型，以及在误差范围内与它没有区别的模型。", mp_score: "正确率", mp_n: "题数", mp_tok: "每题 token 数", mp_tok_tip: "每个答案平均写出的 token 数，包括推理过程", mp_blank: "未作答", mp_blank_tip: "没有识别出任何选项字母的答案，按错误计算", mp_note: "所有模型回答相同的题目，推理最多 {b} 个 token；达到上限时会要求模型直接作答。误差范围（±）为 95 %。在 500 题的样本中，相差不到约 6 分的两个模型可能同样好。这些百分比不是厂商公布的数字，厂商在完整精度下测量，并且没有这个上限。", q_mmlu_pro: "MMLU 的困难版本：最多十个选项，模型先推理再写出答案，而不是按概率评分。不能与 MMLU 一列比较。详情见其单独的部分。",
       pub_title: '厂商公布的分数', pub_sub: '各厂商为自家模型公布的成绩：全精度、在其自己的服务器上、用其自己的方法得出。这些分数并非在此测得，也不是用这些量化版本测得：仅供参考，不能与上方表格直接比较。各厂商使用的测试版本和模式不同（例如 AIME 2025 或 2026、开启或关闭推理），因此跨模型比较需谨慎：将鼠标悬停在数值上可查看测试的确切名称和模式。“—”：厂商未公布。', pub_src: '来源', mode_think: '开启推理', mode_nothink: '关闭推理', mode_high: '高推理',
       q_title: '回答质量',
       th_ppl: '困惑度',
@@ -1364,15 +1394,48 @@
   }
 
   // Calidad de los modelos del equipo actual (no depende del equipo; se busca por nombre y cuantizacion)
-  function renderCalidad() {
-    const card = document.getElementById('calidad');
-    const TESTS = ['hellaswag', 'winogrande', 'mmlu', 'arc', 'ppl'];
+  // Los modelos de la vista actual con sus resultados de calidad: q = { prueba: fila }
+  function filasCalidad() {
     const vistos = models.map((m) => ({ name: m.name, quant: m.quant, color: m.color }));
     srvModels.forEach((m) => { if (!vistos.some((v) => v.name === m.name)) vistos.push({ name: m.name, quant: null, color: m.color }); });
-    const filas = vistos.map((v) => {
+    return vistos.map((v) => {
       const rs = allQ.filter((r) => r.model === v.name && (!v.quant || r.quant === v.quant));
       return { ...v, quant: v.quant || (rs[0] && rs[0].quant), q: Object.fromEntries(rs.map((r) => [r.test, r])) };
-    }).filter((f) => Object.keys(f.q).length);
+    });
+  }
+
+  // MMLU-Pro medido aca (tools/mmlu_pro.py). Sin ninguna medicion no se muestra: ni la seccion ni la columna
+  function renderMmluPro() {
+    const filas = filasCalidad().filter((f) => f.q.mmlu_pro).map((f) => ({ ...f, r: f.q.mmlu_pro }));
+    document.getElementById('mmlupro').hidden = !filas.length;
+    if (!filas.length) return;
+    filas.sort((a, b) => b.r.score - a.r.score);
+    const top = filas[0].r, n0 = (v) => (v == null ? '—' : (+v).toLocaleString(LOCALE[lang], { maximumFractionDigits: 0 }));
+    document.getElementById('mp-tok').title = t('mp_tok_tip');
+    document.getElementById('mp-blank').title = t('mp_blank_tip');
+    document.getElementById('mp-nota').textContent = t('mp_note', { b: n0(top.budget || 4096) });
+    document.getElementById('tabla-mp').replaceChildren(...filas.map(({ name, quant, color, r }) => {
+      const tr = el('tr'), nom = el('td'), dot = el('span', { class: 'dot' }), se = +r.stderr || 0, m = 1.96 * se, v = +r.score;
+      dot.style.background = color; nom.append(dot, logo(name), name);
+      const igual = r === top || top.score - v <= 1.96 * Math.hypot(+top.stderr || 0, se);
+      const pts = el('td', igual ? { class: 'ok' } : null, f1(v) + ' %');
+      pts.append(' ', el('span', { class: 'muted' }, '± ' + f1(m)));
+      const barra = el('div', { class: 'mpbar', 'aria-hidden': 'true' }), lleno = el('i'), marg = el('b');
+      lleno.style.width = v + '%';
+      marg.style.left = Math.max(0, v - m) + '%'; marg.style.right = Math.max(0, 100 - v - m) + '%';
+      barra.append(lleno, marg);
+      const tb = el('td'); tb.append(barra);
+      tr.append(nom, el('td', null, quant || '—'), pts, tb, el('td', null, n0(r.tasks)), el('td', null, n0(r.tokens)), el('td', null, n0(r.blank)));
+      return tr;
+    }));
+  }
+
+  function renderCalidad() {
+    const card = document.getElementById('calidad');
+    const todas = filasCalidad(), hayPro = todas.some((f) => f.q.mmlu_pro);
+    const TESTS = ['hellaswag', 'winogrande', 'mmlu'].concat(hayPro ? ['mmlu_pro'] : [], ['arc', 'ppl']);
+    const filas = todas.filter((f) => Object.keys(f.q).some((k) => k !== 'mmlu_pro'));
+    document.getElementById('th-mp').hidden = document.getElementById('li-mp').hidden = !hayPro;
     card.hidden = !filas.length;
     if (!filas.length) return;
     prepararQ();
@@ -1436,12 +1499,12 @@
   // Velocidad (x, escala logaritmica) frente a calidad (y) de los modelos del equipo actual,
   // con la frontera de Pareto: los modelos a los que ninguno supera en las dos cosas a la vez
   const Q_TESTS = ['hellaswag', 'winogrande', 'mmlu', 'arc'];
-  const Q_NOMBRE = { hellaswag: 'HellaSwag', winogrande: 'Winogrande', mmlu: 'MMLU', arc: 'ARC-C' };
+  const Q_NOMBRE = { hellaswag: 'HellaSwag', winogrande: 'Winogrande', mmlu: 'MMLU', arc: 'ARC-C', mmlu_pro: 'MMLU-Pro' };
   let qEje = 'avg', qCtx = 0;
 
   function puntosQ() {
     return models.filter((m) => !hidden.has(m.name) && m.tg[qCtx] != null).map((m) => {
-      const rs = allQ.filter((r) => r.model === m.name && r.quant === m.quant && Q_TESTS.includes(r.test));
+      const rs = allQ.filter((r) => r.model === m.name && r.quant === m.quant && (qEje === 'mmlu_pro' ? r.test === qEje : Q_TESTS.includes(r.test)));
       if (rs.some((r) => r.unreliable)) return null;
       const by = Object.fromEntries(rs.map((r) => [r.test, +r.score]));
       const q = qEje === 'avg' ? (Q_TESTS.every((k) => by[k] != null) ? mean(Q_TESTS.map((k) => by[k])) : null) : by[qEje];
@@ -1459,7 +1522,9 @@
 
   function prepararQ() {
     const eje = document.getElementById('q-eje'), ctx = document.getElementById('q-ctx');
-    eje.replaceChildren(...[['avg', t('q_avg')]].concat(Q_TESTS.map((k) => [k, Q_NOMBRE[k]])).map(([v, s]) => {
+    const ejes = Q_TESTS.concat(filasCalidad().some((f) => f.q.mmlu_pro) ? ['mmlu_pro'] : []);
+    if (qEje !== 'avg' && !ejes.includes(qEje)) qEje = 'avg';
+    eje.replaceChildren(...[['avg', t('q_avg')]].concat(ejes.map((k) => [k, Q_NOMBRE[k]])).map(([v, s]) => {
       const o = el('option', { value: v }, s); return o;
     }));
     ctx.replaceChildren(...[0, 16384].map((d) => el('option', { value: d }, 'tg · ' + depthLabel(d))));
@@ -1959,7 +2024,7 @@
     // Una corrida solo de servidor o especulativa no tiene mediciones de llama-bench: sin resumen ni graficos vacios
     const conBench = models.length > 0;
     ['resumen', 'graficos', 'leyenda-box', 'take'].forEach((id) => { document.getElementById(id).hidden = !conBench; });
-    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderSpec(); renderEnergia(e); renderServidor(); renderCalidad(); renderPublicados(); renderFlash(rows);
+    renderTake(); renderTable(); renderLegend(); renderLargos(); renderKv(e); renderSpec(); renderEnergia(e); renderServidor(); renderCalidad(); renderMmluPro(); renderPublicados(); renderFlash(rows);
     renderDates(rows.concat(allSrv.filter((r) => r.machine === current), allSpec.filter((r) => r.machine === current)));
     drawCharts();
   }

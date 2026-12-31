@@ -98,8 +98,11 @@ class ListaModelos(unittest.TestCase):
                                                           cache=self.tmp / "cache")}
 
     def test_campos(self):
+        self.indice["server_measurements"] = [{"machine": e, "model": "gpt-oss-20b", "test": "concurrency", "users": n, "total_tps": v}
+                                              for e, n, v in (("EQ", 8, 332.0), ("EQ", 1, 190.0), ("OTRO", 8, 50.0))]
         ms = self.lista()
         g = ms["gpt-oss-20b"]
+        self.assertEqual((g["tps_8"], ms["otro"]["tps_8"]), (332.0, None))
         self.assertEqual(g["size_gib"], 11.27)
         self.assertEqual(g["last"], {"tg_tps": 213.0, "pp_tps": 6400.0, "date": "2026-12-14"})
         self.assertTrue(g["suggested"])
@@ -133,11 +136,14 @@ class ArmarComando(unittest.TestCase):
         self.assertEqual(argv[argv.index("--suite") + 1], "all")
         self.assertEqual(argv[argv.index("--reps") + 1], "3")
         self.assertIn("--no-save", argv)
+        self.assertNotIn("--mmlu-pro", argv)                        # la prueba larga, solo si se elige
+        argv, _ = panel.armar_comando({"models": ["gpt-oss-20b"], "mmlu_pro": "full"}, self.NOMBRES, ["1gpu"], "data")
+        self.assertEqual(argv[argv.index("--mmlu-pro") + 1], "full")
 
     def test_rechazos(self):
         casos = [{"models": []}, {"models": ["gpt-oss-20b; rm -rf /"]}, {"models": ["gpt-oss-20b"], "suite": "x"},
                  {"models": ["gpt-oss-20b"], "modes": ["2gpu-layer"]}, {"models": ["gpt-oss-20b"], "reps": 50},
-                 {"models": ["gpt-oss-20b"], "reps": "a"}, {"models": "gpt-oss-20b"}]
+                 {"models": ["gpt-oss-20b"], "reps": "a"}, {"models": ["gpt-oss-20b"], "mmlu_pro": "x"}, {"models": "gpt-oss-20b"}]
         for c in casos:
             argv, err = panel.armar_comando(c, self.NOMBRES, ["1gpu"], "data")
             self.assertIsNone(argv, c)
@@ -165,6 +171,18 @@ class CorridaEventos(unittest.TestCase):
         self.assertEqual(e["done"]["ok"], 1)
         self.assertEqual([l["text"] for l in e["lines"]], ["[10:00:00] Machine: EQ", "[10:00:05] OK A", "@@no es json"])
         self.assertEqual([l["text"] for l in c.foto(desde=2)["lines"]], ["@@no es json"])
+
+    def test_mmlu_pro(self):
+        c = panel.Corrida()
+        for l in ['@@{"type": "model", "index": 1, "total": 1, "name": "a", "visible": "A"}\n',
+                  '@@{"type": "done", "ok": 1, "failed": 0, "skipped": 0, "saved": true}\n',
+                  '@@{"type": "mmlu", "index": 1, "total": 1, "name": "a", "visible": "A", "done": 25, "questions": 500}\n',
+                  '@@{"type": "mmlu_result", "name": "a", "visible": "A", "score": 61.2, "margin": 4.3, "questions": 500}\n',
+                  '@@{"type": "mmlu_fail", "name": "b", "visible": "B", "reason": "incomplete"}\n']:
+            c.procesar(l)
+        e = c.foto()
+        self.assertEqual((e["done"]["ok"], e["current"], e["mmlu"]["done"]), (1, None, 25))
+        self.assertEqual((len(e["mmlu_results"]), e["mmlu_fails"][0]["reason"]), (1, "incomplete"))
 
     def test_compartir(self):
         tmp = Path(tempfile.mkdtemp())
