@@ -258,6 +258,8 @@ python tools/quality.py --tests mmlu,arc --force   # medir de nuevo
 Los archivos de prueba (unos 13,5 MB) se descargan la primera vez en `results/datasets/` y se verifican con SHA256.
 Son pruebas de opción múltiple que se califican con las probabilidades del modelo, pensadas para modelos base: en modelos
 instruct o de razonamiento sirven como indicador general y, sobre todo, para comparar cuantizaciones del mismo modelo.
+Si llama.cpp todavía no puede correr una prueba con la arquitectura de un modelo (pasa con Qwen4-35B-A3B), queda anotado sin puntaje
+y la página dice por qué; con una versión más nueva de llama.cpp, `--force` la vuelve a intentar.
 La página las muestra en **Calidad de las respuestas**, con un gráfico de **velocidad frente a calidad** del equipo elegido
 que marca la frontera: los modelos a los que ningún otro supera en las dos cosas a la vez. Un modelo de 7B tarda unos 2 minutos en una RTX 3090.
 
@@ -336,6 +338,14 @@ elegís tu placa o su VRAM y muestra qué modelos entran con 16k de contexto, co
 VRAM que usó deja 1 GiB libre, o si ya se midió en esa placa. La calidad es el promedio de HellaSwag, Winogrande, MMLU y ARC-C; los
 empates dentro del margen de error los gana el más rápido. Para el mejor equilibrio, duplicar la velocidad vale 5 puntos de calidad.
 Para una placa sin mediciones se muestran las velocidades de la más medida como referencia, y así lo dice.
+
+**Comparar lado a lado** ([`/?vs=`](https://localllmbench.io/?vs=), también en [GitHub Pages](https://aabenitez.github.io/local-llm-bench/?vs=)):
+elegís dos placas o dos equipos y muestra cuántas veces más rápido es uno que el otro, con el detalle por modelo de generación, lectura del
+prompt, eficiencia, consumo y VRAM. Solo cuentan los modelos medidos en los dos con la misma cuantización; el resumen es la media
+geométrica, y una diferencia menor al 3 % se toma como empate. La dirección guarda la comparación, así que se puede compartir.
+
+**CSV.** Cada tabla de la página tiene un enlace **Descargar CSV**, listo para Excel: los números van sin unidades ni separador de miles, y
+con el separador decimal del idioma elegido.
 
 El servidor por defecto es **https://localllmbench.io** (ver el [ranking de PCs](https://localllmbench.io/machines)); otra
 dirección va en `--results-server` / `--server` o en la variable `LLM_BENCH_SERVER`, y `LLM_BENCH_SERVER=off` apaga la

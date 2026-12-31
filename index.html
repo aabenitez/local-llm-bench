@@ -151,6 +151,23 @@
   .rec button { align-self: flex-start; margin-left: 0; }
   .vista tr.no td { color: var(--muted); }
   .vista tr.no .logo { opacity: .45; }
+  .vista .vs-sel { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 14px 0 0; }
+  .vista .vs-sel button { margin-left: 0; }
+  .vs-lados { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 16px 0 0; }
+  .vista .vs-lados .pieza { margin: 0; display: flex; }
+  .vs-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .vista .vs-bar { display: inline-block; height: .55em; border-radius: 3px; margin-right: 8px; vertical-align: middle; }
+  .vs-tabla th:nth-child(3), .vs-tabla td:nth-child(3) { text-align: left; }
+  @media (max-width: 600px) {
+    .vs-tabla th, .vs-tabla td { padding: 7px 4px; }
+    .vs-tabla th { white-space: normal; }
+    .vs-tabla td:first-child, .vista .vs-tabla td.rk-num:last-child { white-space: normal; }
+    .vs-tabla td:first-child { overflow-wrap: anywhere; min-width: 7em; }
+    .vista .vs-bar { display: none; }
+  }
+  .csv { margin: 6px 0 0; text-align: right; }
+  .csv button { font: inherit; font-size: .78rem; color: var(--muted); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+  .csv button:hover { color: var(--fg); }
   body.solo main > :not(header):not(footer):not(.vista), body.solo header > :not(.top):not(.vista) { display: none; }
 </style>
 </head>
@@ -447,7 +464,7 @@
       q_ppl: 'qué tan sorprendido queda el modelo al leer artículos de Wikipedia (wikitext-2). Menos es mejor.',
       q_note1: 'Cómo se califica: el modelo no escribe la respuesta, sino que se compara qué probabilidad le da a cada opción. Por eso los porcentajes, sobre todo en MMLU, salen más bajos que los que publican los fabricantes, que usan otros métodos. Sirven para ordenar modelos entre sí y, sobre todo, para ver cuánto se pierde al cuantizar. Estas pruebas están pensadas para modelos base; en modelos instruct o de razonamiento son un indicador general.',
       q_note2: 'La perplejidad solo se compara entre cuantizaciones del mismo modelo, porque cada modelo usa su propio tokenizador. Además, depende de cuánto texto plano tipo Wikipedia vio el modelo al entrenarse: gpt-oss-20b da cerca de 196 porque fue entrenado casi solo con su propio formato de chat, y eso no significa que responda mal.',
-      q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven.',
+      q_na: 'Un guion (—) con explicación indica que la prueba no puede medir a ese modelo. Pasa con Gemma-4-26B-A4B: ante texto plano contesta con su formato de chat en vez de continuarlo, así que su perplejidad dio más de 10.000 y sus porcentajes quedaron cerca del azar. Como modelo de chat responde bien; estas pruebas simplemente no le sirven. Con Qwen4-35B-A3B pasa otra cosa: llama.cpp todavía no puede correr las cuatro pruebas de opciones con su arquitectura, y solo se mide la perplejidad.',
       mp_title: "MMLU-Pro: razonando antes de contestar", mp_sub: "Una prueba más difícil que las de arriba: preguntas de 14 materias con hasta diez opciones, y el modelo razona y escribe su respuesta, como en un chat. No depende del equipo, solo del modelo y su cuantización. En verde, el mejor y los que no se distinguen de él por el margen de error.", mp_score: "Aciertos", mp_n: "Preguntas", mp_tok: "Tokens por respuesta", mp_tok_tip: "Promedio de tokens que escribe en cada respuesta, contando el razonamiento", mp_blank: "Sin respuesta", mp_blank_tip: "Respuestas en las que no se reconoció ninguna letra; cuentan como error", mp_note: "Todos los modelos contestan las mismas preguntas, con hasta {b} tokens para razonar; al llegar a ese límite se les pide que respondan. El margen (±) es del 95 %. Con la muestra de 500 preguntas, dos modelos separados por menos de unos 6 puntos pueden ser igual de buenos. Estos porcentajes no son los que publica cada fabricante, que mide a precisión completa y sin ese límite.", q_mmlu_pro: "la versión difícil de MMLU: hasta diez opciones, y el modelo razona y escribe la respuesta en vez de calificarse por probabilidad. No se compara con la columna MMLU. El detalle está en su propia sección.",
       pub_title: 'Puntajes publicados por los fabricantes', pub_sub: 'Lo que cada fabricante informa para su propio modelo a precisión completa, con sus servidores y sus métodos. No se midió acá ni con estas cuantizaciones: es contexto, no se compara con las tablas de arriba. Cada fabricante usa versiones y modos distintos de cada prueba (por ejemplo AIME 2025 o 2026, con o sin razonamiento), así que entre modelos compará con cuidado: pasá el mouse por un valor para ver el nombre exacto de la prueba y el modo. "—": el fabricante no lo publicó.', pub_src: 'Fuente', mode_think: 'con razonamiento', mode_nothink: 'sin razonamiento', mode_high: 'razonamiento alto',
       q_title: 'Calidad de las respuestas',
@@ -459,6 +476,7 @@
       spec_title: 'Decodificación especulativa', spec_sub: 'Velocidad de generación con pedidos de chat reales a temperatura 0 (llama-server, 256 tokens): escribir código nuevo, devolver un archivo con cambios y texto común. «n-gramas» propone tokens copiando fragmentos que ya están en la conversación, sin otro modelo; «borrador» usa un modelo chico de la misma familia que propone mientras el grande verifica. El texto generado es el mismo que sin especulación (salvo diferencias numéricas mínimas): solo cambia la velocidad. Entre paréntesis, cuántas veces más rápido que sin especulación. Aceptación = tokens propuestos que el modelo aceptó. Se mide con measure.py --suite spec.', th_method: 'Método', k_code: 'Código nuevo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceptación', m_none: 'sin especulación', m_ngram: 'n-gramas', m_draft: 'borrador',
       hw_cpu: "Procesador", hw_gpu: "Placa de video", hw_ram: "Memoria RAM", hw_os: "Sistema", hw_vram: "{v} GB de VRAM", hw_igpu: "integrada", hw_ch1: "1 canal", hw_chn: "{n} canales", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} modelos", cp_mod1: "1 modelo", cp_sub_gpu: "Generación (tok/s) sin contexto previo, usando una sola placa. Cada PC entra con su mejor configuración.", cp_sub_cpu: "Resultados de las PCs que tienen este procesador. Si el modelo corre en la placa de video, la velocidad depende sobre todo de ella, no del procesador.", cp_med: "Mediana (tok/s)", cp_best: "Mejor (tok/s)", cp_bestpc: "PC más rápida", cp_npc: "PCs", cp_runs: "Corridas con este componente", cp_missing: "No hay corridas visibles con este componente.", cp_speed: "Velocidad por modelo",
       hw_cores: "{n} núcleos", hw_threads: "{n} hilos", hw_l3: "{v} MB de L3", hw_bus: "bus de {v} bits", hw_plim: "límite {v} W", hw_modn: "{n} módulos", hw_mod1: "1 módulo",
+      vs_link: "Comparar dos equipos", vs_title: "Comparar lado a lado", vs_sub: "Elegí dos placas o dos equipos y mirá cuánto más rápido es uno que el otro, modelo por modelo. Cuentan los modelos medidos en los dos con la misma cuantización.", vs_a: "Primero", vs_b: "Segundo", vs_swap: "Intercambiar", vs_gpus: "Placas de video", vs_pcs: "Equipos", vs_metric: "Medida", vs_pp16: "Lectura · 16k", vs_w: "Consumo al generar (W)", vs_eff: "Eficiencia (tok/s por W)", vs_vram: "VRAM con 16k (GiB)", vs_speed: "la velocidad de {n}", vs_effof: "la eficiencia de {n}", vs_tie: "Casi iguales", vs_wins: "Gana en {k} de {n} modelos", vs_n: "{n} modelos en común", vs_diff: "Diferencia", vs_only: "Medidos solo en {n}: {l}.", vs_none: "No hay modelos medidos en los dos con la misma cuantización.", vs_few: "Para comparar hacen falta al menos dos equipos o placas medidos.", vs_note: "Se compara la última configuración medida, con flash attention, como en la tabla principal. El resumen es la media geométrica de la diferencia en cada modelo; por debajo del 3 % se toma como empate. Si una placa se midió en varias PCs, vale la mediana. El sistema, el backend y la versión de llama.cpp también influyen, así que parte de la diferencia puede no ser del hardware.", vs_comp: "Comparar con otra placa", csv: "Descargar CSV",
       gd_link: "¿Qué modelo me conviene?", gd_title: "¿Qué modelo me conviene?", gd_sub: "Elegí tu placa, o cuánta VRAM tiene, y mirá qué modelos entran con 16k tokens de contexto. Todo sale de mediciones reales.", gd_card: "Mi placa", gd_g1: "Placas medidas", gd_g2: "Otra placa, por su VRAM", gd_fast: "El más rápido", gd_qual: "Mejor calidad", gd_bal: "Mejor equilibrio", gd_q: "calidad {v} %", gd_vram: "{v} GiB de VRAM", gd_out: "≈ {v} GiB más en la RAM", gd_th_vram: "VRAM con 16k", gd_th_tg: "tok/s con 16k", gd_th_ref: "tok/s con 16k en {g}", gd_th_q: "Calidad", gd_all: "Todos los modelos", gd_need: "Faltan {v} GiB", gd_unm: "sin medir", gd_none: "Ningún modelo medido entra en esa memoria con 16k de contexto.", gd_how: "Un modelo entra si la VRAM que usó con 16k de contexto deja 1 GiB libre, o si ya se midió en esa placa. Calidad: promedio de HellaSwag, Winogrande, MMLU y ARC-C; si varios empatan dentro del margen de error, gana el más rápido. Equilibrio: duplicar la velocidad vale lo mismo que 5 puntos de calidad.", gd_ref: "La velocidad es la medida en {g} y sirve de referencia: en otra placa va a ser distinta.", gd_lim: "Esas pruebas miden sentido común y conocimiento, sin dejar razonar al modelo. No miden código, idiomas ni charla, y pueden subestimar a los modelos que razonan.", gd_igpu: "Esta gráfica usa la RAM del sistema: se muestran solo los modelos medidos en ella.", gd_copy: "Copiar comando", gd_copied: "Copiado", gd_comp: "¿Qué modelo me conviene con esta placa?",
       v_run: 'Corrida {id}', v_uploaded: 'subida el {d}', v_pc_runs: 'Ver todas las corridas de esta PC', v_all: 'Ver todos los equipos', v_copy: 'Copiar enlace', v_copied: 'Enlace copiado', v_pc_title: 'Historial de esta PC', v_pc_n: '{n} corridas', th_date: 'Fecha', th_run: 'Corrida', th_models: 'Modelos', v_missing: 'Esta corrida no existe o fue ocultada.', v_missing_pc: 'No hay corridas visibles de esta PC.', rk_link: 'Ranking de PCs', rk_title: 'Ranking de PCs', rk_sub: '{n} PCs. Velocidad de generación (tokens por segundo, sin contexto previo) con el modelo elegido; cada PC con su mejor configuración y el promedio de sus corridas.', rk_model: 'Modelo:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generación (tok/s)', rk_pp: 'Lectura del prompt (tok/s)', rk_runs: 'Corridas', rk_last: 'Última subida', rk_none: 'no lo midió', rk_empty: 'Todavía no hay mediciones para comparar.',
       srv_title: 'Como servidor: carga, primera respuesta y varios usuarios',
@@ -524,7 +542,7 @@
       q_ppl: 'how surprised the model is when reading Wikipedia articles (wikitext-2). Lower is better.',
       q_note1: 'How it is scored: the model does not write the answer; instead, the probability it gives to each option is compared. That is why the percentages, especially for MMLU, are lower than the ones model makers publish, which use other methods. They are useful to rank models against each other and, above all, to see how much quantization costs. These tests are designed for base models; for instruct or thinking models they are a general indicator.',
       q_note2: 'Perplexity is only comparable between quantizations of the same model, because each model has its own tokenizer. It also depends on how much plain Wikipedia-like text the model saw in training: gpt-oss-20b gets about 196 because it was trained almost only on its own chat format, and that does not mean it answers badly.',
-      q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it.',
+      q_na: 'A dash (—) with an explanation means the test cannot measure that model. This happens with Gemma-4-26B-A4B: given plain text it answers in its chat format instead of continuing it, so its perplexity was over 10,000 and its percentages were close to random. As a chat model it answers fine; these tests just do not work for it. Qwen4-35B-A3B is a different case: llama.cpp cannot yet run the four multiple-choice tests with its architecture, so only perplexity is measured.',
       mp_title: "MMLU-Pro: reasoning before answering", mp_sub: "A harder test than the ones above: questions from 14 subjects with up to ten options, and the model reasons and writes its answer, as in a chat. It does not depend on the machine, only on the model and its quantization. In green, the best one and those that the margin of error cannot tell apart from it.", mp_score: "Correct", mp_n: "Questions", mp_tok: "Tokens per answer", mp_tok_tip: "Average tokens written per answer, including the reasoning", mp_blank: "No answer", mp_blank_tip: "Answers where no letter was recognized; they count as wrong", mp_note: "Every model answers the same questions, with up to {b} tokens to reason; at that limit it is asked to answer. The margin (±) is 95 %. With the 500-question sample, two models less than about 6 points apart may be equally good. These percentages are not the ones each maker publishes, which are measured at full precision and without that limit.", q_mmlu_pro: "the hard version of MMLU: up to ten options, and the model reasons and writes the answer instead of being scored by probability. Not comparable with the MMLU column. Details are in its own section.",
       pub_title: 'Scores published by the makers', pub_sub: 'What each maker reports for its own model at full precision, on its servers and with its methods. It was not measured here nor with these quantizations: it is context and is not comparable with the tables above. Each maker uses different versions and modes of each test (for example AIME 2025 or 2026, with or without reasoning), so compare models with care: hover over a value to see the exact test name and mode. "—": the maker did not publish it.', pub_src: 'Source', mode_think: 'with reasoning', mode_nothink: 'without reasoning', mode_high: 'high reasoning',
       q_title: 'Answer quality',
@@ -536,6 +554,7 @@
       spec_title: 'Speculative decoding', spec_sub: 'Generation speed with real chat requests at temperature 0 (llama-server, 256 tokens): writing new code, returning a file with changes, and plain text. "n-gram" proposes tokens by copying pieces already in the conversation, with no other model; "draft" uses a small model of the same family that proposes while the big one verifies. The text is the same as without speculation (except for tiny numeric differences): only the speed changes. In brackets, how many times faster than without speculation. Acceptance = proposed tokens the model accepted. Measured with measure.py --suite spec.', th_method: 'Method', k_code: 'New code', k_edit: 'Edit code', k_chat: 'Text', th_accept: 'Acceptance', m_none: 'no speculation', m_ngram: 'n-gram', m_draft: 'draft',
       hw_cpu: "Processor", hw_gpu: "Graphics card", hw_ram: "Memory (RAM)", hw_os: "System", hw_vram: "{v} GB of VRAM", hw_igpu: "integrated", hw_ch1: "1 channel", hw_chn: "{n} channels", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} models", cp_mod1: "1 model", cp_sub_gpu: "Generation (tok/s) with no prior context, using a single card. Each PC enters with its best configuration.", cp_sub_cpu: "Results from the PCs that have this processor. When the model runs on the graphics card, speed depends mostly on the card, not on the processor.", cp_med: "Median (tok/s)", cp_best: "Best (tok/s)", cp_bestpc: "Fastest PC", cp_npc: "PCs", cp_runs: "Runs with this component", cp_missing: "There are no visible runs with this component.", cp_speed: "Speed by model",
       hw_cores: "{n} cores", hw_threads: "{n} threads", hw_l3: "{v} MB L3", hw_bus: "{v}-bit bus", hw_plim: "{v} W limit", hw_modn: "{n} modules", hw_mod1: "1 module",
+      vs_link: "Compare two machines", vs_title: "Side-by-side comparison", vs_sub: "Pick two graphics cards or two machines and see how much faster one is than the other, model by model. Only models measured on both with the same quantization count.", vs_a: "First", vs_b: "Second", vs_swap: "Swap", vs_gpus: "Graphics cards", vs_pcs: "Machines", vs_metric: "Measure", vs_pp16: "Prompt · 16k", vs_w: "Power while generating (W)", vs_eff: "Efficiency (tok/s per W)", vs_vram: "VRAM at 16k (GiB)", vs_speed: "the speed of {n}", vs_effof: "the efficiency of {n}", vs_tie: "About the same", vs_wins: "Wins in {k} of {n} models", vs_n: "{n} models in common", vs_diff: "Difference", vs_only: "Measured only on {n}: {l}.", vs_none: "No models were measured on both with the same quantization.", vs_few: "At least two measured machines or cards are needed to compare.", vs_note: "The latest measured configuration is compared, with flash attention, as in the main table. The summary is the geometric mean of the difference in each model; below 3 % it counts as a tie. If a card was measured in several PCs, the median is used. The system, the backend and the llama.cpp version also matter, so part of the difference may not come from the hardware.", vs_comp: "Compare with another card", csv: "Download CSV",
       gd_link: "Which model should I use?", gd_title: "Which model should I use?", gd_sub: "Pick your graphics card, or how much VRAM it has, and see which models fit with 16k tokens of context. Everything comes from real measurements.", gd_card: "My card", gd_g1: "Measured cards", gd_g2: "Another card, by its VRAM", gd_fast: "Fastest", gd_qual: "Best quality", gd_bal: "Best balance", gd_q: "{v} % quality", gd_vram: "{v} GiB of VRAM", gd_out: "≈ {v} GiB more in RAM", gd_th_vram: "VRAM at 16k", gd_th_tg: "tok/s at 16k", gd_th_ref: "tok/s at 16k on {g}", gd_th_q: "Quality", gd_all: "All models", gd_need: "{v} GiB short", gd_unm: "not measured", gd_none: "No measured model fits in that much memory with 16k of context.", gd_how: "A model fits if the VRAM it used with 16k of context leaves 1 GiB free, or if it was already measured on that card. Quality: average of HellaSwag, Winogrande, MMLU and ARC-C; when several tie within the margin of error, the fastest one wins. Balance: doubling the speed is worth the same as 5 points of quality.", gd_ref: "Speed is the one measured on {g}, as a reference: on another card it will be different.", gd_lim: "Those tests measure common sense and knowledge, without letting the model reason. They don't measure code, languages or chat, and may underrate reasoning models.", gd_igpu: "This graphics chip uses system RAM: only the models measured on it are shown.", gd_copy: "Copy command", gd_copied: "Copied", gd_comp: "Which model should I use with this card?",
       v_run: 'Run {id}', v_uploaded: 'uploaded on {d}', v_pc_runs: 'See every run of this PC', v_all: 'See every machine', v_copy: 'Copy link', v_copied: 'Link copied', v_pc_title: 'History of this PC', v_pc_n: '{n} runs', th_date: 'Date', th_run: 'Run', th_models: 'Models', v_missing: 'This run does not exist or was hidden.', v_missing_pc: 'This PC has no visible runs.', rk_link: 'PC ranking', rk_title: 'PC ranking', rk_sub: '{n} PCs. Generation speed (tokens per second, no prior context) with the chosen model; each PC with its best configuration and the average of its runs.', rk_model: 'Model:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generation (tok/s)', rk_pp: 'Prompt processing (tok/s)', rk_runs: 'Runs', rk_last: 'Last upload', rk_none: 'not measured', rk_empty: 'There are no measurements to compare yet.',
       srv_title: 'As a server: load time, first response and several users',
@@ -601,7 +620,7 @@
       q_ppl: 'o quanto o modelo se surpreende ao ler artigos da Wikipédia (wikitext-2). Menor é melhor.',
       q_note1: 'Como se pontua: o modelo não escreve a resposta; compara-se a probabilidade que ele dá a cada opção. Por isso as porcentagens, sobretudo no MMLU, ficam abaixo das publicadas pelos fabricantes, que usam outros métodos. Servem para ordenar modelos entre si e, sobretudo, para ver quanto se perde ao quantizar. Esses testes foram pensados para modelos base; em modelos instruct ou de raciocínio são um indicador geral.',
       q_note2: 'A perplexidade só se compara entre quantizações do mesmo modelo, porque cada modelo usa seu próprio tokenizador. Também depende de quanto texto simples tipo Wikipédia o modelo viu no treino: o gpt-oss-20b dá cerca de 196 porque foi treinado quase só com seu próprio formato de chat, e isso não significa que responda mal.',
-      q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele.',
+      q_na: 'Um traço (—) com explicação indica que o teste não consegue medir esse modelo. Acontece com o Gemma-4-26B-A4B: diante de texto simples ele responde no seu formato de chat em vez de continuá-lo, então sua perplexidade passou de 10.000 e suas porcentagens ficaram perto do acaso. Como modelo de chat responde bem; estes testes simplesmente não servem para ele. Com o Qwen4-35B-A3B é outro caso: o llama.cpp ainda não consegue rodar os quatro testes de múltipla escolha com a sua arquitetura, e só se mede a perplexidade.',
       mp_title: "MMLU-Pro: raciocinando antes de responder", mp_sub: "Um teste mais difícil que os de cima: perguntas de 14 matérias com até dez opções, e o modelo raciocina e escreve a resposta, como em um chat. Não depende do equipamento, só do modelo e da sua quantização. Em verde, o melhor e os que a margem de erro não permite distinguir dele.", mp_score: "Acertos", mp_n: "Perguntas", mp_tok: "Tokens por resposta", mp_tok_tip: "Média de tokens escritos em cada resposta, contando o raciocínio", mp_blank: "Sem resposta", mp_blank_tip: "Respostas em que nenhuma letra foi reconhecida; contam como erro", mp_note: "Todos os modelos respondem às mesmas perguntas, com até {b} tokens para raciocinar; nesse limite, pede-se que respondam. A margem (±) é de 95 %. Com a amostra de 500 perguntas, dois modelos separados por menos de uns 6 pontos podem ser igualmente bons. Essas porcentagens não são as que cada fabricante publica, medidas em precisão completa e sem esse limite.", q_mmlu_pro: "a versão difícil do MMLU: até dez opções, e o modelo raciocina e escreve a resposta em vez de ser avaliado por probabilidade. Não se compara com a coluna MMLU. Os detalhes estão na sua própria seção.",
       pub_title: 'Pontuações publicadas pelos fabricantes', pub_sub: 'O que cada fabricante informa para o próprio modelo em precisão completa, nos seus servidores e com os seus métodos. Não foi medido aqui nem com estas quantizações: é contexto e não se compara com as tabelas acima. Cada fabricante usa versões e modos diferentes de cada teste (por exemplo AIME 2025 ou 2026, com ou sem raciocínio), então compare os modelos com cuidado: passe o mouse sobre um valor para ver o nome exato do teste e o modo. "—": o fabricante não publicou.', pub_src: 'Fonte', mode_think: 'com raciocínio', mode_nothink: 'sem raciocínio', mode_high: 'raciocínio alto',
       q_title: 'Qualidade das respostas',
@@ -613,6 +632,7 @@
       spec_title: 'Decodificação especulativa', spec_sub: 'Velocidade de geração com pedidos de chat reais à temperatura 0 (llama-server, 256 tokens): escrever código novo, devolver um arquivo com mudanças e texto comum. «n-gramas» propõe tokens copiando trechos que já estão na conversa, sem outro modelo; «rascunho» usa um modelo pequeno da mesma família que propõe enquanto o grande verifica. O texto gerado é o mesmo que sem especulação (salvo diferenças numéricas mínimas): só muda a velocidade. Entre parênteses, quantas vezes mais rápido que sem especulação. Aceitação = tokens propostos que o modelo aceitou. Medido com measure.py --suite spec.', th_method: 'Método', k_code: 'Código novo', k_edit: 'Editar código', k_chat: 'Texto', th_accept: 'Aceitação', m_none: 'sem especulação', m_ngram: 'n-gramas', m_draft: 'rascunho',
       hw_cpu: "Processador", hw_gpu: "Placa de vídeo", hw_ram: "Memória RAM", hw_os: "Sistema", hw_vram: "{v} GB de VRAM", hw_igpu: "integrada", hw_ch1: "1 canal", hw_chn: "{n} canais", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} modelos", cp_mod1: "1 modelo", cp_sub_gpu: "Geração (tok/s) sem contexto prévio, usando uma única placa. Cada PC entra com sua melhor configuração.", cp_sub_cpu: "Resultados dos PCs que têm este processador. Se o modelo roda na placa de vídeo, a velocidade depende sobretudo dela, não do processador.", cp_med: "Mediana (tok/s)", cp_best: "Melhor (tok/s)", cp_bestpc: "PC mais rápido", cp_npc: "PCs", cp_runs: "Execuções com este componente", cp_missing: "Não há execuções visíveis com este componente.", cp_speed: "Velocidade por modelo",
       hw_cores: "{n} núcleos", hw_threads: "{n} threads", hw_l3: "{v} MB de L3", hw_bus: "barramento de {v} bits", hw_plim: "limite {v} W", hw_modn: "{n} módulos", hw_mod1: "1 módulo",
+      vs_link: "Comparar dois equipamentos", vs_title: "Comparar lado a lado", vs_sub: "Escolha duas placas ou dois equipamentos e veja quanto um é mais rápido que o outro, modelo por modelo. Contam os modelos medidos nos dois com a mesma quantização.", vs_a: "Primeiro", vs_b: "Segundo", vs_swap: "Trocar", vs_gpus: "Placas de vídeo", vs_pcs: "Equipamentos", vs_metric: "Medida", vs_pp16: "Leitura · 16k", vs_w: "Consumo ao gerar (W)", vs_eff: "Eficiência (tok/s por W)", vs_vram: "VRAM com 16k (GiB)", vs_speed: "a velocidade de {n}", vs_effof: "a eficiência de {n}", vs_tie: "Quase iguais", vs_wins: "Ganha em {k} de {n} modelos", vs_n: "{n} modelos em comum", vs_diff: "Diferença", vs_only: "Medidos só em {n}: {l}.", vs_none: "Não há modelos medidos nos dois com a mesma quantização.", vs_few: "Para comparar são necessários pelo menos dois equipamentos ou placas medidos.", vs_note: "Compara-se a última configuração medida, com flash attention, como na tabela principal. O resumo é a média geométrica da diferença em cada modelo; abaixo de 3 % conta como empate. Se uma placa foi medida em vários PCs, vale a mediana. O sistema, o backend e a versão do llama.cpp também influenciam, então parte da diferença pode não vir do hardware.", vs_comp: "Comparar com outra placa", csv: "Baixar CSV",
       gd_link: "Qual modelo me convém?", gd_title: "Qual modelo me convém?", gd_sub: "Escolha sua placa, ou quanta VRAM ela tem, e veja quais modelos cabem com 16k tokens de contexto. Tudo vem de medições reais.", gd_card: "Minha placa", gd_g1: "Placas medidas", gd_g2: "Outra placa, pela VRAM", gd_fast: "O mais rápido", gd_qual: "Melhor qualidade", gd_bal: "Melhor equilíbrio", gd_q: "qualidade {v} %", gd_vram: "{v} GiB de VRAM", gd_out: "≈ {v} GiB a mais na RAM", gd_th_vram: "VRAM com 16k", gd_th_tg: "tok/s com 16k", gd_th_ref: "tok/s com 16k na {g}", gd_th_q: "Qualidade", gd_all: "Todos os modelos", gd_need: "Faltam {v} GiB", gd_unm: "sem medir", gd_none: "Nenhum modelo medido cabe nessa memória com 16k de contexto.", gd_how: "Um modelo cabe se a VRAM que usou com 16k de contexto deixa 1 GiB livre, ou se já foi medido nessa placa. Qualidade: média de HellaSwag, Winogrande, MMLU e ARC-C; se vários empatam dentro da margem de erro, ganha o mais rápido. Equilíbrio: dobrar a velocidade vale o mesmo que 5 pontos de qualidade.", gd_ref: "A velocidade é a medida na {g} e serve de referência: em outra placa será diferente.", gd_lim: "Esses testes medem senso comum e conhecimento, sem deixar o modelo raciocinar. Não medem código, idiomas nem conversa, e podem subestimar os modelos que raciocinam.", gd_igpu: "Este gráfico usa a RAM do sistema: só aparecem os modelos medidos nele.", gd_copy: "Copiar comando", gd_copied: "Copiado", gd_comp: "Qual modelo me convém com esta placa?",
       v_run: 'Execução {id}', v_uploaded: 'enviada em {d}', v_pc_runs: 'Ver todas as execuções deste PC', v_all: 'Ver todos os equipamentos', v_copy: 'Copiar link', v_copied: 'Link copiado', v_pc_title: 'Histórico deste PC', v_pc_n: '{n} execuções', th_date: 'Data', th_run: 'Execução', th_models: 'Modelos', v_missing: 'Esta execução não existe ou foi ocultada.', v_missing_pc: 'Este PC não tem execuções visíveis.', rk_link: 'Ranking de PCs', rk_title: 'Ranking de PCs', rk_sub: '{n} PCs. Velocidade de geração (tokens por segundo, sem contexto prévio) com o modelo escolhido; cada PC com sua melhor configuração e a média de suas execuções.', rk_model: 'Modelo:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Geração (tok/s)', rk_pp: 'Leitura do prompt (tok/s)', rk_runs: 'Execuções', rk_last: 'Último envio', rk_none: 'não mediu', rk_empty: 'Ainda não há medições para comparar.',
       srv_title: 'Como servidor: carga, primeira resposta e vários usuários',
@@ -678,7 +698,7 @@
       q_ppl: 'wie überrascht das Modell beim Lesen von Wikipedia-Artikeln ist (wikitext-2). Niedriger ist besser.',
       q_note1: 'Bewertung: Das Modell schreibt die Antwort nicht selbst; verglichen wird die Wahrscheinlichkeit, die es jeder Option gibt. Deshalb liegen die Werte, vor allem bei MMLU, unter denen der Hersteller, die andere Methoden verwenden. Sie eignen sich, um Modelle untereinander zu ordnen und vor allem, um zu sehen, wie viel die Quantisierung kostet. Die Tests sind für Basismodelle gedacht; bei Instruct- oder Reasoning-Modellen sind sie ein grober Hinweis.',
       q_note2: 'Die Perplexität ist nur zwischen Quantisierungen desselben Modells vergleichbar, weil jedes Modell seinen eigenen Tokenizer hat. Außerdem hängt sie davon ab, wie viel einfachen Text im Wikipedia-Stil das Modell im Training gesehen hat: gpt-oss-20b kommt auf etwa 196, weil es fast nur mit seinem eigenen Chatformat trainiert wurde, und das heißt nicht, dass es schlecht antwortet.',
-      q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm.',
+      q_na: 'Ein Strich (—) mit Erklärung bedeutet, dass der Test dieses Modell nicht messen kann. Das passiert bei Gemma-4-26B-A4B: Bei reinem Text antwortet es in seinem Chatformat, statt ihn fortzusetzen, daher lag seine Perplexität über 10.000 und seine Prozentwerte nahe am Zufall. Als Chatmodell antwortet es gut; diese Tests passen einfach nicht zu ihm. Bei Qwen4-35B-A3B ist es anders: llama.cpp kann die vier Multiple-Choice-Tests mit seiner Architektur noch nicht ausführen, daher wird nur die Perplexität gemessen.',
       mp_title: "MMLU-Pro: erst nachdenken, dann antworten", mp_sub: "Ein schwierigerer Test als die oben: Fragen aus 14 Fächern mit bis zu zehn Optionen, und das Modell denkt nach und schreibt seine Antwort wie in einem Chat. Hängt nicht vom Rechner ab, nur vom Modell und seiner Quantisierung. Grün: das beste und alle, die sich innerhalb der Fehlerspanne nicht von ihm unterscheiden.", mp_score: "Richtig", mp_n: "Fragen", mp_tok: "Tokens pro Antwort", mp_tok_tip: "Durchschnittlich geschriebene Tokens pro Antwort, einschließlich des Nachdenkens", mp_blank: "Ohne Antwort", mp_blank_tip: "Antworten, in denen kein Buchstabe erkannt wurde; sie zählen als falsch", mp_note: "Alle Modelle beantworten dieselben Fragen, mit bis zu {b} Tokens zum Nachdenken; an dieser Grenze werden sie um die Antwort gebeten. Die Fehlerspanne (±) gilt für 95 %. Bei der Stichprobe von 500 Fragen können zwei Modelle, die weniger als etwa 6 Punkte auseinanderliegen, gleich gut sein. Diese Werte sind nicht die der Hersteller, die mit voller Präzision und ohne diese Grenze messen.", q_mmlu_pro: "die schwierige Version von MMLU: bis zu zehn Optionen, und das Modell denkt nach und schreibt die Antwort, statt nach Wahrscheinlichkeit bewertet zu werden. Nicht mit der Spalte MMLU vergleichbar. Einzelheiten stehen im eigenen Abschnitt.",
       pub_title: 'Von den Herstellern veröffentlichte Werte', pub_sub: 'Was jeder Hersteller für sein eigenes Modell in voller Präzision angibt, auf seinen Servern und mit seinen Methoden. Es wurde weder hier noch mit diesen Quantisierungen gemessen: Es dient als Kontext und ist nicht mit den Tabellen oben vergleichbar. Jeder Hersteller nutzt andere Versionen und Modi der Tests (zum Beispiel AIME 2025 oder 2026, mit oder ohne Reasoning), also Modelle vorsichtig vergleichen: Fahre über einen Wert, um den genauen Testnamen und den Modus zu sehen. „—“: vom Hersteller nicht veröffentlicht.', pub_src: 'Quelle', mode_think: 'mit Reasoning', mode_nothink: 'ohne Reasoning', mode_high: 'hohes Reasoning',
       q_title: 'Qualität der Antworten',
@@ -690,6 +710,7 @@
       spec_title: 'Spekulatives Dekodieren', spec_sub: 'Generierungsgeschwindigkeit mit echten Chat-Anfragen bei Temperatur 0 (llama-server, 256 Tokens): neuen Code schreiben, eine Datei mit Änderungen zurückgeben und normaler Text. „N-Gramme“ schlägt Tokens vor, indem Stücke kopiert werden, die schon im Gespräch stehen, ohne weiteres Modell; „Entwurf“ nutzt ein kleines Modell derselben Familie, das vorschlägt, während das große prüft. Der Text ist derselbe wie ohne Spekulation (bis auf winzige numerische Unterschiede): nur die Geschwindigkeit ändert sich. In Klammern, wie viel schneller als ohne Spekulation. Akzeptanz = vorgeschlagene Tokens, die das Modell angenommen hat. Gemessen mit measure.py --suite spec.', th_method: 'Methode', k_code: 'Neuer Code', k_edit: 'Code bearbeiten', k_chat: 'Text', th_accept: 'Akzeptanz', m_none: 'ohne Spekulation', m_ngram: 'N-Gramme', m_draft: 'Entwurf',
       hw_cpu: "Prozessor", hw_gpu: "Grafikkarte", hw_ram: "Arbeitsspeicher", hw_os: "System", hw_vram: "{v} GB VRAM", hw_igpu: "integriert", hw_ch1: "1 Kanal", hw_chn: "{n} Kanäle", cp_pcs: "{n} PCs", cp_pc1: "1 PC", cp_mods: "{n} Modelle", cp_mod1: "1 Modell", cp_sub_gpu: "Generierung (tok/s) ohne vorherigen Kontext, mit einer einzigen Karte. Jeder PC zählt mit seiner besten Konfiguration.", cp_sub_cpu: "Ergebnisse der PCs mit diesem Prozessor. Läuft das Modell auf der Grafikkarte, hängt die Geschwindigkeit vor allem von ihr ab, nicht vom Prozessor.", cp_med: "Median (tok/s)", cp_best: "Bestwert (tok/s)", cp_bestpc: "Schnellster PC", cp_npc: "PCs", cp_runs: "Läufe mit dieser Komponente", cp_missing: "Es gibt keine sichtbaren Läufe mit dieser Komponente.", cp_speed: "Geschwindigkeit nach Modell",
       hw_cores: "{n} Kerne", hw_threads: "{n} Threads", hw_l3: "{v} MB L3", hw_bus: "{v}-Bit-Bus", hw_plim: "Limit {v} W", hw_modn: "{n} Module", hw_mod1: "1 Modul",
+      vs_link: "Zwei Rechner vergleichen", vs_title: "Direkter Vergleich", vs_sub: "Wähle zwei Grafikkarten oder zwei Rechner und sieh Modell für Modell, wie viel schneller einer ist. Es zählen nur Modelle, die auf beiden mit derselben Quantisierung gemessen wurden.", vs_a: "Erster", vs_b: "Zweiter", vs_swap: "Tauschen", vs_gpus: "Grafikkarten", vs_pcs: "Rechner", vs_metric: "Messwert", vs_pp16: "Prompt · 16k", vs_w: "Verbrauch beim Generieren (W)", vs_eff: "Effizienz (tok/s pro W)", vs_vram: "VRAM bei 16k (GiB)", vs_speed: "so schnell wie {n}", vs_effof: "so effizient wie {n}", vs_tie: "Etwa gleich", vs_wins: "Vorn bei {k} von {n} Modellen", vs_n: "{n} gemeinsame Modelle", vs_diff: "Unterschied", vs_only: "Nur auf {n} gemessen: {l}.", vs_none: "Kein Modell wurde auf beiden mit derselben Quantisierung gemessen.", vs_few: "Zum Vergleichen braucht es mindestens zwei gemessene Rechner oder Karten.", vs_note: "Verglichen wird die zuletzt gemessene Konfiguration mit Flash Attention, wie in der Haupttabelle. Die Zusammenfassung ist das geometrische Mittel der Unterschiede je Modell; unter 3 % gilt es als Gleichstand. Wurde eine Karte in mehreren PCs gemessen, zählt der Median. System, Backend und llama.cpp-Version spielen ebenfalls eine Rolle, ein Teil des Unterschieds kann also nicht an der Hardware liegen.", vs_comp: "Mit einer anderen Karte vergleichen", csv: "CSV herunterladen",
       gd_link: "Welches Modell passt zu mir?", gd_title: "Welches Modell passt zu mir?", gd_sub: "Wähle deine Grafikkarte oder ihre VRAM-Größe und sieh, welche Modelle mit 16k Tokens Kontext hineinpassen. Alles stammt aus echten Messungen.", gd_card: "Meine Karte", gd_g1: "Gemessene Karten", gd_g2: "Andere Karte, nach VRAM", gd_fast: "Am schnellsten", gd_qual: "Beste Qualität", gd_bal: "Beste Balance", gd_q: "Qualität {v} %", gd_vram: "{v} GiB VRAM", gd_out: "≈ {v} GiB zusätzlich im RAM", gd_th_vram: "VRAM bei 16k", gd_th_tg: "tok/s bei 16k", gd_th_ref: "tok/s bei 16k auf {g}", gd_th_q: "Qualität", gd_all: "Alle Modelle", gd_need: "{v} GiB zu wenig", gd_unm: "nicht gemessen", gd_none: "Kein gemessenes Modell passt mit 16k Kontext in diesen Speicher.", gd_how: "Ein Modell passt, wenn der mit 16k Kontext belegte VRAM 1 GiB frei lässt oder wenn es auf dieser Karte schon gemessen wurde. Qualität: Mittelwert aus HellaSwag, Winogrande, MMLU und ARC-C; bei Gleichstand innerhalb der Fehlergrenze gewinnt das schnellste. Balance: doppelte Geschwindigkeit zählt so viel wie 5 Qualitätspunkte.", gd_ref: "Die Geschwindigkeit wurde auf {g} gemessen und dient als Anhaltspunkt: Auf einer anderen Karte ist sie anders.", gd_lim: "Diese Tests messen Alltagsverstand und Wissen, ohne dass das Modell nachdenken darf. Code, Sprachen und Chat messen sie nicht, und Reasoning-Modelle können zu schlecht abschneiden.", gd_igpu: "Diese Grafikeinheit nutzt den Arbeitsspeicher: Es werden nur die darauf gemessenen Modelle gezeigt.", gd_copy: "Befehl kopieren", gd_copied: "Kopiert", gd_comp: "Welches Modell passt zu dieser Karte?",
       v_run: 'Lauf {id}', v_uploaded: 'hochgeladen am {d}', v_pc_runs: 'Alle Läufe dieses PCs ansehen', v_all: 'Alle Rechner ansehen', v_copy: 'Link kopieren', v_copied: 'Link kopiert', v_pc_title: 'Verlauf dieses PCs', v_pc_n: '{n} Läufe', th_date: 'Datum', th_run: 'Lauf', th_models: 'Modelle', v_missing: 'Dieser Lauf existiert nicht oder wurde ausgeblendet.', v_missing_pc: 'Dieser PC hat keine sichtbaren Läufe.', rk_link: 'PC-Rangliste', rk_title: 'PC-Rangliste', rk_sub: '{n} PCs. Generierungsgeschwindigkeit (Tokens pro Sekunde, ohne vorherigen Kontext) mit dem gewählten Modell; jeder PC mit seiner besten Konfiguration und dem Mittelwert seiner Läufe.', rk_model: 'Modell:', rk_count: '{n} PCs', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Generierung (tok/s)', rk_pp: 'Prompt-Verarbeitung (tok/s)', rk_runs: 'Läufe', rk_last: 'Letzter Upload', rk_none: 'nicht gemessen', rk_empty: 'Noch keine Messungen zum Vergleichen.',
       srv_title: 'Als Server: Ladezeit, erste Antwort und mehrere Nutzer',
@@ -755,7 +776,7 @@
       q_ppl: 'à quel point le modèle est surpris en lisant des articles de Wikipédia (wikitext-2). Plus bas = mieux.',
       q_note1: 'Notation : le modèle n\'écrit pas la réponse ; on compare la probabilité qu\'il donne à chaque option. C\'est pourquoi les pourcentages, surtout pour MMLU, sont plus bas que ceux publiés par les éditeurs, qui utilisent d\'autres méthodes. Ils servent à classer les modèles entre eux et surtout à voir ce que coûte la quantification. Ces tests sont conçus pour des modèles de base ; pour des modèles instruct ou de raisonnement, ils donnent une indication générale.',
       q_note2: 'La perplexité ne se compare qu\'entre quantifications du même modèle, car chaque modèle a son propre tokeniseur. Elle dépend aussi de la quantité de texte brut de type Wikipédia vue à l\'entraînement : gpt-oss-20b obtient environ 196 car il a été entraîné presque uniquement avec son propre format de chat, ce qui ne veut pas dire qu\'il répond mal.',
-      q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas.',
+      q_na: 'Un tiret (—) avec explication indique que le test ne peut pas mesurer ce modèle. C\'est le cas de Gemma-4-26B-A4B : face à du texte brut, il répond dans son format de chat au lieu de le continuer, d\'où une perplexité supérieure à 10 000 et des pourcentages proches du hasard. En tant que modèle de chat il répond bien ; ces tests ne lui conviennent simplement pas. Pour Qwen4-35B-A3B, c\'est autre chose : llama.cpp ne sait pas encore exécuter les quatre tests à choix multiples avec son architecture, et seule la perplexité est mesurée.',
       mp_title: "MMLU-Pro : raisonner avant de répondre", mp_sub: "Un test plus difficile que ceux du dessus : des questions de 14 matières avec jusqu'à dix options, et le modèle raisonne puis écrit sa réponse, comme dans un chat. Il ne dépend pas de la machine, seulement du modèle et de sa quantification. En vert, le meilleur et ceux que la marge d'erreur ne permet pas de distinguer de lui.", mp_score: "Réussite", mp_n: "Questions", mp_tok: "Tokens par réponse", mp_tok_tip: "Moyenne de tokens écrits par réponse, raisonnement compris", mp_blank: "Sans réponse", mp_blank_tip: "Réponses où aucune lettre n'a été reconnue ; elles comptent comme fausses", mp_note: "Tous les modèles répondent aux mêmes questions, avec jusqu'à {b} tokens pour raisonner ; à cette limite, on leur demande de répondre. La marge (±) est de 95 %. Avec l'échantillon de 500 questions, deux modèles séparés de moins d'environ 6 points peuvent être aussi bons l'un que l'autre. Ces pourcentages ne sont pas ceux que publie chaque fabricant, mesurés en pleine précision et sans cette limite.", q_mmlu_pro: "la version difficile de MMLU : jusqu'à dix options, et le modèle raisonne et écrit la réponse au lieu d'être noté par probabilité. Non comparable à la colonne MMLU. Le détail est dans sa propre section.",
       pub_title: 'Scores publiés par les fabricants', pub_sub: 'Ce que chaque fabricant annonce pour son propre modèle en pleine précision, sur ses serveurs et avec ses méthodes. Ce n\'est mesuré ni ici ni avec ces quantifications : c\'est du contexte, non comparable aux tableaux ci-dessus. Chaque fabricant utilise des versions et des modes différents de chaque test (par exemple AIME 2025 ou 2026, avec ou sans raisonnement), donc comparez les modèles avec prudence : survolez une valeur pour voir le nom exact du test et le mode. « — » : non publié par le fabricant.', pub_src: 'Source', mode_think: 'avec raisonnement', mode_nothink: 'sans raisonnement', mode_high: 'raisonnement élevé',
       q_title: 'Qualité des réponses',
@@ -767,6 +788,7 @@
       spec_title: 'Décodage spéculatif', spec_sub: 'Vitesse de génération avec de vraies requêtes de chat à température 0 (llama-server, 256 tokens) : écrire du code nouveau, renvoyer un fichier modifié et du texte courant. « n-grammes » propose des tokens en copiant des morceaux déjà présents dans la conversation, sans autre modèle ; « brouillon » utilise un petit modèle de la même famille qui propose pendant que le grand vérifie. Le texte est le même que sans spéculation (à de minimes différences numériques près) : seule la vitesse change. Entre parenthèses, combien de fois plus rapide que sans spéculation. Acceptation = tokens proposés que le modèle a acceptés. Mesuré avec measure.py --suite spec.', th_method: 'Méthode', k_code: 'Code nouveau', k_edit: 'Modifier du code', k_chat: 'Texte', th_accept: 'Acceptation', m_none: 'sans spéculation', m_ngram: 'n-grammes', m_draft: 'brouillon',
       hw_cpu: "Processeur", hw_gpu: "Carte graphique", hw_ram: "Mémoire RAM", hw_os: "Système", hw_vram: "{v} Go de VRAM", hw_igpu: "intégrée", hw_ch1: "1 canal", hw_chn: "{n} canaux", cp_pcs: "{n} PC", cp_pc1: "1 PC", cp_mods: "{n} modèles", cp_mod1: "1 modèle", cp_sub_gpu: "Génération (tok/s) sans contexte préalable, avec une seule carte. Chaque PC compte avec sa meilleure configuration.", cp_sub_cpu: "Résultats des PC équipés de ce processeur. Si le modèle tourne sur la carte graphique, la vitesse dépend surtout d’elle, pas du processeur.", cp_med: "Médiane (tok/s)", cp_best: "Meilleur (tok/s)", cp_bestpc: "PC le plus rapide", cp_npc: "PC", cp_runs: "Exécutions avec ce composant", cp_missing: "Il n’y a aucune exécution visible avec ce composant.", cp_speed: "Vitesse par modèle",
       hw_cores: "{n} cœurs", hw_threads: "{n} threads", hw_l3: "{v} Mo de L3", hw_bus: "bus {v} bits", hw_plim: "limite {v} W", hw_modn: "{n} barrettes", hw_mod1: "1 barrette",
+      vs_link: "Comparer deux machines", vs_title: "Comparaison côte à côte", vs_sub: "Choisissez deux cartes ou deux machines et voyez, modèle par modèle, de combien l'une est plus rapide que l'autre. Seuls comptent les modèles mesurés sur les deux avec la même quantification.", vs_a: "Premier", vs_b: "Second", vs_swap: "Inverser", vs_gpus: "Cartes graphiques", vs_pcs: "Machines", vs_metric: "Mesure", vs_pp16: "Lecture · 16k", vs_w: "Consommation en génération (W)", vs_eff: "Efficacité (tok/s par W)", vs_vram: "VRAM à 16k (GiB)", vs_speed: "la vitesse de {n}", vs_effof: "l'efficacité de {n}", vs_tie: "Presque égaux", vs_wins: "Devant sur {k} modèles sur {n}", vs_n: "{n} modèles en commun", vs_diff: "Écart", vs_only: "Mesurés seulement sur {n} : {l}.", vs_none: "Aucun modèle n'a été mesuré sur les deux avec la même quantification.", vs_few: "Il faut au moins deux machines ou cartes mesurées pour comparer.", vs_note: "On compare la dernière configuration mesurée, avec flash attention, comme dans le tableau principal. Le résumé est la moyenne géométrique de l'écart sur chaque modèle ; en dessous de 3 %, c'est une égalité. Si une carte a été mesurée dans plusieurs PC, on prend la médiane. Le système, le backend et la version de llama.cpp jouent aussi, une partie de l'écart peut donc ne pas venir du matériel.", vs_comp: "Comparer avec une autre carte", csv: "Télécharger en CSV",
       gd_link: "Quel modèle me convient ?", gd_title: "Quel modèle me convient ?", gd_sub: "Choisissez votre carte, ou sa quantité de VRAM, et voyez quels modèles tiennent avec 16k tokens de contexte. Tout vient de mesures réelles.", gd_card: "Ma carte", gd_g1: "Cartes mesurées", gd_g2: "Autre carte, selon sa VRAM", gd_fast: "Le plus rapide", gd_qual: "Meilleure qualité", gd_bal: "Meilleur équilibre", gd_q: "qualité {v} %", gd_vram: "{v} Gio de VRAM", gd_out: "≈ {v} Gio de plus en RAM", gd_th_vram: "VRAM à 16k", gd_th_tg: "tok/s à 16k", gd_th_ref: "tok/s à 16k sur {g}", gd_th_q: "Qualité", gd_all: "Tous les modèles", gd_need: "Il manque {v} Gio", gd_unm: "non mesuré", gd_none: "Aucun modèle mesuré ne tient dans cette mémoire avec 16k de contexte.", gd_how: "Un modèle tient si la VRAM utilisée avec 16k de contexte laisse 1 Gio libre, ou s’il a déjà été mesuré sur cette carte. Qualité : moyenne de HellaSwag, Winogrande, MMLU et ARC-C ; en cas d’égalité dans la marge d’erreur, le plus rapide l’emporte. Équilibre : doubler la vitesse vaut autant que 5 points de qualité.", gd_ref: "La vitesse est celle mesurée sur {g}, à titre de référence : elle sera différente sur une autre carte.", gd_lim: "Ces tests mesurent le bon sens et les connaissances, sans laisser le modèle raisonner. Ils ne mesurent ni le code, ni les langues, ni la conversation, et peuvent sous-estimer les modèles qui raisonnent.", gd_igpu: "Cette puce graphique utilise la RAM du système : seuls les modèles mesurés dessus sont affichés.", gd_copy: "Copier la commande", gd_copied: "Copié", gd_comp: "Quel modèle me convient avec cette carte ?",
       v_run: 'Exécution {id}', v_uploaded: 'envoyée le {d}', v_pc_runs: 'Voir toutes les exécutions de ce PC', v_all: 'Voir toutes les machines', v_copy: 'Copier le lien', v_copied: 'Lien copié', v_pc_title: 'Historique de ce PC', v_pc_n: '{n} exécutions', th_date: 'Date', th_run: 'Exécution', th_models: 'Modèles', v_missing: 'Cette exécution n’existe pas ou a été masquée.', v_missing_pc: 'Ce PC n’a aucune exécution visible.', rk_link: 'Classement des PC', rk_title: 'Classement des PC', rk_sub: '{n} PC. Vitesse de génération (tokens par seconde, sans contexte préalable) avec le modèle choisi ; chaque PC avec sa meilleure configuration et la moyenne de ses exécutions.', rk_model: 'Modèle :', rk_count: '{n} PC', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'Génération (tok/s)', rk_pp: 'Lecture du prompt (tok/s)', rk_runs: 'Exécutions', rk_last: 'Dernier envoi', rk_none: 'non mesuré', rk_empty: 'Il n’y a pas encore de mesures à comparer.',
       srv_title: 'En serveur : chargement, première réponse et plusieurs utilisateurs',
@@ -832,7 +854,7 @@
       q_ppl: 'Wikipedia लेख (wikitext-2) पढ़ते समय मॉडल कितना \'चौंकता\' है। कम बेहतर है।',
       q_note1: 'अंक कैसे मिलते हैं: मॉडल उत्तर लिखता नहीं है; हर विकल्प को दी गई संभावना की तुलना की जाती है। इसलिए प्रतिशत, खासकर MMLU में, निर्माताओं के प्रकाशित आँकड़ों से कम आते हैं, जो दूसरे तरीके इस्तेमाल करते हैं। ये मॉडलों को आपस में क्रम देने और खासकर यह देखने के लिए उपयोगी हैं कि क्वांटाइज़ेशन से कितना नुकसान होता है। ये टेस्ट बेस मॉडल के लिए बने हैं; instruct या reasoning मॉडल में ये एक सामान्य संकेत हैं।',
       q_note2: 'पर्प्लेक्सिटी की तुलना केवल एक ही मॉडल के क्वांटाइज़ेशन के बीच होती है, क्योंकि हर मॉडल का अपना टोकनाइज़र होता है। यह इस पर भी निर्भर करती है कि ट्रेनिंग में मॉडल ने Wikipedia जैसा सादा टेक्स्ट कितना देखा: gpt-oss-20b लगभग 196 देता है क्योंकि उसे लगभग केवल अपने चैट फ़ॉर्मैट पर ट्रेन किया गया था, और इसका मतलब यह नहीं कि वह खराब जवाब देता है।',
-      q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं।',
+      q_na: 'व्याख्या के साथ डैश (—) का मतलब है कि टेस्ट उस मॉडल को माप नहीं सकता। Gemma-4-26B-A4B के साथ ऐसा होता है: सादे टेक्स्ट को आगे बढ़ाने के बजाय यह अपने चैट फ़ॉर्मैट में जवाब देता है, इसलिए इसकी पर्प्लेक्सिटी 10,000 से ज़्यादा रही और प्रतिशत लगभग अंदाज़े जितने रहे। चैट मॉडल के रूप में यह ठीक जवाब देता है; बस ये टेस्ट इसके लिए उपयुक्त नहीं हैं। Qwen4-35B-A3B का मामला अलग है: llama.cpp अभी इसकी आर्किटेक्चर के साथ चारों बहुविकल्पीय टेस्ट नहीं चला सकता, इसलिए केवल पर्प्लेक्सिटी मापी जाती है।',
       mp_title: "MMLU-Pro: उत्तर देने से पहले तर्क", mp_sub: "ऊपर वाली परीक्षाओं से कठिन: 14 विषयों के प्रश्न, दस तक विकल्प, और मॉडल चैट की तरह तर्क करके अपना उत्तर लिखता है। यह मशीन पर नहीं, केवल मॉडल और उसके क्वांटाइज़ेशन पर निर्भर है। हरे रंग में सबसे अच्छा मॉडल और वे जिन्हें त्रुटि-सीमा उससे अलग नहीं कर पाती।", mp_score: "सही उत्तर", mp_n: "प्रश्न", mp_tok: "प्रति उत्तर टोकन", mp_tok_tip: "हर उत्तर में लिखे गए औसत टोकन, तर्क सहित", mp_blank: "बिना उत्तर", mp_blank_tip: "वे उत्तर जिनमें कोई अक्षर नहीं पहचाना गया; इन्हें गलत गिना जाता है", mp_note: "सभी मॉडल वही प्रश्न हल करते हैं, तर्क के लिए {b} टोकन तक; उस सीमा पर उनसे उत्तर देने को कहा जाता है। त्रुटि-सीमा (±) 95 % की है। 500 प्रश्नों के नमूने में, लगभग 6 अंकों से कम के अंतर वाले दो मॉडल बराबर अच्छे हो सकते हैं। ये प्रतिशत निर्माताओं के प्रकाशित अंक नहीं हैं, जो पूर्ण प्रिसीज़न पर और इस सीमा के बिना मापे जाते हैं।", q_mmlu_pro: "MMLU का कठिन संस्करण: दस तक विकल्प, और मॉडल संभावना से अंक पाने के बजाय तर्क करके उत्तर लिखता है। MMLU कॉलम से इसकी तुलना नहीं होती। विवरण इसके अपने खंड में है।",
       pub_title: 'निर्माताओं द्वारा प्रकाशित स्कोर', pub_sub: 'हर निर्माता अपने मॉडल के लिए पूरी प्रिसीज़न पर, अपने सर्वरों और अपने तरीकों से जो बताता है। यह न यहाँ मापा गया है, न इन क्वांटाइज़ेशन के साथ: यह संदर्भ है और ऊपर की तालिकाओं से तुलना योग्य नहीं है। हर निर्माता हर टेस्ट के अलग संस्करण और मोड इस्तेमाल करता है (जैसे AIME 2025 या 2026, रीज़निंग के साथ या बिना), इसलिए मॉडलों की तुलना सावधानी से करें: टेस्ट का सटीक नाम और मोड देखने के लिए किसी मान पर माउस रखें। "—": निर्माता ने प्रकाशित नहीं किया।', pub_src: 'स्रोत', mode_think: 'रीज़निंग के साथ', mode_nothink: 'रीज़निंग के बिना', mode_high: 'उच्च रीज़निंग',
       q_title: 'जवाबों की गुणवत्ता',
@@ -844,6 +866,7 @@
       spec_title: 'स्पेक्युलेटिव डिकोडिंग', spec_sub: 'तापमान 0 पर असली चैट अनुरोधों के साथ जनरेशन गति (llama-server, 256 टोकन): नया कोड लिखना, बदलावों के साथ एक फ़ाइल लौटाना और सामान्य टेक्स्ट। «n-ग्राम» बातचीत में पहले से मौजूद टुकड़ों की नकल करके टोकन सुझाता है, किसी दूसरे मॉडल के बिना; «ड्राफ़्ट» उसी परिवार का एक छोटा मॉडल इस्तेमाल करता है जो सुझाता है और बड़ा मॉडल जाँचता है। टेक्स्ट वही रहता है जो बिना स्पेक्युलेशन के होता (बहुत छोटे संख्यात्मक अंतर के अलावा): सिर्फ़ गति बदलती है। कोष्ठक में, बिना स्पेक्युलेशन की तुलना में कितने गुना तेज़। स्वीकृति = सुझाए गए टोकन जिन्हें मॉडल ने स्वीकार किया। measure.py --suite spec से मापा गया।', th_method: 'तरीका', k_code: 'नया कोड', k_edit: 'कोड संपादन', k_chat: 'टेक्स्ट', th_accept: 'स्वीकृति', m_none: 'बिना स्पेक्युलेशन', m_ngram: 'n-ग्राम', m_draft: 'ड्राफ़्ट',
       hw_cpu: "प्रोसेसर", hw_gpu: "ग्राफ़िक्स कार्ड", hw_ram: "RAM मेमोरी", hw_os: "सिस्टम", hw_vram: "{v} GB VRAM", hw_igpu: "इंटीग्रेटेड", hw_ch1: "1 चैनल", hw_chn: "{n} चैनल", cp_pcs: "{n} PC", cp_pc1: "1 PC", cp_mods: "{n} मॉडल", cp_mod1: "1 मॉडल", cp_sub_gpu: "बिना पिछले कॉन्टेक्स्ट के जनरेशन (tok/s), सिर्फ़ एक कार्ड के साथ। हर PC अपनी सबसे अच्छी कॉन्फ़िगरेशन के साथ गिना जाता है।", cp_sub_cpu: "इस प्रोसेसर वाले PC के नतीजे। अगर मॉडल ग्राफ़िक्स कार्ड पर चलता है, तो गति मुख्य रूप से कार्ड पर निर्भर करती है, प्रोसेसर पर नहीं।", cp_med: "माध्यिका (tok/s)", cp_best: "सर्वश्रेष्ठ (tok/s)", cp_bestpc: "सबसे तेज़ PC", cp_npc: "PC", cp_runs: "इस कंपोनेंट वाले रन", cp_missing: "इस कंपोनेंट का कोई दिखने वाला रन नहीं है।", cp_speed: "मॉडल के अनुसार गति",
       hw_cores: "{n} कोर", hw_threads: "{n} थ्रेड", hw_l3: "{v} MB L3", hw_bus: "{v}-बिट बस", hw_plim: "सीमा {v} W", hw_modn: "{n} मॉड्यूल", hw_mod1: "1 मॉड्यूल",
+      vs_link: "दो मशीनों की तुलना करें", vs_title: "आमने-सामने तुलना", vs_sub: "दो ग्राफ़िक्स कार्ड या दो मशीनें चुनें और मॉडल-दर-मॉडल देखें कि एक दूसरे से कितना तेज़ है। केवल वे मॉडल गिने जाते हैं जो दोनों पर एक ही क्वांटाइज़ेशन के साथ मापे गए हैं।", vs_a: "पहला", vs_b: "दूसरा", vs_swap: "अदला-बदली", vs_gpus: "ग्राफ़िक्स कार्ड", vs_pcs: "मशीनें", vs_metric: "माप", vs_pp16: "प्रॉम्प्ट · 16k", vs_w: "जनरेट करते समय बिजली (W)", vs_eff: "दक्षता (tok/s प्रति W)", vs_vram: "16k पर VRAM (GiB)", vs_speed: "{n} की गति का", vs_effof: "{n} की दक्षता का", vs_tie: "लगभग बराबर", vs_wins: "{n} में से {k} मॉडलों में आगे", vs_n: "{n} साझा मॉडल", vs_diff: "अंतर", vs_only: "केवल {n} पर मापे गए: {l}।", vs_none: "दोनों पर एक ही क्वांटाइज़ेशन के साथ कोई मॉडल नहीं मापा गया।", vs_few: "तुलना के लिए कम से कम दो मापी गई मशीनें या कार्ड चाहिए।", vs_note: "मुख्य तालिका की तरह, flash attention के साथ मापे गए सबसे नए कॉन्फ़िगरेशन की तुलना की जाती है। सारांश हर मॉडल के अंतर का ज्यामितीय माध्य है; 3 % से कम अंतर बराबरी माना जाता है। यदि कोई कार्ड कई PC में मापा गया है तो माध्यिका ली जाती है। सिस्टम, बैकएंड और llama.cpp का संस्करण भी असर डालते हैं, इसलिए अंतर का कुछ हिस्सा हार्डवेयर के कारण न भी हो।", vs_comp: "दूसरे कार्ड से तुलना करें", csv: "CSV डाउनलोड करें",
       gd_link: "मेरे लिए कौन सा मॉडल सही है?", gd_title: "मेरे लिए कौन सा मॉडल सही है?", gd_sub: "अपना ग्राफ़िक्स कार्ड या उसकी VRAM चुनें और देखें कि 16k टोकन कॉन्टेक्स्ट के साथ कौन से मॉडल उसमें आते हैं। सब कुछ असली मापों से है।", gd_card: "मेरा कार्ड", gd_g1: "मापे गए कार्ड", gd_g2: "दूसरा कार्ड, VRAM के हिसाब से", gd_fast: "सबसे तेज़", gd_qual: "सबसे अच्छी गुणवत्ता", gd_bal: "सबसे अच्छा संतुलन", gd_q: "गुणवत्ता {v} %", gd_vram: "{v} GiB VRAM", gd_out: "≈ {v} GiB और RAM में", gd_th_vram: "16k पर VRAM", gd_th_tg: "16k पर tok/s", gd_th_ref: "{g} पर 16k में tok/s", gd_th_q: "गुणवत्ता", gd_all: "सभी मॉडल", gd_need: "{v} GiB कम है", gd_unm: "मापा नहीं गया", gd_none: "16k कॉन्टेक्स्ट के साथ कोई भी मापा गया मॉडल इतनी मेमोरी में नहीं आता।", gd_how: "मॉडल तब आता है जब 16k कॉन्टेक्स्ट पर इस्तेमाल हुई VRAM के बाद 1 GiB खाली रहे, या वह उस कार्ड पर पहले ही मापा गया हो। गुणवत्ता: HellaSwag, Winogrande, MMLU और ARC-C का औसत; त्रुटि सीमा के भीतर बराबरी हो तो सबसे तेज़ जीतता है। संतुलन: दोगुनी गति 5 गुणवत्ता अंकों के बराबर है।", gd_ref: "गति {g} पर मापी गई है और सिर्फ़ संदर्भ के लिए है: दूसरे कार्ड पर यह अलग होगी।", gd_lim: "ये टेस्ट मॉडल को तर्क करने दिए बिना सामान्य समझ और ज्ञान मापते हैं। ये कोड, भाषाएँ या चैट नहीं मापते, और तर्क करने वाले मॉडलों को कम आँक सकते हैं।", gd_igpu: "यह ग्राफ़िक्स सिस्टम की RAM इस्तेमाल करता है: सिर्फ़ इस पर मापे गए मॉडल दिखाए गए हैं।", gd_copy: "कमांड कॉपी करें", gd_copied: "कॉपी हो गया", gd_comp: "इस कार्ड के लिए कौन सा मॉडल सही है?",
       v_run: 'रन {id}', v_uploaded: '{d} को अपलोड किया गया', v_pc_runs: 'इस PC के सभी रन देखें', v_all: 'सभी मशीनें देखें', v_copy: 'लिंक कॉपी करें', v_copied: 'लिंक कॉपी हो गया', v_pc_title: 'इस PC का इतिहास', v_pc_n: '{n} रन', th_date: 'तारीख', th_run: 'रन', th_models: 'मॉडल', v_missing: 'यह रन मौजूद नहीं है या छिपा दिया गया है।', v_missing_pc: 'इस PC का कोई दिखने वाला रन नहीं है।', rk_link: 'PC रैंकिंग', rk_title: 'PC रैंकिंग', rk_sub: '{n} PC. चुने गए मॉडल के साथ जनरेशन गति (टोकन प्रति सेकंड, बिना पिछले कॉन्टेक्स्ट के); हर PC अपनी सबसे अच्छी कॉन्फ़िगरेशन और अपने रनों के औसत के साथ।', rk_model: 'मॉडल:', rk_count: '{n} PC', rk_one: '1 PC', rk_pc: 'PC', rk_tg: 'जनरेशन (tok/s)', rk_pp: 'प्रॉम्प्ट प्रोसेसिंग (tok/s)', rk_runs: 'रन', rk_last: 'आखिरी अपलोड', rk_none: 'नहीं मापा', rk_empty: 'तुलना के लिए अभी कोई माप नहीं है।',
       srv_title: 'सर्वर के रूप में: लोड समय, पहला जवाब और कई उपयोगकर्ता',
@@ -909,7 +932,7 @@
       q_ppl: '模型阅读维基百科文章（wikitext-2）时的“意外程度”。越低越好。',
       q_note1: '评分方式：不让模型写出答案，而是比较它给每个选项的概率。因此百分比（尤其是 MMLU）会低于厂商公布的数字，后者使用其他方法。这些结果适合在模型之间排序，尤其适合看量化带来多少损失。这些测试为基础模型设计；对指令或推理模型只是大致参考。',
       q_note2: '困惑度只能在同一模型的不同量化之间比较，因为每个模型都有自己的分词器。它还取决于模型训练时见过多少类似维基百科的纯文本：gpt-oss-20b 约为 196，因为它几乎只用自己的聊天格式训练，这并不代表它回答得差。',
-      q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。',
+      q_na: '带说明的短横线（—）表示该测试无法衡量这个模型。Gemma-4-26B-A4B 就是如此：面对纯文本时，它不会接着往下写，而是用自己的聊天格式回答，因此困惑度超过 10,000，正确率接近随机。作为聊天模型它回答正常，只是这些测试不适用于它。Qwen4-35B-A3B 的情况不同：llama.cpp 目前还无法用它的架构运行四项选择题测试，因此只测困惑度。',
       mp_title: "MMLU-Pro：先推理再作答", mp_sub: "比上面的测试更难：14 个学科的题目，最多十个选项，模型像聊天一样先推理再写出答案。结果与机器无关，只取决于模型及其量化。绿色表示最好的模型，以及在误差范围内与它没有区别的模型。", mp_score: "正确率", mp_n: "题数", mp_tok: "每题 token 数", mp_tok_tip: "每个答案平均写出的 token 数，包括推理过程", mp_blank: "未作答", mp_blank_tip: "没有识别出任何选项字母的答案，按错误计算", mp_note: "所有模型回答相同的题目，推理最多 {b} 个 token；达到上限时会要求模型直接作答。误差范围（±）为 95 %。在 500 题的样本中，相差不到约 6 分的两个模型可能同样好。这些百分比不是厂商公布的数字，厂商在完整精度下测量，并且没有这个上限。", q_mmlu_pro: "MMLU 的困难版本：最多十个选项，模型先推理再写出答案，而不是按概率评分。不能与 MMLU 一列比较。详情见其单独的部分。",
       pub_title: '厂商公布的分数', pub_sub: '各厂商为自家模型公布的成绩：全精度、在其自己的服务器上、用其自己的方法得出。这些分数并非在此测得，也不是用这些量化版本测得：仅供参考，不能与上方表格直接比较。各厂商使用的测试版本和模式不同（例如 AIME 2025 或 2026、开启或关闭推理），因此跨模型比较需谨慎：将鼠标悬停在数值上可查看测试的确切名称和模式。“—”：厂商未公布。', pub_src: '来源', mode_think: '开启推理', mode_nothink: '关闭推理', mode_high: '高推理',
       q_title: '回答质量',
@@ -921,6 +944,7 @@
       spec_title: '推测解码', spec_sub: '在温度 0 下用真实的聊天请求测量生成速度（llama-server，256 个 token）：编写新代码、返回修改后的文件和普通文本。“n-gram”通过复制对话中已有的片段来提议 token，不需要其他模型；“草稿”使用同一系列的小模型提议，由大模型验证。生成的文本与不使用推测时相同（除了极小的数值差异）：只有速度变化。括号内为相对不使用推测快多少倍。接受率 = 模型接受的提议 token 比例。用 measure.py --suite spec 测量。', th_method: '方法', k_code: '新代码', k_edit: '修改代码', k_chat: '文本', th_accept: '接受率', m_none: '不使用推测', m_ngram: 'n-gram', m_draft: '草稿',
       hw_cpu: "处理器", hw_gpu: "显卡", hw_ram: "内存", hw_os: "系统", hw_vram: "{v} GB 显存", hw_igpu: "集成", hw_ch1: "单通道", hw_chn: "{n} 通道", cp_pcs: "{n} 台电脑", cp_pc1: "1 台电脑", cp_mods: "{n} 个模型", cp_mod1: "1 个模型", cp_sub_gpu: "无先前上下文时的生成速度 (tok/s)，仅使用一张显卡。每台电脑取其最佳配置。", cp_sub_cpu: "配备此处理器的电脑的结果。如果模型在显卡上运行，速度主要取决于显卡，而不是处理器。", cp_med: "中位数 (tok/s)", cp_best: "最佳 (tok/s)", cp_bestpc: "最快的电脑", cp_npc: "电脑数", cp_runs: "使用此部件的运行", cp_missing: "没有使用此部件的可见运行。", cp_speed: "各模型速度",
       hw_cores: "{n} 核", hw_threads: "{n} 线程", hw_l3: "{v} MB 三级缓存", hw_bus: "{v} 位总线", hw_plim: "功耗上限 {v} W", hw_modn: "{n} 条内存", hw_mod1: "1 条内存",
+      vs_link: "对比两台机器", vs_title: "并排对比", vs_sub: "选择两块显卡或两台机器，逐个模型查看其中一个快多少。只计入在两边都以相同量化测过的模型。", vs_a: "第一个", vs_b: "第二个", vs_swap: "互换", vs_gpus: "显卡", vs_pcs: "机器", vs_metric: "指标", vs_pp16: "读取 · 16k", vs_w: "生成时功耗 (W)", vs_eff: "能效 (tok/s 每 W)", vs_vram: "16k 时显存 (GiB)", vs_speed: "{n} 的速度", vs_effof: "{n} 的能效", vs_tie: "基本相同", vs_wins: "{n} 个模型中领先 {k} 个", vs_n: "共同模型 {n} 个", vs_diff: "差距", vs_only: "仅在 {n} 上测过：{l}。", vs_none: "没有在两边以相同量化测过的模型。", vs_few: "至少需要两台已测的机器或显卡才能对比。", vs_note: "与主表一致，比较的是启用 flash attention 的最近一次配置。摘要为各模型差距的几何平均值；低于 3 % 视为持平。如果同一显卡在多台电脑上测过，则取中位数。系统、后端和 llama.cpp 版本也有影响，因此部分差距可能并非来自硬件。", vs_comp: "与另一块显卡对比", csv: "下载 CSV",
       gd_link: "我该用哪个模型？", gd_title: "我该用哪个模型？", gd_sub: "选择你的显卡或显存大小，查看在 16k token 上下文下哪些模型放得下。所有数据均来自实际测量。", gd_card: "我的显卡", gd_g1: "已测量的显卡", gd_g2: "其他显卡（按显存）", gd_fast: "最快", gd_qual: "质量最佳", gd_bal: "最均衡", gd_q: "质量 {v} %", gd_vram: "{v} GiB 显存", gd_out: "另需约 {v} GiB 内存", gd_th_vram: "16k 时显存", gd_th_tg: "16k 时 tok/s", gd_th_ref: "{g} 上 16k 时 tok/s", gd_th_q: "质量", gd_all: "所有模型", gd_need: "还差 {v} GiB", gd_unm: "未测量", gd_none: "在 16k 上下文下，没有已测量的模型能放进这么大的显存。", gd_how: "若模型在 16k 上下文下所用显存之外仍能留出 1 GiB，或已在该显卡上测量过，则视为放得下。质量：HellaSwag、Winogrande、MMLU 和 ARC-C 的平均值；若在误差范围内持平，则取最快者。均衡：速度翻倍相当于 5 分质量。", gd_ref: "速度是在 {g} 上测得的，仅供参考：在其他显卡上会有所不同。", gd_lim: "这些测试衡量常识和知识，且不让模型进行推理。它们不衡量代码、语言或聊天能力，可能低估推理模型。", gd_igpu: "此核显使用系统内存：仅显示在其上测量过的模型。", gd_copy: "复制命令", gd_copied: "已复制", gd_comp: "这张显卡适合用哪个模型？",
       v_run: '运行 {id}', v_uploaded: '上传于 {d}', v_pc_runs: '查看这台电脑的所有运行', v_all: '查看所有机器', v_copy: '复制链接', v_copied: '链接已复制', v_pc_title: '这台电脑的历史', v_pc_n: '{n} 次运行', th_date: '日期', th_run: '运行', th_models: '模型', v_missing: '此运行不存在或已被隐藏。', v_missing_pc: '这台电脑没有可见的运行。', rk_link: '电脑排行', rk_title: '电脑排行', rk_sub: '{n} 台电脑。所选模型的生成速度（每秒 token 数，无先前上下文）；每台电脑取其最佳配置及多次运行的平均值。', rk_model: '模型：', rk_count: '{n} 台电脑', rk_one: '1 台电脑', rk_pc: '电脑', rk_tg: '生成 (tok/s)', rk_pp: '提示词处理 (tok/s)', rk_runs: '运行次数', rk_last: '最近上传', rk_none: '未测量', rk_empty: '还没有可比较的测量数据。',
       srv_title: '作为服务器：加载时间、首次响应和多用户',
@@ -2041,17 +2065,19 @@
     if (m) return { tipo: m[1], clave: m[2] };
     const q = new URLSearchParams(location.search);      // GitHub Pages: ?gpu=<componente> o ?cpu=<componente>
     if (q.has('pick')) return { tipo: 'guia', consulta: true };      // ?pick=<placa o GB de VRAM>, en los dos sitios
+    if (q.has('vs')) return { tipo: 'vs', consulta: true };          // ?vs=<lado>,<lado>, en los dos sitios
     for (const tipo of ['gpu', 'cpu']) if (slug(q.get(tipo))) return { tipo, clave: slug(q.get(tipo)), consulta: true };
     return null;
   })();
   let vistaDatos = null, vistaFalta = false, enServidor = false;
   let gdSel = new URLSearchParams(location.search).get('pick') || '';
+  let vsSel = (new URLSearchParams(location.search).get('vs') || '').split(','), vsMed = new URLSearchParams(location.search).get('m') || 'tg0';
   let rkCombo = new URLSearchParams(location.search).get('model') || '';
   function cargarVista(indice) {
     enServidor = /bench_server/.test(indice.notice || '');
     if (!VISTA) return Promise.resolve(indice);
     const faltante = (e) => { vistaFalta = true; throw e; };
-    if (VISTA.tipo === 'guia') { vistaDatos = { indice }; return Promise.resolve(indice); }
+    if (VISTA.tipo === 'guia' || VISTA.tipo === 'vs') { vistaDatos = { indice }; return Promise.resolve(indice); }
     if (VISTA.tipo === 'pcs') {
       // Las velocidades salen de index.json; /api/machines suma corridas y ultima subida (si no responde, sin esas columnas)
       return getJson('/api/machines').catch(() => ({ machines: [] })).then((r) => {
@@ -2083,7 +2109,8 @@
     });
   }
 
-  function renderVista() {
+  function renderVista() { pintarVista(); ponerCsv(); }
+  function pintarVista() {
     const box = document.getElementById('vista');
     box.hidden = VISTA ? !vistaDatos : false;
     if (box.hidden) return;
@@ -2091,11 +2118,13 @@
     const enlace = (href, txt) => el('a', { href }, txt);
     if (!VISTA) {                        // portada: que modelo conviene y, en el servidor, el ranking
       const p = el('p'); p.append(enlace(urlGuia(), t('gd_link')));
+      if (equipos.length > 1) p.append(' · ', enlace(urlVs(), t('vs_link')));
       if (enServidor) p.append(' · ', enlace('/machines', t('rk_link')));
       box.replaceChildren(p);
       return;
     }
     if (VISTA.tipo === 'guia') { renderGuia(box, enlace); return; }
+    if (VISTA.tipo === 'vs') { renderVs(box, enlace); return; }
     if (VISTA.tipo === 'pcs') { renderRanking(box, enlace, fecha); return; }
     if (VISTA.tipo === 'gpu' || VISTA.tipo === 'cpu') { renderComponente(box, enlace, fecha); return; }
     const copiar = el('button', { type: 'button' }, t('v_copy'));
@@ -2184,7 +2213,7 @@
     p.append([nPcs === 1 ? t('cp_pc1') : t('cp_pcs', { n: nPcs }), res.length === 1 ? t('cp_mod1') : t('cp_mods', { n: res.length })].join(' · ') + ' · ',
       enlace(inicio(), t('v_all')));
     if (enServidor) p.append(' · ', enlace('/machines', t('rk_link')));
-    if (tipo === 'gpu' && sirve.size) p.append(' · ', enlace(urlGuia(claveGpu(comp)), t('gd_comp')));
+    if (tipo === 'gpu' && sirve.size) p.append(' · ', enlace(urlGuia(claveGpu(comp)), t('gd_comp')), ' · ', enlace(urlVs('gpu.' + claveGpu(comp)), t('vs_comp')));
     const partes = [pieza(tipo, t('hw_' + tipo), comp.name, tipo === 'gpu' ? detGpu(comp) : detCpu(comp)), p];
     if (res.length) {
       partes.push(el('h3', null, t('cp_speed')), el('p', { class: 'sub' }, t('cp_sub_' + tipo)),
@@ -2334,6 +2363,223 @@
         return tr;
       })), el('p', { class: 'nota' }, t('gd_how')), el('p', { class: 'nota' }, t('gd_lim')));
     box.replaceChildren(...partes);
+  }
+  // ----------------------------- Comparar lado a lado -----------------------------
+  // ?vs=<lado>,<lado>&m=<medida>. Un lado es "gpu.<placa>" (todas las PCs con esa placa) o "pc.<equipo>"
+  const urlVs = (a) => inicio() + '?vs=' + encodeURIComponent(a || '');
+  const VS_EMPATE = 1.03, VS_COLOR = [COLORS[1], COLORS[0]];
+  const VS_MED = {
+    tg0: [() => t('m_tg0'), (m) => m.tg[0], (v) => f1(v), 'vs_speed'], tg16: [() => t('m_tg16'), (m) => m.tg[16384], (v) => f1(v), 'vs_speed'],
+    pp0: [() => t('m_pp0'), (m) => m.pp[0], (v) => f0(v), 'vs_speed'], pp16: [() => t('vs_pp16'), (m) => m.pp[16384], (v) => f0(v), 'vs_speed'],
+    eff: [() => t('vs_eff'), (m) => m.eff[0], (v) => f2(v), 'vs_effof'], w: [() => t('vs_w'), (m) => m.watts[0], (v) => f0(v)],
+    vram: [() => t('vs_vram'), (m) => m.vram[16384], (v) => f1(v)],
+  };
+
+  // Los lados que se pueden elegir. por: Map("modelo · cuantizacion" -> { medida: valor }), con la mediana si hay varias PCs
+  function ladosVs() {
+    const dePc = new Map(equipos.map((e) => {
+      const rows = rowsOf(e.id), por = new Map();
+      new Set(rows.map((r) => r.model + ' · ' + r.quant)).forEach((c) => {
+        const m = modelsOf(rows.filter((r) => r.model + ' · ' + r.quant === c))[0];
+        if (m) por.set(c, Object.fromEntries(Object.entries(VS_MED).map(([k, x]) => [k, x[1](m)])));
+      });
+      return [e.id, por];
+    }));
+    const placas = new Map();
+    equipos.forEach((e) => {
+      const g = compsDe(e, 'gpu')[0];
+      if (!g || !g.name || rowsOf(e.id).some((r) => r.gpu_mode && r.gpu_mode !== '1gpu')) return;
+      const k = 'gpu.' + claveGpu(g);
+      if (!placas.has(k)) placas.set(k, { clave: k, gpu: g, pcs: [] });
+      const x = placas.get(k);
+      if (Object.keys(g).length > Object.keys(x.gpu).length) x.gpu = g;      // la ficha mas completa
+      x.pcs.push(e);
+    });
+    const deGpu = [...placas.values()].map((x) => {
+      const juntos = new Map();
+      x.pcs.forEach((e) => dePc.get(e.id).forEach((v, c) => juntos.set(c, (juntos.get(c) || []).concat(v))));
+      const por = new Map([...juntos].map(([c, vs]) => [c, Object.fromEntries(Object.keys(VS_MED).map((k) => {
+        const n = vs.map((v) => v[k]).filter((v) => v != null);
+        return [k, n.length ? mediana(n) : null];
+      }))]));
+      return { clave: x.clave, nombre: x.gpu.name + (x.gpu.vram_gb ? ' · ' + f0(+x.gpu.vram_gb) + ' GB' : ''), corto: x.gpu.name.replace(/^NVIDIA (GeForce )?|^AMD /, ''), por,
+        ficha: () => pieza('gpu', t('hw_gpu'), x.gpu.name, unir(detGpu(x.gpu), x.pcs.length > 1 && t('cp_pcs', { n: x.pcs.length })), urlComp('gpu', x.gpu.name)) };
+    });
+    const pcs = equipos.map((e) => {
+      const h = e.hardware || {};
+      return { clave: 'pc.' + e.id, nombre: nombreEq(e), corto: cortoEq(e), por: dePc.get(e.id),
+        ficha: () => pieza('os', t('equipo_label'), nombreEq(e), unir(h.cpu, compsDe(e, 'gpu').map((g) => g.name).join(' + '), h.ram_gb && f0(h.ram_gb) + ' GB RAM', h.os && td(h.os), h.backend)) };
+    });
+    const orden = (l) => l.filter((x) => x.por.size).sort((a, b) => b.por.size - a.por.size);
+    return { gpus: orden(deGpu), pcs: orden(pcs) };
+  }
+
+  function renderVs(box, enlace) {
+    document.body.classList.add('solo');
+    document.title = t('vs_title') + ' · Local LLM Bench';
+    document.querySelector('header .top').after(box);
+    const { gpus, pcs } = ladosVs(), todos = gpus.concat(pcs), de = (k) => todos.find((x) => x.clave === k);
+    const sub = el('p', { class: 'sub' }, t('vs_sub') + ' ');
+    sub.append(enlace(inicio(), t('v_all')), ' · ', enlace(urlGuia(), t('gd_link')));
+    if (enServidor) sub.append(' · ', enlace('/machines', t('rk_link')));
+    const partes = [el('h2', null, t('vs_title')), sub];
+    const base = gpus.length > 1 ? gpus : pcs;
+    if (base.length < 2) { box.replaceChildren(...partes, el('p', null, t('vs_few'))); return; }
+    // Lo que falte o no exista en la direccion: el lado con mas modelos medidos, de la misma clase que el otro
+    let [a, b] = [de(vsSel[0]), de(vsSel[1])];
+    if (a && a === b) b = null;
+    const otro = (x) => ((x && pcs.includes(x) ? pcs : base).concat(todos)).find((y) => y !== x);
+    if (!a) a = otro(b);
+    if (!b) b = otro(a);
+    if (!VS_MED[vsMed]) vsMed = 'tg0';
+
+    const ir = (na, nb, foco) => {
+      vsSel = [na, nb];
+      history.replaceState(null, '', '?vs=' + [na, nb].map(encodeURIComponent).join(',') + (vsMed === 'tg0' ? '' : '&m=' + vsMed));
+      renderVista();
+      const f = box.querySelector(foco); if (f) f.focus();
+    };
+    const elegir = (id, rotulo, x, y, i) => {
+      const sel = el('select', { id, 'aria-label': rotulo });
+      [['vs_gpus', gpus], ['vs_pcs', pcs]].forEach(([k, l]) => {
+        const g = el('optgroup', { label: t(k) });
+        g.append(...l.map((z) => el('option', { value: z.clave }, z.nombre)));
+        if (l.length) sel.append(g);
+      });
+      sel.value = x.clave;
+      // Elegir el que ya esta del otro lado los intercambia
+      sel.addEventListener('change', () => { const n = sel.value, o = n === y.clave ? x.clave : y.clave; ir(...(i ? [o, n] : [n, o]), '#' + id); });
+      const lab = el('label'), key = el('span', { class: 'vs-key' }); key.style.background = VS_COLOR[i];
+      lab.append(key, rotulo, sel);
+      return lab;
+    };
+    const cambiar = el('button', { type: 'button', id: 'vs-cambiar' }, t('vs_swap'));
+    cambiar.addEventListener('click', () => ir(b.clave, a.clave, '#vs-cambiar'));
+    const copiar = el('button', { type: 'button' }, t('v_copy'));
+    copiar.addEventListener('click', () => {
+      const u = location.origin + location.pathname + '?vs=' + [a.clave, b.clave].map(encodeURIComponent).join(',') + (vsMed === 'tg0' ? '' : '&m=' + vsMed);
+      navigator.clipboard.writeText(u).then(() => { copiar.textContent = t('v_copied'); });
+    });
+    const barra = el('div', { class: 'vs-sel' });
+    barra.append(elegir('vs-a', t('vs_a'), a, b, 0), elegir('vs-b', t('vs_b'), b, a, 1), cambiar, copiar);
+    const lados = el('div', { class: 'vs-lados' }); lados.append(a.ficha(), b.ficha());
+    partes.push(barra, lados);
+
+    const comunes = [...a.por.keys()].filter((c) => b.por.has(c));
+    const pares = (k) => comunes.map((c) => [c, a.por.get(c)[k], b.por.get(c)[k]]).filter(([, x, y]) => x > 0 && y > 0);
+    if (!comunes.length) { partes.push(el('p', { class: 'nota' }, t('vs_none'))); }
+    else {
+      const recs = el('div', { class: 'recs' });
+      ['tg0', 'tg16', 'pp0', 'eff'].forEach((k) => {
+        const ps = pares(k);
+        if (!ps.length) return;
+        const g = Math.exp(mean(ps.map(([, x, y]) => Math.log(x / y)))), gana = g >= 1 ? a : b, pierde = g >= 1 ? b : a, v = Math.max(g, 1 / g);
+        const n = el('div', { class: 'rec' });
+        n.append(el('div', { class: 'tipo' }, VS_MED[k][0]()));
+        if (v < VS_EMPATE) n.append(el('div', { class: 'nom' }, t('vs_tie')), el('div', { class: 'det' }, t('vs_n', { n: ps.length })));
+        else {
+          const vel = el('div', { class: 'vel' }, f1(v) + '× ');
+          if (v < 1.95) vel.firstChild.textContent = f2(v) + '× ';
+          vel.append(el('small', null, t(VS_MED[k][3], { n: pierde.corto })));
+          const k2 = ps.filter(([, x, y]) => (gana === a ? x / y : y / x) >= VS_EMPATE).length;
+          n.append(el('div', { class: 'nom' }, gana.corto), vel, el('div', { class: 'det' }, t('vs_wins', { k: k2, n: ps.length })));
+        }
+        recs.append(n);
+      });
+      const con = Object.keys(VS_MED).filter((k) => pares(k).length);
+      if (!con.includes(vsMed)) vsMed = con[0];
+      const sel = el('select', { id: 'vs-m', 'aria-label': t('vs_metric') });
+      sel.append(...con.map((k) => el('option', { value: k }, VS_MED[k][0]()))); sel.value = vsMed;
+      sel.addEventListener('change', () => { vsMed = sel.value; ir(a.clave, b.clave, '#vs-m'); });
+      const lab = el('label', null, t('vs_metric') + ' '), pm = el('p', { class: 'gd-sel' }); lab.append(sel); pm.append(lab);
+      const fmt = VS_MED[vsMed][2], ps = pares(vsMed).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2]));
+      const tope = Math.max(...ps.flatMap((x) => [x[1], x[2]]));
+      const celda = (v, i) => {
+        const c = el('td', { class: 'rk-num' }), bar = el('span', { class: 'vs-bar' });
+        bar.style.width = Math.max(2, Math.round(90 * v / tope)) + 'px'; bar.style.background = VS_COLOR[i];
+        c.append(bar, fmt(v)); return c;
+      };
+      const tabla = tablaDe([t('th_model'), a.corto, b.corto, t('vs_diff')], ps.map(([c, x, y]) => {
+        const tr = el('tr'), mod = el('td'), g = x / y, v = Math.max(g, 1 / g), dif = el('td', { class: 'rk-num' });
+        mod.append(logo(c), c);
+        if (v < VS_EMPATE) dif.textContent = '≈'; else dif.append(el('b', null, (v < 1.95 ? f2(v) : f1(v)) + '×'), ' ' + (g > 1 ? a : b).corto);
+        tr.append(mod, celda(x, 0), celda(y, 1), dif);
+        return tr;
+      }));
+      tabla.classList.add('vs-tabla');
+      partes.push(recs, pm, tabla);
+    }
+    [[a, b], [b, a]].forEach(([x, y]) => {
+      const l = [...x.por.keys()].filter((c) => !y.por.has(c));
+      if (l.length) partes.push(el('p', { class: 'nota' }, t('vs_only', { n: x.corto, l: l.join(', ') })));
+    });
+    if (comunes.length) partes.push(el('p', { class: 'nota' }, t('vs_note')));
+    box.replaceChildren(...partes);
+  }
+
+  // ----------------------------- Descargar una tabla en CSV -----------------------------
+  // Los numeros van sin separador de miles ni unidad (pasa al titulo) y con la coma o el punto del idioma elegido; con
+  // coma decimal, las columnas se separan con ";", que es lo que espera Excel en esos idiomas
+  function csvDe(tabla) {
+    const ps = new Intl.NumberFormat(LOCALE[lang]).formatToParts(1234567.5), sep = (k) => (ps.find((x) => x.type === k) || {}).value;
+    const miles = sep('group'), dec = sep('decimal') || '.', cs = dec === ',' ? ';' : ',';
+    const texto = (c) => {
+      const n = c.cloneNode(true);
+      n.querySelectorAll('[aria-hidden="true"], .rk-bar, .vs-bar, .dot').forEach((x) => x.remove());
+      n.querySelectorAll('br').forEach((x) => x.replaceWith(' '));
+      return n.textContent.replace(/[\s\u00a0\u202f]+/g, ' ').trim();
+    };
+    // Las celdas que ocupan varias filas o columnas se repiten, para que cada columna tenga su titulo completo
+    const grilla = (filas) => {
+      const g = filas.map(() => []);
+      filas.forEach((tr, i) => {
+        let j = 0;
+        [...tr.cells].filter((c) => !c.hidden).forEach((c) => {
+          while (g[i][j] !== undefined) j++;
+          for (let y = 0; y < (c.rowSpan || 1) && i + y < g.length; y++) for (let x = 0; x < (c.colSpan || 1); x++) g[i + y][j + x] = texto(c);
+          j += c.colSpan || 1;
+        });
+      });
+      return g;
+    };
+    const cab = grilla([...tabla.tHead.rows]), cuerpo = grilla([...tabla.tBodies[0].rows]), n = Math.max(...cab.concat(cuerpo).map((f) => f.length));
+    cuerpo.forEach((f, i) => { if (i && !f[0]) f[0] = cuerpo[i - 1][0]; });      // el modelo, una vez por grupo en la pagina
+    const numero = (v) => {
+      const m = /^([-+]?\d[\d.,' ]*)(?: ?(%|×|GiB|GB|W|ms|s|tok\/s))?$/.exec(v || '');
+      if (!m) return null;
+      const x = m[1].split(miles === '\u00a0' || miles === '\u202f' ? ' ' : miles).join('').trim();
+      return /^[-+]?\d+([.,]\d+)?$/.test(x) ? [x, m[2] || ''] : null;
+    };
+    const cols = [];
+    for (let j = 0; j < n; j++) {
+      const vs = cuerpo.map((f) => (/^(—|— \*)?$/.test(f[j] || '') ? '' : f[j])), ns = vs.filter(Boolean).map(numero);
+      const unidad = ns.length && ns.every((x) => x && x[1] === ns[0][1]) ? ns[0][1] : null;
+      let tit = [...new Set(cab.map((f) => f[j]).filter(Boolean))].join(' · ');
+      if (unidad && !tit.includes(unidad)) tit += ` (${unidad})`;
+      if (!tit && !vs.some(Boolean)) continue;                       // columna solo de dibujo
+      cols.push([tit, ...vs.map((v) => (v && unidad != null ? numero(v)[0] : v))]);
+    }
+    // Un nombre que empieza como formula no tiene que ejecutarse al abrirlo: los nombres de equipo los escribe quien sube
+    const campo = (v) => {
+      const x = /^[=+\-@\t]/.test(v) && !/^[-+]?\d+([.,]\d+)?$/.test(v) ? "'" + v : v;
+      return /["\r\n]/.test(x) || x.includes(cs) ? '"' + x.replace(/"/g, '""') + '"' : x;
+    };
+    return cols[0].map((_, i) => cols.map((c) => campo(c[i])).join(cs)).join('\r\n') + '\r\n';
+  }
+  function ponerCsv() {
+    document.querySelectorAll('.csv').forEach((x) => x.remove());
+    document.querySelectorAll('main .card .scroll').forEach((caja, i) => {
+      const tabla = caja.querySelector('table');
+      if (!tabla || !tabla.tHead) return;
+      const b = el('button', { type: 'button' }, t('csv')), p = el('p', { class: 'csv' }), card = caja.closest('.card');
+      b.addEventListener('click', () => {
+        const nombre = ['local-llm-bench', card.id === 'vista' ? VISTA.tipo : card.id || 'tabla-' + i, card.id === 'vista' || card.id === 'comp' ? '' : current];
+        const a = el('a', { href: URL.createObjectURL(new Blob(['\ufeff' + csvDe(tabla)], { type: 'text/csv;charset=utf-8' })), download: nombre.filter(Boolean).join('-') + '.csv' });
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      });
+      p.append(b); caja.after(p);
+    });
   }
   const unirCmd = (...xs) => xs.filter(Boolean).join(' ');
 
