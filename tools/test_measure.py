@@ -19,6 +19,19 @@ sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import measure as medir  # noqa: E402
 
+class Repeticiones(unittest.TestCase):
+    def test_segun_el_contexto(self):
+        self.assertEqual(medir.tandas([0, 4096, 16384], None), [([0], 3), ([4096, 16384], 1)])
+        self.assertEqual(medir.tandas([0, 4096], None), [([0], 3), ([4096], 1)])
+        self.assertEqual(medir.tandas([4096], None), [([4096], 1)])
+        self.assertEqual(medir.tandas([0, 4096, 16384], 5), [([0, 4096, 16384], 5)])         # --reps: todo junto, como siempre
+
+    def test_perfil_liviano_en_la_lista(self):
+        nombres = {m["nombre"] for m in medir.leer_modelos(medir.RAIZ / "models.txt")}
+        self.assertLessEqual(set(medir.GRUPO_LIVIANO), nombres)
+        self.assertLessEqual(set(medir.GRUPO_LIVIANO), set(medir.NOMBRE_VISIBLE))
+
+
 class BuscarBench(unittest.TestCase):
     def test_en_la_carpeta_del_kit(self):
         """llama.cpp descomprimido dentro del repo, suelto o con su propia carpeta adentro, sin nada en el PATH."""

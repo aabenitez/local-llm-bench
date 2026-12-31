@@ -27,7 +27,8 @@ The results page is live at [localllmbench.io](https://localllmbench.io) and on 
 |---|---|---|
 | <a href="docs/img/guide-en.png"><img src="docs/img/guide-en.png" alt="Which model should I use?" width="250"></a> | <a href="docs/img/quality-en.png"><img src="docs/img/quality-en.png" alt="Answer quality" width="250"></a> | <a href="docs/img/panel-en.png"><img src="docs/img/panel-en.png" alt="Control panel (runs on your PC)" width="250"></a> |
 
-**To add your PC**, follow the steps at [localllmbench.io/#join](https://localllmbench.io/#join) (Windows, Linux and macOS).
+**To add your PC** on Windows, one file is enough: [LocalLLMBench.bat](https://localllmbench.io/download/LocalLLMBench.bat). The steps, also
+for Linux and macOS, are at [localllmbench.io/#join](https://localllmbench.io/#join).
 
 Click an image to enlarge it. Screenshots from December 31, 2026, with real measurements; the site may have newer ones.
 
@@ -86,6 +87,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `data/translations.json` | Translations of the machine-card notes and chips into English, Portuguese, German, French, Hindi and Chinese |
 | `tools/build_index.py` | Validates `data/machines/` and builds `data/index.json` (also runs on GitHub on every push and pull request) |
 | `tools/panel.py` / `panel.bat` | **Control panel in the browser**: pick the models (with suggestions for your hardware), start the measurement and follow it live |
+| `LocalLLMBench.bat` / `tools/start.py` | **A single file for Windows**: gets a portable Python if missing, this kit and the right llama.cpp for the PC (SHA256 checked), and opens the panel |
 | `tools/runlock.py` | Only one measurement at a time: the lock shared by `measure.py` and the panel |
 | `tools/gguf_meta.py` | Reads a model's trained context from its GGUF file (for `--suite long`) |
 | `tools/machine_uid.py` | This PC's random id (`~/.local-llm-bench/machine_id`), which tells apart machines with the same hardware |
@@ -141,6 +143,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
 | `--tune-moe` | | For hybrid MoE models (`--n-cpu-moe` in `models.txt`), first finds the lowest `--n-cpu-moe` that fits in VRAM on this machine, with short probes at the longest context, and measures with it. With `--suite long`, one value per context |
+| `--light` | | Light profile, for PCs with no graphics card: a 1.5B model (Qwen2.5-1.5B, 1 GB, published by Qwen) unless `--only` asks for others, and no 16k context |
 | `--wait` | | If another measurement is running (console or panel), waits until it ends. Without it, it stops with a message saying which one is running |
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
@@ -156,7 +159,7 @@ and `data/index.json` is rebuilt automatically.
 | `--bench PATH` | searched | Path to `llama-bench` (also `LLAMA_BENCH` or `LLAMA_DIR`) |
 | `--models FILE` | `models.txt` | Alternative model list |
 | `--data DIR` | `data/` | Alternative data folder |
-| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` with `--suite long` or `kv`) | Benchmark parameters. **Keep the defaults** so results stay comparable |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `3` with an empty context and `1` with 4k and 16k (`--suite long`: `1`; `kv`: `3`) | Benchmark parameters. **Keep the defaults** so results stay comparable |
 
 ### 2. See the results page
 
@@ -312,7 +315,7 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
 - Optionally tunes `--n-cpu-moe` for this machine before measuring hybrid MoE models (`--tune-moe`).
 - **Add MMLU-Pro**: adds the exhaustive quality test (section 8) at the end of the measurement. It warns that it can take days, shows the
   estimated time and asks for confirmation; you can stop it and continue another day.
-- **Quick test**: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. A couple of
+- **Quick test**: up to 3 small models already downloaded, llama-bench only and not saved. A couple of
   minutes to compare drivers or llama.cpp versions with the "vs. previous" column.
 - **Share on GitHub**: when a saved run ends, it opens the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
   form with `<machine>.share.json` already filled in (or copied to the clipboard if it is too long for the address).
@@ -410,12 +413,14 @@ python tools/build_index.py
 ## What it measures and generates
 
 Each model is measured with `llama-bench` and the same parameters on every machine
-(`-fa on -p 512 -n 128 -d 0,4096,16384 -r 5`), so the numbers can be compared:
+(`-fa on -p 512 -n 128 -d 0,4096,16384`), so the numbers can be compared:
 
 - **Generation (tg, tokens/s):** how fast the model writes.
 - **Prompt reading (pp, tokens/s):** how fast it processes the input.
 - Both with **0, 4K and 16K tokens of prior context**, to see how much each model slows down in long conversations.
-- Mean and standard deviation of 5 repetitions.
+- Mean of the repetitions: 3 with an empty context and 1 with 4k and 16k (5 everywhere until December 2026). With context, the first one is
+  already within 4 % of the average of 5 in 9 out of 10 cases, and each one fills it again; with an empty context, reading the prompt takes
+  a fraction of a second and varies much more. `--reps N` uses the same number everywhere, and each row keeps its own in `reps`.
 - The machine card: CPU, GPUs, RAM and its speed, operating system, backend, driver and llama.cpp version.
 
 Results go to `data/machines/<machine>.json` and the page ([`index.html`](index.html)) shows them as tables, charts

@@ -146,7 +146,7 @@ Estos números incluyen el servidor HTTP y el reparto entre slots, así que se g
 `server_measurements` del archivo del equipo, y la página los muestra en su propia tarjeta.
 
 Con `--suite long` mide **contextos largos**: una corrida de llama-bench por profundidad, con 32k, 64k y 128k tokens
-ya en el contexto (`-fa on -p 512 -n 128`, 3 repeticiones por defecto). Lee del archivo GGUF el contexto con el que
+ya en el contexto (`-fa on -p 512 -n 128`, 1 repetición por defecto). Lee del archivo GGUF el contexto con el que
 se entrenó el modelo (`tools/gguf_meta.py`) y saltea las profundidades que lo pasan. Si una profundidad no entra en
 la VRAM con la caché KV del modelo (f16), prueba de nuevo con `-ctk q8_0 -ctv q8_0`; si tampoco entra, corta ahí,
 porque las mayores necesitan todavía más. "No entra" incluye también las corridas que terminan bien pero cuyo pico
@@ -191,7 +191,8 @@ Repite la medición que se hizo en la HP Elite SFF 805 G9
 (repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)), así los resultados se comparan entre equipos:
 
 ```
-llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384 -r 5
+llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 0 -r 3
+llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 4096,16384 -r 1
 ```
 
 Qué hace con cada modelo:

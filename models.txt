@@ -25,6 +25,11 @@
 #  - Lines starting with "#" are ignored. Comment/uncomment as you like.
 # =============================================================================
 
+# --- Light profile (measure.py --light): for PCs with no graphics card ---------
+qwen2.5-1.5b-q4  | Qwen/Qwen2.5-1.5B-Instruct-GGUF:Q4_K_M           | Qwen/Qwen2.5-1.5B-Instruct                  | 32768 | 4 |
+# Optional, not picked on its own: Google's own file (Q4_0), bigger and slower on a processor. No ":quant": it does not resolve there
+gemma4-e2b-q4    | google/gemma-4-E2B-it-qat-q4_0-gguf              | google/gemma-4-E2B-it                       | 32768 | 8 | --no-mmproj
+
 # --- Small models: maximum speed reference ------------------------------------
 qwen3-8b-q4      | unsloth/Qwen3-8B-GGUF:Q4_K_M                     | Qwen/Qwen3-8B                               | 32768 | 16 |
 qwen3-8b-q8      | unsloth/Qwen3-8B-GGUF:Q8_0                       | Qwen/Qwen3-8B                               | 32768 | 16 |

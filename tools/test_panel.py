@@ -59,7 +59,9 @@ class Sugerir(unittest.TestCase):
 
     def test_solo_cpu(self):
         hw = {"vram_gib": None, "gpus": 0, "ram_gib": 31.2}
-        self.assertEqual(panel.sugerir(modelo("gemma4-e4b-q4"), 4.62, hw)["suggested"], True)
+        self.assertEqual(panel.sugerir(modelo("qwen2.5-1.5b-q4"), 1.04, hw)["suggested"], True)      # el del perfil liviano
+        self.assertEqual(panel.sugerir(modelo("gemma4-e2b-q4"), 3.12, hw), {"fit": "ram", "suggested": False, "reason": "CPU only"})
+        self.assertEqual(panel.sugerir(modelo("gemma4-e4b-q4"), 4.62, hw), {"fit": "ram", "suggested": False, "reason": "CPU only"})
         self.assertEqual(panel.sugerir(modelo("gpt-oss-20b"), 11.27, hw)["suggested"], False)
         self.assertEqual(panel.sugerir(modelo("qwen3-32b-q8", ram_min=16), 32.4, hw)["fit"], "no")
 
@@ -113,6 +115,10 @@ class ListaModelos(unittest.TestCase):
         self.assertEqual(q["size_gib"], 8.38)          # tabla: la cache de la prueba tiene 2 KB
         self.assertEqual(ms["otro"]["fit"], "unknown")
 
+    def test_tamanos_del_repo_con_los_datos_en_otra_carpeta(self):
+        ms = {m["name"]: m for m in panel.lista_modelos(self.tmp / "models.txt", {}, HW_3090, "EQ", cache=self.tmp / "cache", referencia=self.indice)}
+        self.assertEqual((ms["gpt-oss-20b"]["size_gib"], ms["gpt-oss-20b"]["suggested"], ms["gpt-oss-20b"]["last"]), (11.27, True, None))
+
     def test_justo_pero_ya_medido_en_el_equipo(self):
         self.assertEqual(self.lista("EQ")["nemotron3.5-lightning-q4"]["fit"], "tight")
         self.indice["measurements"][3]["machine"] = "EQ"
@@ -137,6 +143,9 @@ class ArmarComando(unittest.TestCase):
         self.assertEqual(argv[argv.index("--reps") + 1], "3")
         self.assertIn("--no-save", argv)
         self.assertNotIn("--mmlu-pro", argv)                        # la prueba larga, solo si se elige
+        argv, _ = panel.armar_comando({"models": ["gpt-oss-20b"], "reps": None, "light": True}, self.NOMBRES, ["1gpu"], "data")
+        self.assertNotIn("--reps", argv)                            # las de siempre, que dependen del contexto
+        self.assertIn("--light", argv)
         argv, _ = panel.armar_comando({"models": ["gpt-oss-20b"], "mmlu_pro": "full"}, self.NOMBRES, ["1gpu"], "data")
         self.assertEqual(argv[argv.index("--mmlu-pro") + 1], "full")
 

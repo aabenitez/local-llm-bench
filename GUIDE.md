@@ -147,7 +147,7 @@ These numbers include the HTTP server and the sharing between slots, so they are
 `server_measurements` of the machine file, and the page shows them in their own card.
 
 With `--suite long` it measures **long contexts**: one llama-bench run per depth, at 32k, 64k and 128k tokens
-already in the context (`-fa on -p 512 -n 128`, 3 repetitions by default). It reads from the GGUF file the context
+already in the context (`-fa on -p 512 -n 128`, 1 repetition by default). It reads from the GGUF file the context
 the model was trained with (`tools/gguf_meta.py`) and skips the depths beyond it. If a depth does not fit in VRAM
 with the model's KV cache (f16), it tries again with `-ctk q8_0 -ctv q8_0`; if that does not fit either, it stops
 there, because the larger ones need even more. "Does not fit" also covers runs that end well but whose peak VRAM
@@ -192,7 +192,8 @@ It repeats the measurement made on the HP Elite SFF 805 G9
 (repo [llm-local-hp-805-g9](https://github.com/aabenitez/llm-local-hp-805-g9)), so results compare across machines:
 
 ```
-llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 0,4096,16384 -r 5
+llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 0 -r 3
+llama-bench -hf <repo:quant> -ngl 99 -fa on -p 512 -n 128 -d 4096,16384 -r 1
 ```
 
 What it does with each model:
