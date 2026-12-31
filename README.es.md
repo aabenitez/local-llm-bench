@@ -26,6 +26,8 @@ La página de resultados está en [localllmbench.io](https://localllmbench.io) y
 |---|---|---|
 | <a href="docs/img/guide-es.png"><img src="docs/img/guide-es.png" alt="¿Qué modelo me conviene?" width="250"></a> | <a href="docs/img/quality-es.png"><img src="docs/img/quality-es.png" alt="Calidad de las respuestas" width="250"></a> | <a href="docs/img/panel-es.png"><img src="docs/img/panel-es.png" alt="Panel de control (corre en tu PC)" width="250"></a> |
 
+**Para sumar tu PC**, seguí los pasos de [localllmbench.io/#join](https://localllmbench.io/#join) (Windows, Linux y macOS).
+
 Hacé clic en una imagen para agrandarla. Capturas del 31 de diciembre de 2026, con mediciones reales; el sitio puede tener otras más nuevas.
 
 ## Objetivo
@@ -345,8 +347,8 @@ prompt, eficiencia, consumo y VRAM. Solo cuentan los modelos medidos en los dos 
 geométrica, y una diferencia menor al 3 % se toma como empate. La dirección guarda la comparación, así que se puede compartir.
 
 **Portada.** Muestra al entrar la PC con más modelos medidos (si empatan, la más antigua), así que una subida nueva no la cambia. Los
-botones eligen entre esa y las últimas 5 PCs distintas, con un enlace para ver todas. **Últimas corridas** (solo en el servidor) lista la
-corrida más nueva de esas 5 PCs, y con «Ver más», las últimas 20. **Comparación entre placas** tiene una columna por placa, con la
+botones eligen entre esa y las últimas 5 PCs distintas, con un enlace para ver todas. **Últimas corridas** (solo en el servidor) lista las
+10 más nuevas, aunque sean de la misma PC. **Comparación entre placas** tiene una columna por placa, con la
 mediana de las PCs que la tienen, y no una por PC. Si dos PCs tienen el mismo nombre, se distinguen por los 4 primeros caracteres de su
 uid.
 

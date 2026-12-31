@@ -24,7 +24,8 @@ comando, y muestra los resultados de todos los equipos en una página con tablas
 
 1. **llama.cpp** con el backend de tu GPU. Tiene que incluir `llama-bench` (y `llama-server` para el servidor diario).
    - Windows con NVIDIA: bajá `llama-*-bin-win-cuda-*.zip` (y el zip `cudart`) desde
-     [releases](https://github.com/ggml-org/llama.cpp/releases), descomprimí ambos en la misma carpeta y agregala al PATH.
+     [releases](https://github.com/ggml-org/llama.cpp/releases), descomprimí ambos en la misma carpeta y agregala al PATH,
+     o en una carpeta `llama.cpp` dentro de este repo. Usá una versión `bNNNN`: la marcada como *Latest* no trae los programas.
      Con AMD o Intel en Windows sirve el zip `vulkan`.
    - Linux: bajá el release para tu GPU o compilá, por ejemplo con `cmake -B build -DGGML_CUDA=ON && cmake --build build -j`
      (`-DGGML_VULKAN=ON` o `-DGGML_HIP=ON` para AMD). Después agregá `build/bin` al PATH.

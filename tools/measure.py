@@ -322,6 +322,7 @@ def buscar_bench(explicito=None):
         cands += [base / exe, base / "build" / "bin" / exe, base / "build" / "bin" / "Release" / exe]
     cands += [RAIZ / "llama.cpp" / exe, RAIZ / "llama.cpp" / "build" / "bin" / exe,
               RAIZ / "llama.cpp" / "build" / "bin" / "Release" / exe]
+    cands += sorted((RAIZ / "llama.cpp").glob(f"*/{exe}"))      # descomprimido con su propia carpeta adentro
     for c in cands:
         if c.is_file():
             return str(c.resolve())
