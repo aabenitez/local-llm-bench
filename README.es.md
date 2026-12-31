@@ -294,6 +294,12 @@ python tools/panel.py                       # botón "Publicar en el servidor" t
 python tools/measure.py --results-server https://bench.example.org    # otro servidor
 ```
 
+**¿Qué modelo me conviene?** ([`/?pick`](https://localllmbench.io/?pick), también en [GitHub Pages](https://aabenitez.github.io/local-llm-bench/?pick)):
+elegís tu placa o su VRAM y muestra qué modelos entran con 16k de contexto, con su velocidad y calidad medidas. Un modelo entra si la
+VRAM que usó deja 1 GiB libre, o si ya se midió en esa placa. La calidad es el promedio de HellaSwag, Winogrande, MMLU y ARC-C; los
+empates dentro del margen de error los gana el más rápido. Para el mejor equilibrio, duplicar la velocidad vale 5 puntos de calidad.
+Para una placa sin mediciones se muestran las velocidades de la más medida como referencia, y así lo dice.
+
 El servidor por defecto es **https://localllmbench.io** (ver el [ranking de PCs](https://localllmbench.io/machines)); otra
 dirección va en `--results-server` / `--server` o en la variable `LLM_BENCH_SERVER`, y `LLM_BENCH_SERVER=off` apaga la
 oferta. Sin una

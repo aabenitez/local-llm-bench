@@ -294,6 +294,12 @@ python tools/panel.py                       # "Publish on the server" button aft
 python tools/measure.py --results-server https://bench.example.org    # another server
 ```
 
+**Which model should I use?** ([`/?pick`](https://localllmbench.io/?pick), also on [GitHub Pages](https://aabenitez.github.io/local-llm-bench/?pick)):
+pick your card or its VRAM and it shows which models fit with 16k of context, with their measured speed and quality. A model fits if
+the VRAM it used leaves 1 GiB free, or if it was already measured on that card. Quality is the average of HellaSwag, Winogrande,
+MMLU and ARC-C; ties within the margin of error go to the fastest. For the best balance, doubling the speed is worth 5 points of
+quality. For a card with no measurements, the speeds of the most measured one are shown as a reference, and labeled so.
+
 The default server is **https://localllmbench.io** (see the [PC ranking](https://localllmbench.io/machines)); another
 address goes in `--results-server` / `--server` or in the `LLM_BENCH_SERVER` variable, and `LLM_BENCH_SERVER=off` turns the
 offer off. Without an
