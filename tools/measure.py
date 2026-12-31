@@ -1361,8 +1361,10 @@ def main():
     def vram_total(modo):
         """(VRAM total en MiB de las GPUs del modo, cantidad de GPUs); None si no hay telemetria de NVIDIA."""
         devs_m = [d0] if modo == "1gpu" else [d0, d1]
+        if a.no_telemetry or backend != "CUDA":     # antes de mirar los ids: sin placa de video, d0 es None
+            return None, len(devs_m)
         idx = [int(re.sub(r"\D", "", d["id"]) or 0) for d in devs_m]
-        if a.no_telemetry or backend != "CUDA" or not all(i in nvidia for i in idx):
+        if not all(i in nvidia for i in idx):
             return None, len(devs_m)
         return sum(nvidia[i]["vram_mib"] for i in idx), len(devs_m)
 

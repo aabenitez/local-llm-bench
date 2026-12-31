@@ -6,6 +6,7 @@ cada maquina (CUDA, Vulkan, ROCm, Metal, SYCL, 2 GPUs, solo CPU).
 
 Correr:  python -m unittest discover -s tools -v
 """
+import io
 import json
 import os
 import sys
@@ -464,6 +465,56 @@ class Fichas(unittest.TestCase):
         self.assertEqual(len(f["hardware"]["gpus"]), 2)
         self.assertIn("-sm layer", f["command"])
         self.valida(f)
+
+
+class SinPlaca(unittest.TestCase):
+    """measure.py completo en una PC sin placa de video, con un llama-bench simulado."""
+
+    def correr(self, suite):
+        """Devuelve (codigo de main, [(contexto, cache KV)] medidos, salida)."""
+        medidos = []
+
+        def bench(cmd, crudo, ruta_log, *resto, **k):
+            d = int(cmd[cmd.index("-d") + 1])
+            medidos.append((d, medir.kv_de(cmd)))
+            self.assertEqual(cmd[cmd.index("-dev") + 1], "none")
+            comun = {"model_filename": "Qwen3-8B-Q4_K_M.gguf", "model_size": 5e9, "model_n_params": 8e9, "flash_attn": True,
+                     "n_depth": d, "stddev_ts": 0.1, "samples_ts": [5.0], "build_commit": "abc", "build_number": 1,
+                     "test_time": "2026-01-01T00:00:00Z"}
+            Path(crudo).write_text(json.dumps([{**comun, "n_prompt": 512, "n_gen": 0, "avg_ts": 20.0},
+                                               {**comun, "n_prompt": 0, "n_gen": 128, "avg_ts": 5.0}]), encoding="utf-8")
+            Path(ruta_log).write_text("", encoding="utf-8")
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = Path(tmp) / ("llama-bench.exe" if os.name == "nt" else "llama-bench")
+            exe.write_bytes(b"")
+            argv = ["measure.py", "--suite", suite, "--only", "qwen3-8b-q4", "--bench", str(exe), "--no-save", "--no-checks",
+                    "--models", str(medir.RAIZ / "models.txt"), "--data", str(Path(tmp) / "data")]
+            salida = io.StringIO()
+            with mock.patch.object(sys, "argv", argv), mock.patch("sys.stdout", salida), \
+                    mock.patch.object(medir, "RAIZ", Path(tmp)), \
+                    mock.patch.object(medir, "_salida_completa", return_value="Available devices:\n"), \
+                    mock.patch.object(medir, "correr_bench", side_effect=bench), \
+                    mock.patch.object(medir, "ya_descargado", return_value=True), \
+                    mock.patch.object(medir, "archivo_gguf", return_value=Path("m.gguf")), \
+                    mock.patch.object(medir.gm, "contexto_entrenado", return_value=40960), \
+                    mock.patch.object(medir.mu, "leer_o_crear", return_value=("0" * 8, False)), \
+                    mock.patch.object(medir.rl, "tomar_o_esperar", return_value=mock.Mock()):
+                codigo = medir.main()
+        return codigo, medidos, salida.getvalue()
+
+    def test_contextos_largos(self):
+        codigo, medidos, txt = self.correr("long")
+        self.assertEqual(codigo, 0, txt)
+        self.assertEqual(medidos, [(32768, "f16")])          # 64k y 128k pasan el contexto entrenado
+        self.assertIn("Done: 1 ok, 0 failed", txt)
+
+    def test_cache_kv(self):
+        codigo, medidos, txt = self.correr("kv")
+        self.assertEqual(codigo, 0, txt)
+        self.assertEqual(medidos, [(d, kv) for kv in medir.KV_TIPOS for d in medir.PROF_KV])
+        self.assertIn("Done: 1 ok, 0 failed", txt)
 
 
 class Fallo(unittest.TestCase):
