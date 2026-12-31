@@ -49,6 +49,7 @@ sys.path.insert(0, str(AQUI))
 import build_index as gi  # noqa: E402
 import checks as chk  # noqa: E402
 import gguf_meta as gm  # noqa: E402
+import hw_detail as hd  # noqa: E402
 import machine_uid as mu  # noqa: E402
 import publish as pub  # noqa: E402
 import moe_tune as moe  # noqa: E402
@@ -597,7 +598,13 @@ def armar_ficha(ctx, modo, build, previo):
     if modo != "1gpu":
         hw["gpu_link"] = (f"NVLink ({ctx['topo']})" if ctx["nvlink"] == "yes" else f"PCIe ({ctx['topo']})") \
             if backend == "CUDA" else backend
-    for k, v in ((previo or {}).get("hardware") or {}).items():
+    hw = hd.completar(hw, ctx.get("detalle") or {}, ctx.get("detalle_gpus") or [])
+    hw_previo = (previo or {}).get("hardware") or {}
+    # Lo que esta vez no se pudo leer de la misma placa se conserva
+    for g, antes in zip(hw["gpus"], hw_previo.get("gpus") or []):
+        if antes.get("name") == g["name"]:
+            g.update({k: v for k, v in antes.items() if k not in g})
+    for k, v in hw_previo.items():
         if k not in hw or hw[k] in (None, ""):
             hw[k] = v
     hw = {k: v for k, v in hw.items() if k == "gpus" or v not in (None, "")}
@@ -1184,6 +1191,16 @@ def main():
         usadas = [d0] + ([d1] if d1 and modos != ["1gpu"] else [])
         tarjetas_uso = [chk.tarjeta_amd(devs, d, sysfs) for d in usadas]
         nombres_amd = {str(t): nombre_gpu(d) for t, d in zip(tarjetas_uso, usadas) if t}
+
+    # Detalles para la ficha: nucleos, cache L3, tipo de RAM, limite de potencia, PCIe...
+    detalle, usadas = hd.detalle_sistema(), [d for d in (d0, d1) if d]
+    if backend == "CUDA":
+        det_nv = hd.detalle_nvidia()
+        detalle_gpus = [det_nv.get(int(re.sub(r"\D", "", d["id"]) or 0), {}) for d in usadas]
+    elif backend in ("Vulkan", "ROCm"):
+        detalle_gpus = [hd.detalle_amd(chk.tarjeta_amd(devs, d, sysfs)) for d in usadas]
+    else:
+        detalle_gpus = []
 
     base = a.machine or equipo_base(cpu, ram_inst, d0)
     lista = leer_modelos(a.models)
@@ -1791,6 +1808,7 @@ def main():
 
             # Arma la ficha y guarda despues de cada medicion: si se corta a mitad, no se pierde lo medido
             ctx = {"cpu": cpu, "so": so, "nvidia": nvidia, "ram_inst": ram_inst, "ram_mts": ram_mts,
+                   "detalle": detalle, "detalle_gpus": detalle_gpus,
                    "devs_modo": [d0] if modo == "1gpu" else [d0, d1], "nvlink": nvlink, "topo": topo,
                    "sin_p2p": a.no_p2p, "equipo_modo": eq, "args_modo": args_modo(modo), "fas": fas,
                    "pp": a.pp, "tg": a.tg, "depths": depths, "reps": a.reps, "uid": uid}

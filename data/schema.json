@@ -40,6 +40,9 @@
       "additionalProperties": false,
       "properties": {
         "cpu": { "type": "string" },
+        "cpu_cores": { "type": "integer", "minimum": 1, "description": "Physical cores" },
+        "cpu_threads": { "type": "integer", "minimum": 1, "description": "Logical processors" },
+        "cpu_l3_mb": { "type": "integer", "minimum": 1, "description": "Total L3 cache in MB" },
         "gpus": {
           "type": "array",
           "items": {
@@ -49,13 +52,19 @@
             "properties": {
               "name": { "type": "string" },
               "vram_gb": { "type": ["number", "null"] },
-              "integrated": { "type": "boolean" }
+              "integrated": { "type": "boolean" },
+              "power_limit_w": { "type": "integer", "minimum": 1, "description": "Power limit set when measuring, in W" },
+              "pcie_gen": { "type": "integer", "minimum": 1, "description": "Highest PCIe generation the card and the PC support together" },
+              "pcie_width": { "type": "integer", "minimum": 1, "description": "PCIe lanes in use" },
+              "mem_bus_bits": { "type": "integer", "minimum": 1, "description": "Memory bus width in bits" }
             }
           }
         },
         "ram_gb": { "type": ["number", "null"] },
         "ram_mts": { "type": ["number", "null"] },
         "ram_channels": { "type": ["integer", "null"] },
+        "ram_type": { "type": "string", "description": "e.g. DDR5 or LPDDR5" },
+        "ram_modules": { "type": "integer", "minimum": 1, "description": "Installed memory modules" },
         "os": { "type": "string", "description": "Operating system" },
         "backend": { "enum": ["CUDA", "Vulkan", "ROCm", "Metal", "SYCL", "CPU", "other"] },
         "driver": { "type": "string" },
