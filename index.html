@@ -1348,9 +1348,9 @@
     host.append(root, tip);
   }
 
-  // La temperatura y el freno por calor hablan de una PC, no del modelo: se ven en la pagina de esa PC o corrida, y al abrir
-  // la pagina en la propia red (el panel, la central o una copia local), no en la portada publica
-  const verEstado = () => (VISTA && (VISTA.tipo === 'm' || VISTA.tipo === 'r'))
+  // La temperatura y el freno por calor hablan de como estaba la PC en una corrida, no del modelo: se ven solo en la pagina
+  // de la corrida, y al abrir la pagina en la propia red (el panel, la central o una copia local), donde no hay corridas
+  const verEstado = () => (VISTA && VISTA.tipo === 'r')
     || /^(localhost$|127\.|\[?::1|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
   function renderEnergia(e) {
     const card = document.getElementById('energia');
