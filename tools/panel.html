@@ -155,7 +155,8 @@
       </div>
       <div>
         <div class="titulo" data-t="o_reps">Repeticiones</div>
-        <label><input type="number" id="reps" min="1" max="10" value="5"> <span class="small muted" data-t="o_reps_hint">5 para comparar con otros equipos</span></label>
+        <label><input type="number" id="reps" min="1" max="10" placeholder="auto"> <span class="small muted" data-t="o_reps_hint"></span></label>
+        <label><input type="checkbox" id="liviano"> <span data-t="o_light"></span></label>
         <label><input type="checkbox" id="guardar" checked> <span data-t="o_save">Guardar en data/ (se ve en la página de resultados)</span></label>
         <label><input type="checkbox" id="ajustar-moe"> <span data-t="o_tune">Ajustar --n-cpu-moe a este equipo</span>
           <span class="small muted" data-t="o_tune_hint">(solo híbridos MoE; unos minutos de pruebas antes de medir)</span></label>
@@ -222,7 +223,7 @@ const T = {
     o_all: "Las dos", o_long: "Contextos largos (32k, 64k, 128k)",
     ph_long: "midiendo con {0} de contexto (caché KV {1})", o_kv: "Caché KV (f16, q8_0, q4_0)",
     ph_kv: "caché KV {1}, {0} de contexto", empty_ctx: "vacío", o_spec: "Decodificación especulativa",
-    ph_spec: "decodificación especulativa: {0}", spec_none: "sin especulación", spec_ngram: "n-gramas", spec_draft: "modelo borrador", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_reps_hint: "5 para comparar con otros equipos",
+    ph_spec: "decodificación especulativa: {0}", spec_none: "sin especulación", spec_ngram: "n-gramas", spec_draft: "modelo borrador", o_modes: "Modos de GPU", o_reps: "Repeticiones", o_light: "Perfil liviano: sin el contexto de 16k, que en un procesador puede tardar muchísimo", o_reps_hint: "vacío = las de siempre: 3 sin contexto y 1 con 4k y 16k",
     o_save: "Guardar en data/ (se ve en la página de resultados)", o_tune: "Ajustar --n-cpu-moe a este equipo",
     o_tune_hint: "(solo híbridos MoE; unos minutos de pruebas antes de medir)", ph_tune: "buscando el mejor --n-cpu-moe (pruebas cortas)…", ph_tune_d: "buscando el mejor --n-cpu-moe para {0} de contexto (pruebas cortas)…", progress: "Medición", stop: "Detener", r_mode: "Modo",
     r_vram: "VRAM máx.", r_power: "Potencia tg", r_temp: "Temp. máx.", r_vs: "vs. anterior", log: "Salida completa",
@@ -230,7 +231,7 @@ const T = {
     f_vram: "VRAM", f_tight: "VRAM (justo)", f_mix: "VRAM + RAM", f_ram: "CPU y RAM", f_no: "No entra", f_unknown: "¿?",
     suggested: "sugerido", reference: "referencia", downloaded: "descargado", to_download: "bajar {0}",
     explain: "Sugeridos: los modelos de referencia (los que se midieron en la HP y en todos los equipos, así se pueden comparar) que entran enteros en la VRAM de tu GPU ({0}). Podés sumar o sacar los que quieras.",
-    explain_cpu: "Sin GPU: se sugieren los modelos de referencia chicos (hasta 8 GB), que corren en la CPU.",
+    explain_cpu: "Sin placa de video: se sugiere un modelo chico, que corre bien en el procesador. Podés sumar otros, pero cuanto más grandes, más tardan.",
     summary: "{0} modelos · ≈ {1}", summary_dl: " · {0} para bajar de Hugging Face", none_sel: "Elegí al menos un modelo.",
     confirm_dl: "Se van a descargar {0} modelos de Hugging Face ({1} en total):\n\n{2}\n\nLa descarga puede tardar bastante. ¿Seguir?",
     confirm_stop: "¿Detener la medición? Lo que ya terminó queda guardado.",
@@ -249,7 +250,7 @@ const T = {
     pub_btn: "Publicar en el servidor", pub_confirm: "¿Publicar estos resultados en {0}?\n\nSe envía:\n{1}\n\nEl uid es aleatorio y no dice nada de vos. Solo se publica si aceptás.",
     pub_sending: "Publicando…", pub_ok: "Publicado:", pub_run: "ver la corrida", pub_pc: "historial de esta PC", pub_err: "No se publicó: {0}",
     pub_sum: "Equipo: {0}\nModelos ({1}): {2}\nMediciones: {3}",
-    p_quick: "Prueba rápida", quick_hint: "Prueba rápida: hasta 3 modelos chicos ya descargados, 2 repeticiones, solo llama-bench y sin guardar. Sirve para comparar drivers o versiones de llama.cpp con la columna «vs. anterior»; para publicar resultados usá 5 repeticiones.",
+    p_quick: "Prueba rápida", quick_hint: "Prueba rápida: hasta 3 modelos chicos ya descargados, solo llama-bench y sin guardar. Sirve para comparar drivers o versiones de llama.cpp con la columna «vs. anterior»; para publicar resultados, medí con «Guardar» marcado.",
     quick_none: "No hay modelos chicos ya descargados para la prueba rápida: descargá alguno de los sugeridos primero.",
     see: "Ver resultados", failed: "{0} ({1}) falló: {2}", skipped: "{0} salteado: {1}", min: "min", s: "s",
     no_bench: "No se encontró llama-bench: el panel no puede medir. Ver el README (LLAMA_BENCH o LLAMA_DIR).",
@@ -274,7 +275,7 @@ const T = {
     o_all: "Both", o_long: "Long contexts (32k, 64k, 128k)",
     ph_long: "measuring at {0} context (KV cache {1})", o_kv: "KV cache (f16, q8_0, q4_0)",
     ph_kv: "KV cache {1}, {0} context", empty_ctx: "empty", o_spec: "Speculative decoding",
-    ph_spec: "speculative decoding: {0}", spec_none: "no speculation", spec_ngram: "n-gram lookup", spec_draft: "draft model", o_modes: "GPU modes", o_reps: "Repetitions", o_reps_hint: "5 to compare with other machines",
+    ph_spec: "speculative decoding: {0}", spec_none: "no speculation", spec_ngram: "n-gram lookup", spec_draft: "draft model", o_modes: "GPU modes", o_reps: "Repetitions", o_light: "Light profile: without the 16k context, which can take very long on a processor", o_reps_hint: "empty = the usual ones: 3 with no context and 1 with 4k and 16k",
     o_save: "Save in data/ (shows up in the results page)", o_tune: "Tune --n-cpu-moe for this machine",
     o_tune_hint: "(MoE hybrids only; a few minutes of probes before measuring)", ph_tune: "finding the best --n-cpu-moe (short probes)…", ph_tune_d: "finding the best --n-cpu-moe for {0} context (short probes)…", progress: "Measurement", stop: "Stop", r_mode: "Mode",
     r_vram: "Peak VRAM", r_power: "tg power", r_temp: "Max temp", r_vs: "vs. previous", log: "Full output",
@@ -282,7 +283,7 @@ const T = {
     f_vram: "VRAM", f_tight: "VRAM (tight)", f_mix: "VRAM + RAM", f_ram: "CPU and RAM", f_no: "Does not fit", f_unknown: "?",
     suggested: "suggested", reference: "reference", downloaded: "downloaded", to_download: "get {0}",
     explain: "Suggested: the reference models (the ones measured on the HP and on every machine, so they can be compared) that fit entirely in your GPU's VRAM ({0}). Add or remove whatever you want.",
-    explain_cpu: "No GPU: the small reference models (up to 8 GB), which run on the CPU, are suggested.",
+    explain_cpu: "No graphics card: a small model is suggested, which runs well on the processor. You can add others, but the bigger they are, the longer they take.",
     summary: "{0} models · ≈ {1}", summary_dl: " · {0} to download from Hugging Face", none_sel: "Pick at least one model.",
     confirm_dl: "{0} models will be downloaded from Hugging Face ({1} in total):\n\n{2}\n\nThe download can take a while. Continue?",
     confirm_stop: "Stop the measurement? What already finished stays saved.",
@@ -301,7 +302,7 @@ const T = {
     pub_btn: "Publish on the server", pub_confirm: "Publish these results on {0}?\n\nThis is sent:\n{1}\n\nThe uid is random and says nothing about you. Nothing is published unless you accept.",
     pub_sending: "Publishing…", pub_ok: "Published:", pub_run: "see the run", pub_pc: "history of this PC", pub_err: "Not published: {0}",
     pub_sum: "Machine: {0}\nModels ({1}): {2}\nMeasurements: {3}",
-    p_quick: "Quick test", quick_hint: "Quick test: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. Useful to compare drivers or llama.cpp versions with the \"vs. previous\" column; to publish results use 5 repetitions.",
+    p_quick: "Quick test", quick_hint: "Quick test: up to 3 small models already downloaded, llama-bench only and not saved. Useful to compare drivers or llama.cpp versions with the \"vs. previous\" column; to publish results, measure with \"Save\" checked.",
     quick_none: "There are no small models already downloaded for the quick test: download one of the suggested ones first.",
     see: "See results", failed: "{0} ({1}) failed: {2}", skipped: "{0} skipped: {1}", min: "min", s: "s",
     no_bench: "llama-bench was not found: the panel cannot measure. See the README (LLAMA_BENCH or LLAMA_DIR).",
@@ -453,7 +454,7 @@ function prueba_rapida() {
     .sort((a, b) => (b.suggested - a.suggested) || a.size_gib - b.size_gib).slice(0, 3);
   elegidos = new Set(cand.map((m) => m.name));
   document.querySelector("input[name=suite][value=bench]").checked = true;
-  $("reps").value = "2";
+  $("reps").value = "";
   $("guardar").checked = false;
   $("ajustar-moe").checked = false;
   $("mmlu").checked = false;
@@ -486,7 +487,13 @@ function pintarModos() {
 // ~20 s + 4 s por GiB (medido en la RTX 3090). Contextos largos (32k + 64k + 128k): gpt-oss-20b
 // (12 GiB, entero en la GPU) tardo 104 s con 3 repeticiones; los hibridos tardan bastante mas, y
 // mas del doble si ademas se busca el --n-cpu-moe de cada contexto.
-function estimar(m, reps, suite, tune) {
+function estimar(m, reps, suite, tune, light) {
+  const auto = !reps;
+  if (auto) reps = suite === "kv" ? 3 : suite === "long" ? 1 : 1.6;      // 3 sin contexto y 1 con 4k y 16k: en tiempo, como 1,6 de cada una
+  if (m.fit === "ram") {      // solo procesador: manda la lectura del prompt, unos 130 tok/s por cada GiB menos de modelo (aproximado)
+    const gib = m.size_gib || 10, ctx = light ? 4096 : 20480, n = auto ? 1 : reps;
+    return 20 + (3 * 512 + 2 * n * ctx) * gib / 130 + 128 * (3 + (light ? 1 : 2) * n) * gib / 25;
+  }
   const moe = /n-cpu-moe/.test(m.args || "");
   // Cache KV: 3 tipos x (vacio + 32k), cada corrida carga el modelo de nuevo
   // Especulativa: 2 o 3 servidores (sin, n-gramas y borrador), 3 pedidos x 2 repeticiones de 256 tokens cada uno
@@ -510,7 +517,8 @@ function opciones() {
   return {
     suite: document.querySelector("input[name=suite]:checked").value,
     modes: [...document.querySelectorAll("input[name=modo]:checked")].map((c) => c.value),
-    reps: Math.max(1, Math.min(10, parseInt($("reps").value, 10) || 5)),
+    reps: $("reps").value.trim() ? Math.max(1, Math.min(10, parseInt($("reps").value, 10) || 1)) : null,
+    light: $("liviano").checked,
     no_save: !$("guardar").checked,
     tune_moe: $("ajustar-moe").checked,
     mmlu_pro: $("mmlu").checked ? document.querySelector("input[name=mmlu]:checked").value : null,
@@ -521,7 +529,7 @@ function resumen() {
   if (!info) return;
   const o = opciones(), sel = info.models.filter((m) => elegidos.has(m.name));
   const nModos = Math.max(1, o.modes.length);
-  const seg = sel.reduce((a, m) => a + estimar(m, o.reps, o.suite, o.tune_moe) * (m.gpus_min > 1 ? 1 : nModos), 0);
+  const seg = sel.reduce((a, m) => a + estimar(m, o.reps, o.suite, o.tune_moe, o.light) * (m.gpus_min > 1 ? 1 : nModos), 0);
   $("mmlu-tipo").classList.toggle("hidden", !o.mmlu_pro);
   const segMmlu = o.mmlu_pro ? sel.filter((m) => m.gpus_min < 2).reduce((a, m) => a + estimarMmlu(m, o.mmlu_pro), 0) : 0;
   const bajar = sel.filter((m) => !m.downloaded);
@@ -772,7 +780,12 @@ async function cargar() {
   }
   const primeraVez = !info;
   info = r;
-  if (primeraVez) elegidos = new Set(info.models.filter((m) => m.suggested).map((m) => m.name));
+  if (primeraVez) {
+    // Recien llegado (start.py): los sugeridos que ya tiene o, si no, los 3 mas chicos, para no arrancar bajando cien GB
+    const sug = info.models.filter((m) => m.suggested), ya = sug.filter((m) => m.downloaded);
+    elegidos = new Set((!info.starter ? sug : ya.length ? ya : sug.slice().sort((a, b) => (a.size_gib || 99) - (b.size_gib || 99)).slice(0, 3)).map((m) => m.name));
+    $("liviano").checked = !info.hardware.gpus.length;
+  }
   pintarHw(); pintarModos(); pintarModelos(); resumen();
   revisar();
 }
@@ -784,14 +797,9 @@ $("detener").addEventListener("click", detener);
 $("detener-otra").addEventListener("click", detenerOtra);
 $("ver-no").addEventListener("change", (e) => { verNo = e.target.checked; pintarModelos(); });
 document.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => preset(b.dataset.preset)));
-document.querySelectorAll("input[name=suite], #reps, #guardar, #ajustar-moe, #mmlu, input[name=mmlu]").forEach((x) => x.addEventListener("input", resumen));
-// Contextos largos: 3 repeticiones por defecto (cada una vuelve a llenar hasta 128k de contexto)
-document.querySelectorAll("input[name=suite]").forEach((x) => x.addEventListener("change", () => {
-  const r = $("reps"), largo = (x.value === "long" || x.value === "kv") && x.checked;
-  if (largo && r.value === "5") r.value = "3";
-  else if (!largo && x.checked && r.value === "3") r.value = "5";
-  resumen();
-}));
+document.querySelectorAll("input[name=suite], #reps, #liviano, #guardar, #ajustar-moe, #mmlu, input[name=mmlu]").forEach((x) => x.addEventListener("input", resumen));
+document.querySelectorAll("input[name=suite]").forEach((x) => x.addEventListener("change", resumen));
+
 traducir();
 cargar();
 arrancarSondeo();   // si se recarga la pagina con una medicion en curso, la retoma

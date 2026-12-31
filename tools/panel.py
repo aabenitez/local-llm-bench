@@ -51,7 +51,7 @@ TAMANO_GIB = {
     "qwen3-8b-q4": 4.68, "qwen3-8b-q8": 8.11, "llama3.1-8b-q4": 4.58, "qwen3-14b-q4": 8.38,
     "mistral-24b-q4": 13.35, "gemma3-27b-q4": 15.41, "gemma3-27b-q8": 26.74, "qwen3-32b-q4": 18.4,
     "qwen3-32b-q8": 32.43, "qwen3-30b-a3b-q4": 17.28, "gpt-oss-120b": 59.03, "llama3.3-70b-iq4": 35.3,
-    "glm-4.5-air-q4": 67.96,
+    "glm-4.5-air-q4": 67.96, "qwen2.5-1.5b-q4": 1.04, "gemma4-e2b-q4": 3.12,
 }
 
 # Margen de VRAM que dejan el contexto (hasta 16k), la cache KV y el escritorio
@@ -121,7 +121,7 @@ def sugerir(modelo, tamano, hw):
     if vram is None:
         if tamano > ram * 0.7:
             return {"fit": "no", "suggested": False, "reason": f"{tamano:g} GiB does not fit in {ram:g} GB of RAM"}
-        return {"fit": "ram", "suggested": referencia and tamano <= 8,
+        return {"fit": "ram", "suggested": modelo["nombre"] in med.GRUPO_LIVIANO,
                 "reason": "CPU only" + ("" if tamano <= 8 else ": slow, it is big")}
     vram_total = vram * (modelo["gpus_min"] if modelo["gpus_min"] > 1 else 1)
     if descarga_moe(modelo["extra_2gpu"] if modelo["gpus_min"] > 1 and modelo["extra_2gpu"] else modelo["extra"]):
@@ -136,8 +136,9 @@ def sugerir(modelo, tamano, hw):
     return {"fit": "no", "suggested": False, "reason": f"{tamano:g} GiB does not fit in {vram_total:g} GB of VRAM"}
 
 
-def lista_modelos(ruta_modelos, indice, hw, equipo, cache=None):
-    medidos = tamanos_medidos(indice)
+def lista_modelos(ruta_modelos, indice, hw, equipo, cache=None, referencia=None):
+    """referencia: otro indice de donde sacar tamanos (el del repo, si los datos van en otra carpeta)."""
+    medidos = {**tamanos_medidos(referencia or {}), **tamanos_medidos(indice)}
     ultimos = ultimos_resultados(indice, equipo)
     con_8 = {r["model"]: r.get("total_tps") for r in indice.get("server_measurements", [])
              if r.get("machine") == equipo and r.get("users") == 8}      # para estimar MMLU-Pro
@@ -216,15 +217,20 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
     modos = pedido.get("modes") or ["1gpu"]
     if not isinstance(modos, list) or any(m not in modos_validos for m in modos):
         return None, "Invalid GPU modes."
+    reps = pedido.get("reps")            # None: las de siempre, segun el contexto (measure.tandas)
     try:
-        reps = int(pedido.get("reps", 5))
+        reps = None if reps is None else int(reps)
     except (TypeError, ValueError):
         return None, "Invalid repetitions."
-    if not 1 <= reps <= 10:
+    if reps is not None and not 1 <= reps <= 10:
         return None, "Repetitions must be between 1 and 10."
     argv = [sys.executable, "-u", str(AQUI / "measure.py"), "--events", "--no-live",
-            "--only", ",".join(modelos), "--suite", suite, "--modes", " ".join(modos), "--reps", str(reps),
+            "--only", ",".join(modelos), "--suite", suite, "--modes", " ".join(modos),
             "--data", str(datos)]
+    if reps is not None:
+        argv += ["--reps", str(reps)]
+    if pedido.get("light"):
+        argv.append("--light")
     if pedido.get("no_save"):
         argv.append("--no-save")
     if pedido.get("wait"):
@@ -409,9 +415,10 @@ class Corrida:
 class Panel(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, direccion, datos, modelos, bench, leer_hw=True, servidor=None):
+    def __init__(self, direccion, datos, modelos, bench, leer_hw=True, servidor=None, inicio=False):
         super().__init__(direccion, Manejador)
         self.servidor = servidor           # servidor publico de resultados (boton "Publicar"); None = sin boton
+        self.inicio = inicio               # la primera vez de alguien: el panel arranca con pocos modelos elegidos
         self.datos = Path(datos)
         self.modelos = Path(modelos)
         self.bench = bench
@@ -426,6 +433,12 @@ class Panel(ThreadingHTTPServer):
             self.hw = leer_hardware(self.bench)
         except Exception as e:   # noqa: BLE001 - se muestra en la pagina
             self.hw_error = str(e)
+
+    def indice_repo(self):
+        try:
+            return json.loads((RAIZ / "data" / "index.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
 
     def indice(self):
         try:
@@ -479,9 +492,9 @@ class Manejador(BaseHTTPRequestHandler):
             if s.hw is None:
                 return self._json(200, {"ready": False, "error": s.hw_error})
             hw = {k: v for k, v in s.hw.items() if not k.startswith("_")}
-            modelos = lista_modelos(s.modelos, s.indice(), hw_para_sugerir(s.hw), s.hw["machine"])
+            modelos = lista_modelos(s.modelos, s.indice(), hw_para_sugerir(s.hw), s.hw["machine"], referencia=s.indice_repo())
             return self._json(200, {"ready": True, "hardware": hw, "models": modelos,
-                                    "server": pub.normalizar(s.servidor) if s.servidor else None})
+                                    "server": pub.normalizar(s.servidor) if s.servidor else None, "starter": s.inicio})
         if ruta == "/api/checks":
             if s.hw is None:
                 return self._json(200, {"ready": False})
@@ -561,6 +574,7 @@ def main():
     ap.add_argument("--models", default=str(RAIZ / "models.txt"), help="file with the model list")
     ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
     ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
+    ap.add_argument("--starter", action="store_true", help="start with only a few small models picked (used by start.py)")
     ap.add_argument("--results-server", default=pub.servidor_por_defecto(),
                     help=f"public results server: shows a 'Publish' button after a saved run (also {pub.VAR_SERVIDOR})")
     a = ap.parse_args()
@@ -569,7 +583,7 @@ def main():
         print("WARNING: llama-bench was not found: the panel opens, but cannot measure. "
               "Pass --bench, set LLAMA_BENCH or LLAMA_DIR, or add it to the PATH.", flush=True)
     try:
-        srv = Panel(("127.0.0.1", a.port), a.data, a.models, bench, servidor=a.results_server)
+        srv = Panel(("127.0.0.1", a.port), a.data, a.models, bench, servidor=a.results_server, inicio=a.starter)
     except OSError as e:
         print(f"ERROR: could not open port {a.port}: {e}. Try --port with another number.", file=sys.stderr)
         return 1

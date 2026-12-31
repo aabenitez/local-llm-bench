@@ -26,7 +26,8 @@ La página de resultados está en [localllmbench.io](https://localllmbench.io) y
 |---|---|---|
 | <a href="docs/img/guide-es.png"><img src="docs/img/guide-es.png" alt="¿Qué modelo me conviene?" width="250"></a> | <a href="docs/img/quality-es.png"><img src="docs/img/quality-es.png" alt="Calidad de las respuestas" width="250"></a> | <a href="docs/img/panel-es.png"><img src="docs/img/panel-es.png" alt="Panel de control (corre en tu PC)" width="250"></a> |
 
-**Para sumar tu PC**, seguí los pasos de [localllmbench.io/#join](https://localllmbench.io/#join) (Windows, Linux y macOS).
+**Para sumar tu PC** en Windows alcanza con un archivo: [LocalLLMBench.bat](https://localllmbench.io/download/LocalLLMBench.bat). Los pasos,
+también para Linux y macOS, están en [localllmbench.io/#join](https://localllmbench.io/#join).
 
 Hacé clic en una imagen para agrandarla. Capturas del 31 de diciembre de 2026, con mediciones reales; el sitio puede tener otras más nuevas.
 
@@ -85,6 +86,7 @@ con la iGPU Radeon 780M. Se trajo lo siguiente:
 | `data/translations.json` | Traducción de las notas y chips de las fichas al inglés, portugués, alemán, francés, hindi y chino (la página tiene selector de idioma) |
 | `tools/build_index.py` | Valida `data/machines/` y arma `data/index.json` (GitHub también lo corre en cada push y pull request) |
 | `tools/panel.py` / `panel.bat` | **Panel de control en el navegador**: elegir los modelos (con sugerencias según tu hardware), lanzar la medición y seguirla en vivo |
+| `LocalLLMBench.bat` / `tools/start.py` | **Un solo archivo para Windows**: consigue Python portátil si falta, este kit y el llama.cpp justo para la PC (con SHA256 comprobado), y abre el panel |
 | `tools/runlock.py` | Una sola medición a la vez: el candado que comparten `measure.py` y el panel |
 | `tools/gguf_meta.py` | Lee del archivo GGUF el contexto con el que se entrenó un modelo (para `--suite long`) |
 | `tools/machine_uid.py` | El id aleatorio de esta PC (`~/.local-llm-bench/machine_id`), que distingue equipos con el mismo hardware |
@@ -140,6 +142,7 @@ y `data/index.json` se regenera solo.
 | `--no-telemetry` | | No muestrea VRAM máxima, consumo y temperatura: con `nvidia-smi` (NVIDIA) o, en Linux, con los sensores del driver `amdgpu` en sysfs (AMD, incluidas iGPUs como la Radeon 780M, con Vulkan o ROCm) |
 | `--no-live` | | No muestra la línea de estado en vivo (tiempo, temperatura, potencia, uso de la GPU en AMD, VRAM y fase, cada un segundo). Usa las muestras de la telemetría; en las pruebas su efecto quedó dentro del ruido entre corridas |
 | `--tune-moe` | | En los modelos MoE híbridos (`--n-cpu-moe` en `models.txt`), primero busca el `--n-cpu-moe` más bajo que entra en la VRAM de este equipo, con pruebas cortas al contexto más largo, y mide con ese. Con `--suite long`, un valor por contexto |
+| `--light` | | Perfil liviano, para equipos sin placa de video: un modelo de 1,5B (Qwen2.5-1.5B, 1 GB, publicado por Qwen) si no se piden otros con `--only`, y sin el contexto de 16k |
 | `--wait` | | Si hay otra medición corriendo (consola o panel), espera a que termine. Sin esto, se detiene con un mensaje que dice cuál está corriendo |
 | `--events` | | También imprime líneas de progreso para otros programas (`@@{json}`): lo que lee `tools/panel.py` |
 | `--no-checks` | | No hace los controles del equipo antes de medir (`tools/checks.py`: velocidad de la RAM, plan de energía, CPU ocupada, otros programas de LLM, temperatura de la GPU, VRAM en uso, límite de potencia, enlace PCIe). Solo avisan, y quedan en `checks.json` en la carpeta de la corrida |
@@ -155,7 +158,7 @@ y `data/index.json` se regenera solo.
 | `--bench RUTA` | se busca solo | Ruta a `llama-bench` (también `LLAMA_BENCH` o `LLAMA_DIR`) |
 | `--models ARCHIVO` | `models.txt` | Otra lista de modelos |
 | `--data CARPETA` | `data/` | Otra carpeta de datos |
-| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `5` (`3` con `--suite long` o `kv`) | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
+| `--fa`, `--depth`, `--pp`, `--tg`, `--reps` | `on`, `0,4096,16384`, `512`, `128`, `3` sin contexto y `1` con 4k y 16k (`--suite long`: `1`; `kv`: `3`) | Parámetros de la medición. **Conviene no cambiarlos**, así los resultados se pueden comparar |
 
 ### 2. Ver la página de resultados
 
@@ -312,7 +315,7 @@ python tools/panel.py              # abre http://127.0.0.1:8770 (en Windows tamb
 - Puede ajustar `--n-cpu-moe` a este equipo antes de medir los modelos MoE híbridos (`--tune-moe`).
 - **Agregar MMLU-Pro**: suma la prueba exhaustiva de calidad (sección 8) al final de la medición. Avisa que puede durar días, muestra el
   tiempo estimado y pide confirmación; se puede detener y seguir otro día.
-- **Prueba rápida**: hasta 3 modelos chicos ya descargados, 2 repeticiones, solo llama-bench y sin guardar. Un par de
+- **Prueba rápida**: hasta 3 modelos chicos ya descargados, solo llama-bench y sin guardar. Un par de
   minutos para comparar drivers o versiones de llama.cpp con la columna «vs. anterior».
 - **Compartir en GitHub**: al terminar una medición guardada, abre el formulario [Agregar mi equipo](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
   con `<equipo>.share.json` ya cargado (o lo copia al portapapeles si es muy largo para la dirección).
@@ -412,12 +415,14 @@ python tools/build_index.py
 ## Qué mide y qué genera
 
 Cada modelo se mide con `llama-bench` y los mismos parámetros en todos los equipos
-(`-fa on -p 512 -n 128 -d 0,4096,16384 -r 5`), así los números se pueden comparar:
+(`-fa on -p 512 -n 128 -d 0,4096,16384`), así los números se pueden comparar:
 
 - **Generación (tg, tokens/s):** la velocidad a la que el modelo escribe.
 - **Lectura del prompt (pp, tokens/s):** la velocidad de procesamiento de la entrada.
 - Las dos con **0, 4K y 16K tokens de contexto previo**, para ver cuánto se frena cada modelo en conversaciones largas.
-- Media y desvío estándar de 5 repeticiones.
+- Media de las repeticiones: 3 con contexto vacío y 1 con 4k y 16k (hasta diciembre de 2026, 5 en todos). Con contexto, la primera ya
+  queda a menos de un 4 % del promedio de 5 en 9 de cada 10 casos, y cada una vuelve a llenarlo; sin contexto, la lectura del prompt dura
+  una fracción de segundo y varía mucho más. `--reps N` usa las mismas en todos, y cada fila guarda las suyas en `reps`.
 - La ficha del equipo: CPU, GPUs, RAM y su velocidad, sistema operativo, backend, driver y versión de llama.cpp.
 
 Los resultados quedan en `data/machines/<equipo>.json` y la página ([`index.html`](index.html)) los muestra en tablas,

@@ -61,8 +61,26 @@ GRUPO_HP = ["gpt-oss-20b", "qwen3-coder-30b-q4", "qwen3.6-35b-iq4", "gemma4-26b-
             "lfm2.5-8b-q4", "nemotron-nano-9b-q4", "qwen2.5-coder-7b-q4", "nemotron-9b-opencode-q4",
             "nemotron3.5-lightning-q4", "gemma4-e4b-q4"]
 
+# --light: para equipos sin placa de video. Un modelo chico, publicado por su propio fabricante
+GRUPO_LIVIANO = ["qwen2.5-1.5b-q4"]
+PROF, PROF_LIVIANO = [0, 4096, 16384], [0, 4096]
+# Repeticiones si no se piden otras (--reps). Comparado en 5 pasadas de 11 modelos: con contexto, la primera repeticion ya queda
+# a menos de 4 % del promedio de 5 en 9 de cada 10 casos, y cada una vuelve a llenar todo el contexto. Sin contexto la lectura del
+# prompt dura una fraccion de segundo y la primera sale hasta 27 % distinta: ahi van 3, que casi no suman tiempo.
+REPS_VACIO, REPS_CONTEXTO = 3, 1
+
+
+def tandas(depths, reps):
+    """[(contextos, repeticiones)]: una corrida de llama-bench por elemento. Con reps, todo junto y con esas."""
+    if reps:
+        return [(list(depths), reps)]
+    out = [([d for d in depths if d == 0], REPS_VACIO), ([d for d in depths if d > 0], REPS_CONTEXTO)]
+    return [t for t in out if t[0]]
+
+
 # Nombre visible en la pagina. Tiene que coincidir entre equipos para poder comparar.
 NOMBRE_VISIBLE = {
+    "qwen2.5-1.5b-q4": "Qwen2.5-1.5B",
     "gpt-oss-20b": "gpt-oss-20b",
     "qwen3-coder-30b-q4": "Qwen3-Coder-30B-A3B",
     "qwen3.6-35b-iq4": "Qwen3.6-35B-A3B",
@@ -74,6 +92,7 @@ NOMBRE_VISIBLE = {
     "nemotron-9b-opencode-q4": "Nemotron-9B-OpenCode",
     "nemotron3.5-lightning-q4": "Nemotron-3.5-Lightning-30B-A3B",
     "gemma4-e4b-q4": "Gemma-4-E4B",
+    "gemma4-e2b-q4": "Gemma-4-E2B",
     "apriel1.6-15b-q4": "Apriel-1.6-15B-Thinker",
     "nemotron3-nano-30b-q4": "Nemotron-3-Nano-30B-A3B",
     "qwen3-vl-32b-thinking-q4": "Qwen3-VL-32B-Thinking",
@@ -615,7 +634,8 @@ def armar_ficha(ctx, modo, build, previo):
         ficha["uid"] = ctx.get("uid") or previo["uid"]
     ficha.update({"name": nombre, "short_name": corto, "chips": chips,
              "command": f"llama-bench -hf <repo:cuant> {' '.join(ctx['args_modo'])} -ngl 99 -fa {','.join(ctx['fas'])} "
-                        f"-p {ctx['pp']} -n {ctx['tg']} -d {','.join(map(str, ctx['depths']))} -r {ctx['reps']}",
+                        f"-p {ctx['pp']} -n {ctx['tg']} "
+                        + " / ".join(f"-d {','.join(map(str, d))} -r {n}" for d, n in tandas(ctx['depths'], ctx['reps'])),
              "notes": notas, "repo": REPO, "hardware": hw})
     return ficha
 
@@ -653,8 +673,11 @@ def filas_de_resultado(res, equipo, nombre_modelo, visible, repo, fas, depths, p
                 "pp_sd": round(float(pp["stddev_ts"]), 2) if pp else None,
                 "tg_tps": round(float(tg["avg_ts"]), 2) if tg else None,
                 "tg_sd": round(float(tg["stddev_ts"]), 2) if tg else None,
+                "reps": len((tg or pp).get("samples_ts") or []) or None,
                 "date": fecha, "build": build, "args": args_txt, "gpu_mode": modo, "nvlink": nvlink,
             })
+            if not filas[-1]["reps"]:
+                del filas[-1]["reps"]
             if telemetria:
                 n_pp = next((i + 1 for i, r in enumerate(res) if r is pp), 0)
                 n_tg = next((i + 1 for i, r in enumerate(res) if r is tg), 0)
@@ -1101,10 +1124,14 @@ def main():
                          "fits in VRAM on this machine and measure with it (with --suite long, one value per context)")
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
-    ap.add_argument("--depth", default="0,4096,16384", help="context depths (keep the default to stay comparable)")
+    ap.add_argument("--light", action="store_true",
+                    help="light profile, for PCs with no graphics card: a 1.5B model (1 GB) unless --only says otherwise, "
+                         "and no 16k context, which can take very long on a processor")
+    ap.add_argument("--depth", default=None, help="context depths (default 0,4096,16384; keep it to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
     ap.add_argument("--tg", type=int, default=128, help="generated tokens")
-    ap.add_argument("--reps", type=int, default=None, help="repetitions (default 5; 3 with --suite long or kv)")
+    ap.add_argument("--reps", type=int, default=None, help=f"repetitions (default: {REPS_VACIO} with an empty context and {REPS_CONTEXTO} with 4k and 16k; "
+                         "with --suite long 1, with kv 3)")
     ap.add_argument("--fa", default="on", help='flash attention: "on", "off" or "on,off"')
     ap.add_argument("--bench", default="", help="path to llama-bench (also LLAMA_BENCH or LLAMA_DIR)")
     ap.add_argument("--data", default=str(RAIZ / "data"), help="data folder (default: the repo's data/)")
@@ -1118,7 +1145,7 @@ def main():
     ap.add_argument("--no-publish", action="store_true", help="never ask to publish")
     a = ap.parse_args()
     if a.reps is None:
-        a.reps = 3 if a.suite in ("long", "kv") else 5
+        a.reps = {"long": 1, "kv": 3}.get(a.suite)      # None: segun el contexto (tandas)
     global EVENTOS
     EVENTOS = a.events
 
@@ -1126,7 +1153,8 @@ def main():
     if any(f not in ("on", "off") for f in fas):
         error(f"--fa accepts on, off or on,off (got: {a.fa})")
         return 1
-    depths = [int(x) for x in re.split(r"[,\s]+", a.depth) if x]
+    depths = [int(x) for x in re.split(r"[,\s]+", a.depth) if x] if a.depth else list(PROF_LIVIANO if a.light else PROF)
+    grupo = GRUPO_LIVIANO if a.light else GRUPO_HP
 
     bench = buscar_bench(a.bench)
     if not bench:
@@ -1135,7 +1163,7 @@ def main():
 
     # --- Una sola medicion a la vez (consola o panel): comparten la GPU y los archivos
     if not a.list:
-        pedidos_txt = ["all"] if a.all else ([x.strip() for x in a.only.split(",") if x.strip()] or GRUPO_HP)
+        pedidos_txt = ["all"] if a.all else ([x.strip() for x in a.only.split(",") if x.strip()] or grupo)
         info = {"source": os.environ.get(rl.VAR_ORIGEN) or "console", "models": pedidos_txt}
         candado = rl.tomar_o_esperar(info, a.wait, log, al_esperar=lambda d: evento("waiting", holder=d))
         if candado is None:
@@ -1210,7 +1238,7 @@ def main():
     base = a.machine or equipo_base(cpu, ram_inst, d0)
     lista = leer_modelos(a.models)
     pedidos = [m["nombre"] for m in lista] if a.all else \
-        ([x.strip() for x in a.only.split(",") if x.strip()] if a.only else GRUPO_HP)
+        ([x.strip() for x in a.only.split(",") if x.strip()] if a.only else grupo)
     for p in pedidos:
         if p not in [m["nombre"] for m in lista]:
             aviso(f"'{p}' is not in {a.models}; ignored.")
@@ -1237,7 +1265,8 @@ def main():
             aviso("--tune-moe is not used with --suite kv: hybrids are measured with the --n-cpu-moe of models.txt.")
             a.tune_moe = False
     else:
-        log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} -d {','.join(map(str, depths))} -r {a.reps}")
+        log(f"Parameters:  -fa {','.join(fas)} -p {a.pp} -n {a.tg} " + " and ".join(
+            f"-d {','.join(map(str, d))} -r {n}" for d, n in tandas(depths, a.reps)))
     if a.tune_moe:
         donde = "each long context" if a.suite == "long" else f"{max(depths)} context"
         log(f"MoE tuning:  lowest --n-cpu-moe that fits at {donde}, leaving {moe.MARGEN_MIB} MiB of VRAM free")
@@ -1714,25 +1743,37 @@ def main():
                 extra_txt = moe.con_valor_txt(extra_txt, n_moe)
             filas, filas_srv = [], []
             if hacer_bench:
-                cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
-                       "-n", str(a.tg), "-d", ",".join(map(str, depths)), "-r", str(a.reps), "--progress", "-o", "json"] + extra
                 ident = m["nombre"] if modo == "1gpu" else f"{m['nombre']}@{modo}"
-                crudo, ruta_log = salida / f"{ident}.json", salida / f"{ident}.log"
-                log("llama-bench " + " ".join(cmd[1:]))
-                evento("bench", name=m["nombre"], mode=modo)
+                nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
                 t0 = time.time()
-                tel = crear_telemetria(modo)
-                try:
-                    codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live)
-                finally:
-                    if tel:
-                        tel.detener()
-                log(f"Finished in {time.time() - t0:.0f} s (exit code {codigo})")
-                try:
-                    res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
-                except ValueError:
-                    res = []
+                evento("bench", name=m["nombre"], mode=modo)
+                for prof, reps in tandas(depths, a.reps):       # con contexto y sin el llevan distintas repeticiones
+                    cmd = [bench, "-hf", m["repo"]] + args_modo(modo) + ["-ngl", "99", "-fa", ",".join(fas), "-p", str(a.pp),
+                           "-n", str(a.tg), "-d", ",".join(map(str, prof)), "-r", str(reps), "--progress", "-o", "json"] + extra
+                    parte = ident if prof[0] == depths[0] else f"{ident}.ctx"
+                    crudo, ruta_log = salida / f"{parte}.json", salida / f"{parte}.log"
+                    log("llama-bench " + " ".join(cmd[1:]))
+                    t1 = time.time()
+                    tel = crear_telemetria(modo)
+                    try:
+                        codigo = correr_bench(cmd, crudo, ruta_log, env_m, tel, not a.no_live)
+                    finally:
+                        if tel:
+                            tel.detener()
+                    log(f"Finished in {time.time() - t1:.0f} s (exit code {codigo})")
+                    try:
+                        res = json.loads(crudo.read_text(encoding="utf-8") or "[]")
+                    except ValueError:
+                        res = []
+                    if codigo != 0 or not res:
+                        break
+                    parcial, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, prof,
+                                                               previas + nuevas, " ".join(extra),
+                                                               "cpu" if d0 is None else modo, nv_fila,
+                                                               (tel.muestras, tel.base_mib) if tel else None)
+                    filas += parcial
                 if codigo != 0 or not res:
+                    filas = []
                     error(f"Measurement of {ident} failed. Last lines of {ruta_log}:")
                     for l in ruta_log.read_text(encoding="utf-8", errors="replace").splitlines()[-12:]:
                         print("    " + l)
@@ -1742,12 +1783,7 @@ def main():
                     evento("fail", name=m["nombre"], mode=modo, reason=f"llama-bench exit code {codigo}", log=str(ruta_log))
                     fallos += 1
                     continue
-
-                nv_fila = "n/a" if modo == "1gpu" else (nvlink if backend == "CUDA" else "n/a")
-                filas, build, cuant = filas_de_resultado(res, eq, m["nombre"], visible, m["repo"], fas, depths,
-                                                         previas + nuevas, " ".join(extra),
-                                                         "cpu" if d0 is None else modo, nv_fila,
-                                                         (tel.muestras, tel.base_mib) if tel else None)
+                filas.sort(key=lambda f: (fas.index(f["flash_attn"]), f["depth"]))
                 nuevas += filas
                 ult = [f for f in filas if f["flash_attn"] == fas[0]]
                 log(f"OK {visible} [{cuant}, {ult[0]['size_gib']} GiB, {modo}]  tg: " + " / ".join(str(f["tg_tps"]) for f in ult)

@@ -31,7 +31,7 @@ The shortest way, step by step for Windows, Linux and macOS: [Add your PC](https
 By sharing results you agree to publish them under [CC BY 4.0](LICENSE-DATA); code contributions are accepted under the [MIT License](LICENSE).
 
 Measurements are only comparable if they use the same parameters, so please keep the defaults
-(`-fa on -p 512 -n 128 -d 0,4096,16384 -r 5`). If your machine is already in the repo, new runs are added
+(`-fa on -p 512 -n 128 -d 0,4096,16384`). If your machine is already in the repo, new runs are added
 as `run` 2, 3… and the page shows the average.
 
 ## Other contributions
@@ -77,7 +77,7 @@ Lo más corto, paso a paso para Windows, Linux y macOS: [Sumá tu PC](https://lo
 Al compartir resultados aceptás publicarlos bajo [CC BY 4.0](LICENSE-DATA); las contribuciones de código se aceptan bajo la [licencia MIT](LICENSE).
 
 Las mediciones solo se pueden comparar si usan los mismos parámetros, así que conviene dejar los valores por defecto
-(`-fa on -p 512 -n 128 -d 0,4096,16384 -r 5`). Si tu equipo ya está en el repo, las corridas nuevas se suman
+(`-fa on -p 512 -n 128 -d 0,4096,16384`). Si tu equipo ya está en el repo, las corridas nuevas se suman
 como `run` 2, 3… y la página muestra el promedio.
 
 ### Otras contribuciones
