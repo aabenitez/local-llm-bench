@@ -344,6 +344,9 @@ elegís dos placas o dos equipos y muestra cuántas veces más rápido es uno qu
 prompt, eficiencia, consumo y VRAM. Solo cuentan los modelos medidos en los dos con la misma cuantización; el resumen es la media
 geométrica, y una diferencia menor al 3 % se toma como empate. La dirección guarda la comparación, así que se puede compartir.
 
+**Últimas corridas** (solo en el servidor): la portada lista las 5 corridas más nuevas, y hasta 20 con «Ver más», con enlace a cada
+corrida y a su PC.
+
 **Estadística por placa** (solo en el servidor): la página de cada placa muestra cómo se reparten todas las corridas subidas, y la de cada
 corrida o PC, dónde queda la tuya («rinde el 97 % de una RTX 3090 típica»). Cada velocidad se divide por la mediana de esa placa con el
 mismo modelo, así que se comparan corridas con modelos distintos. Cuentan todas las subidas, también varias de la misma PC; los valores
