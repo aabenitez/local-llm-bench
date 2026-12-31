@@ -196,6 +196,8 @@ def marcar_no_fiables(doc):
     estas pruebas comparan como continua el texto, asi que los porcentajes tambien salen cerca del azar."""
     rotos = {r["repo"] for r in doc["results"] if r["test"] == "ppl" and r["score"] > PPL_NO_FIABLE}
     for r in doc["results"]:
+        if r["test"] == "mmlu_pro":          # contesta en su formato de chat (tools/mmlu_pro.py): esto no le afecta
+            continue
         if r["repo"] in rotos:
             r["unreliable"], r["note"] = True, NOTA_NO_FIABLE
         else:

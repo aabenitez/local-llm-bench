@@ -15,6 +15,7 @@ command, and shows the results of every machine on a page with tables and charts
 | `index.html` + `data/` | Page and data of every machine (section 4). |
 | `tools/build_index.py` | Validates the data and builds `data/index.json`, which is what the page reads. |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity); see the README, section 8. |
+| `tools/mmlu_pro.py` | MMLU-Pro with written answers, optional and very long; see the README, section 8. |
 | `tools/hub.py` | Results hub for your network: collects the measurements of several PCs without git (section 4). |
 | `server/` | Everyday server with every model (section 5). |
 | `docs/ideas.md` | Features and charts to explore later (TTFT, concurrency, VRAM, power draw). |

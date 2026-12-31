@@ -119,7 +119,7 @@ def volcar_indice(ind):
                _lista(ind.get("published", []))))
 
 
-PRUEBAS_CALIDAD = ("hellaswag", "winogrande", "mmlu", "arc", "ppl")
+PRUEBAS_CALIDAD = ("hellaswag", "winogrande", "mmlu", "arc", "ppl", "mmlu_pro")     # mmlu_pro: tools/mmlu_pro.py
 
 
 def cargar_calidad(ruta, errores):
@@ -145,7 +145,7 @@ def cargar_calidad(ruta, errores):
             errores.append(f"{w}: test must be one of {', '.join(PRUEBAS_CALIDAD)}")
         if r.get("unit") not in ("%", "ppl"):
             errores.append(f"{w}: unit must be '%' or 'ppl'")
-        for c in ("score", "stderr"):
+        for c in ("score", "stderr", "tasks", "budget", "tokens", "blank", "cut"):
             if r.get(c) is not None and (isinstance(r[c], bool) or not isinstance(r[c], (int, float))):
                 errores.append(f"{w}: '{c}' must be a number")
         if r.get("id") in ids:

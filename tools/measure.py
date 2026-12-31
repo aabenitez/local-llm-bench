@@ -1083,6 +1083,10 @@ def main():
                          "through llama-server; all: both; long: long contexts (32k, 64k, 128k) with llama-bench; "
                          "kv: the same model with the KV cache in f16, q8_0 and q4_0; spec: speculative decoding "
                          "through llama-server (none, n-gram lookup and a draft model)")
+    ap.add_argument("--mmlu-pro", nargs="?", const="sample", choices=["sample", "full"],
+                    help="after measuring, also test the answers with MMLU-Pro (tools/mmlu_pro.py). It is an exhaustive test: "
+                         "'sample' (default) asks 500 questions, one to three hours per model on an RTX 3090; 'full' asks all "
+                         "12,032, one to three days per model. If interrupted, it continues where it left off")
     ap.add_argument("--server", default="", help="path to llama-server (also LLAMA_SERVER; default: next to llama-bench)")
     ap.add_argument("--no-checks", action="store_true",
                     help="skip the machine checks before measuring (RAM speed, power plan, GPU temperature...)")
@@ -1240,7 +1244,7 @@ def main():
     hacer_kv = a.suite == "kv"
     hacer_spec = a.suite == "spec"
     server_exe = None
-    if hacer_srv or hacer_spec:
+    if hacer_srv or hacer_spec or a.mmlu_pro:
         server_exe = a.server or sb.buscar_server(bench)
         if not server_exe:
             error("llama-server was not found: pass --server or set LLAMA_SERVER.")
@@ -1252,6 +1256,9 @@ def main():
     if hacer_srv:
         log(f"Server tests: TTFT with {', '.join(map(str, sb.PROMPTS_TTFT))} tokens; "
             f"{', '.join(map(str, sb.USUARIOS))} users ({sb.PROMPT_CONC} + {sb.GEN_CONC} tokens each)")
+    if a.mmlu_pro:
+        log("MMLU-Pro:    at the end, " + ("all 12,032 questions, one to three days per model on an RTX 3090" if a.mmlu_pro == "full"
+                                             else "500 questions, one to three hours per model on an RTX 3090"))
     log(f"Models:      {', '.join(m['nombre'] for m in lista) or 'none'}")
     controles = []
     if not a.no_checks:
@@ -1851,6 +1858,11 @@ def main():
     log(f"Raw results in: {salida}")
     if not a.no_save and medidos:
         log(f"Saved in: {dir_eq}  (open index.html through a local web server, see the README)")
+    if a.mmlu_pro:
+        # Al final: la velocidad ya esta guardada y anunciada, asi que cortar esta prueba no pierde nada
+        medidos_ok = {f["model"] for f in nuevas + nuevas_srv}
+        fallos += correr_mmlu_pro(a, [m for m in lista if NOMBRE_VISIBLE.get(m["nombre"], m["nombre"]) in medidos_ok],
+                                  server_exe, args_modo("1gpu"))
     if compartir:
         print()
         log("To share the results on GitHub without git, open")
@@ -1868,6 +1880,28 @@ def main():
         log(f"The full history of the machine stays in {dir_eq}.")
         ofrecer_publicar(a, compartir)
     return 0 if fallos == 0 else 2
+
+
+def correr_mmlu_pro(a, modelos, server_exe, args_gpu):
+    """--mmlu-pro: la prueba de calidad larga con los modelos que se acaban de medir. Devuelve cuantos fallaron."""
+    if not modelos:
+        aviso("MMLU-Pro: no model was measured in this run, so there is nothing to test.")
+        return 0
+    import mmlu_pro as mp
+    try:
+        preguntas = mp.preparar(n=0 if a.mmlu_pro == "full" else mp.MUESTRA, log=log)
+        ok, malos = mp.medir_modelos(modelos, preguntas, mp.SALIDA, server_exe, args_gpu=args_gpu,
+                                     datos=None if a.no_save else a.data, log=log, evento=evento)
+    except KeyboardInterrupt:
+        aviso("MMLU-Pro interrupted: what was answered is kept, and the next run continues from there.")
+        return 0
+    except RuntimeError as e:
+        error(f"MMLU-Pro: {e}")
+        evento("mmlu_fail", name="MMLU-Pro", visible="MMLU-Pro", reason=str(e))
+        return 1
+    print()
+    log(f"MMLU-Pro done: {ok} ok, {malos} failed.")
+    return malos
 
 
 def ofrecer_publicar(a, compartir, entrada=input, interactivo=None):

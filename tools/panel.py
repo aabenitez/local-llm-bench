@@ -139,6 +139,8 @@ def sugerir(modelo, tamano, hw):
 def lista_modelos(ruta_modelos, indice, hw, equipo, cache=None):
     medidos = tamanos_medidos(indice)
     ultimos = ultimos_resultados(indice, equipo)
+    con_8 = {r["model"]: r.get("total_tps") for r in indice.get("server_measurements", [])
+             if r.get("machine") == equipo and r.get("users") == 8}      # para estimar MMLU-Pro
     out = []
     for m in med.leer_modelos(ruta_modelos):
         visible = med.NOMBRE_VISIBLE.get(m["nombre"], m["nombre"])
@@ -154,7 +156,7 @@ def lista_modelos(ruta_modelos, indice, hw, equipo, cache=None):
                     "quant": med.cuantizacion("", m["repo"]) if ":" in m["repo"] else "",
                     "size_gib": tam, "ram_min": m["ram_min"], "gpus_min": m["gpus_min"], "args": m["extra"],
                     "downloaded": descargado, "reference": m["nombre"] in med.GRUPO_HP,
-                    "last": ultimos.get(visible), **s})
+                    "last": ultimos.get(visible), "tps_8": con_8.get(visible), **s})
     return out
 
 
@@ -229,6 +231,10 @@ def armar_comando(pedido, nombres_validos, modos_validos, datos):
         argv.append("--wait")
     if pedido.get("tune_moe"):
         argv.append("--tune-moe")
+    if pedido.get("mmlu_pro"):
+        if pedido["mmlu_pro"] not in ("sample", "full"):
+            return None, "Invalid MMLU-Pro option."
+        argv += ["--mmlu-pro", pedido["mmlu_pro"]]
     return argv, None
 
 
@@ -247,7 +253,7 @@ class Corrida:
         self.estado = {"running": False, "plan": None, "checks": None, "current": None, "phase": None,
                        "live": None, "results": [], "server_results": [], "fails": [], "skips": [],
                        "downloads": [], "done": None, "exit_code": None, "stopped": False, "started": None,
-                       "waiting": None, "busy": None}
+                       "waiting": None, "busy": None, "mmlu": None, "mmlu_results": [], "mmlu_fails": []}
 
     def activa(self):
         return self.proc is not None and self.proc.poll() is None
@@ -327,6 +333,12 @@ class Corrida:
             e["skips"].append(ev)
         elif t == "done":
             e["done"] = ev
+        elif t == "mmlu":                    # MMLU-Pro va despues de "done": la velocidad ya quedo guardada
+            e["mmlu"], e["current"], e["phase"], e["live"] = ev, None, None, None
+        elif t == "mmlu_result":
+            e["mmlu_results"].append(ev)
+        elif t == "mmlu_fail":
+            e["mmlu_fails"].append(ev)
 
     def detener(self):
         """Corta measure.py y lo que haya lanzado (llama-bench, llama-server)."""
@@ -507,7 +519,7 @@ class Manejador(BaseHTTPRequestHandler):
             argv, err = armar_comando(pedido, nombres, s.hw["modes"], s.datos)
             if err:
                 return self._json(400, {"ok": False, "error": err})
-            if pedido.get("suite", "bench") in ("server", "all", "spec") and not s.hw["server"]:
+            if (pedido.get("suite", "bench") in ("server", "all", "spec") or pedido.get("mmlu_pro")) and not s.hw["server"]:
                 return self._json(409, {"ok": False, "error": "llama-server was not found next to llama-bench."})
             if s.modelos != RAIZ / "models.txt":
                 argv += ["--models", str(s.modelos)]

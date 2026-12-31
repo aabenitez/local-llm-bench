@@ -15,6 +15,20 @@ and an HP mini PC with a **Radeon 780M** iGPU; the goal is to compare many hardw
 
 ---
 
+## What it looks like
+
+The results page is live at [localllmbench.io](https://localllmbench.io) and on [GitHub Pages](https://aabenitez.github.io/local-llm-bench/).
+
+![Results page: hardware of the selected machine and comparison between two machines, in tokens per second](docs/img/overview-en.png)
+
+![Charts of generation and prompt reading speed as the context grows, one line per model](docs/img/charts-en.png)
+
+| Which model should I use? | Answer quality | Control panel (runs on your PC) |
+|---|---|---|
+| <a href="docs/img/guide-en.png"><img src="docs/img/guide-en.png" alt="Which model should I use?" width="250"></a> | <a href="docs/img/quality-en.png"><img src="docs/img/quality-en.png" alt="Answer quality" width="250"></a> | <a href="docs/img/panel-en.png"><img src="docs/img/panel-en.png" alt="Control panel (runs on your PC)" width="250"></a> |
+
+Click an image to enlarge it. Screenshots from December 31, 2026, with real measurements; the site may have newer ones.
+
 ## Goal
 
 Answer questions like these with measured data, not estimates:
@@ -78,6 +92,7 @@ with the Radeon 780M iGPU. The following was brought over:
 | `tools/checks.py` | Machine checks before measuring: RAM speed (EXPO/XMP), power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit and PCIe link (NVIDIA; on Linux also AMD via `amdgpu`: temperature, memory in use and GPU use) |
 | `tools/hw_detail.py` | Extra hardware details for the machine card (cores, L3 cache, RAM type, GPU power limit, PCIe link, memory bus). `--update` adds them to a machine already measured |
 | `tools/quality.py` | Answer quality per model and quantization (HellaSwag, Winogrande, MMLU, ARC, perplexity) with `llama-perplexity`, saved in `data/quality.json` |
+| `tools/mmlu_pro.py` | MMLU-Pro with written answers through `llama-server`: optional and very long (hours per model; the full set, days) |
 | `tools/hub.py` | Local results hub: one PC serves the page and receives results from the other PCs on your network, without git |
 | `tools/machine_from_issue.py` | Turns an "Add my machine" issue into a machine file and a pull request (used by a GitHub Action) |
 | `tools/test_*.py` | Tests for the tools, with sample outputs from every backend (run on GitHub on Linux and Windows) |
@@ -129,6 +144,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
 | `--strict` | | Stops if a check before measuring gives a warning |
 | `--suite bench\|server\|all\|long\|kv\|spec` | `bench` | `server` measures through `llama-server`: load time, time to first token (512, 4k and 16k tokens) and 1, 2, 4 and 8 users at once. `all` runs both. `long` measures with 32k, 64k and 128k of context, up to each model's trained context, with a q8_0 KV cache where f16 does not fit. `kv` measures each model with the KV cache in f16, q8_0 and q4_0, with an empty context and with 32k. `spec` measures speculative decoding through `llama-server`: without it, with n-gram lookup and with a small draft model |
+| `--mmlu-pro [sample\|full]` | off | After measuring the speed, also tests the answers with MMLU-Pro (section 8). Exhaustive: `sample` asks 500 questions (one to three hours per model on an RTX 3090), `full` all 12,032 (one to three days per model). If interrupted, it continues where it left off |
 | `--server PATH` | next to `llama-bench` | Path to `llama-server` (also `LLAMA_SERVER`) |
 | `--no-save` | | Measures without touching `data/` |
 | `--upload URL` | | When done, sends the results to a local hub (see section 3) |
@@ -246,6 +262,25 @@ thinking models they are a general indicator, and they are most useful to compar
 The page shows them in **Answer quality**, with a **speed vs. quality** chart for the selected machine that marks
 the frontier: the models that no other beats in both at once. A 7B model takes about 2 minutes on an RTX 3090.
 
+**MMLU-Pro (optional, very long): `tools/mmlu_pro.py`.** The tests above do not let the model reason. This one does:
+the model gets each question in its chat format through `llama-server`, reasons (up to 4096 tokens) and writes its
+answer; the chosen letter is then checked. The questions, from 14 subjects, have up to ten options. **It is an
+exhaustive test**: on an RTX 3090, the sample of 500 questions takes one to three hours per model, and the full set (12,032) one to
+three days per model, so with several models it can take days or weeks. It takes longer if the model does not fit in VRAM.
+
+```bash
+python tools/measure.py --only sage-a1.5-iq4 --mmlu-pro        # after measuring the speed: 500 questions
+python tools/measure.py --only sage-a1.5-iq4 --mmlu-pro full   # all of them: it can take days
+python tools/mmlu_pro.py --only sage-a1.5-iq4                  # only MMLU-Pro
+python tools/mmlu_pro.py --compare                             # what is measured, and model vs. model
+```
+
+It is also an option in the panel. If it is interrupted, running it again continues where it left off (the answers stay
+in `results/mmlu_pro/`). The questions (9 MB, [MIT license](https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro)) are
+downloaded once. The sample is always the same, so models can be compared; its margin is about ±4 points. The score goes to
+`data/quality.json` when the model is finished, and the page shows it in its own section and in a column next to MMLU, which
+appear only when there is something measured. It is not the maker's published score, nor comparable with it.
+
 **Published scores.** `data/published.json` holds what each maker reports for its own model at full precision
 (MMLU-Pro, GPQA, LiveCodeBench, AIME, IFEval, SWE-bench Verified), with the benchmark name exactly as published, the
 mode (with or without reasoning) and the link to the source. They are not measured here: the page shows them in their
@@ -271,6 +306,8 @@ python tools/panel.py              # opens http://127.0.0.1:8770 (on Windows als
   out, compared with the previous run of the same model. **Stop** cuts the measurement (and llama-bench/llama-server).
 - It runs `tools/measure.py --events` with the selected models, so it saves the same files and the same way.
 - Optionally tunes `--n-cpu-moe` for this machine before measuring hybrid MoE models (`--tune-moe`).
+- **Add MMLU-Pro**: adds the exhaustive quality test (section 8) at the end of the measurement. It warns that it can take days, shows the
+  estimated time and asks for confirmation; you can stop it and continue another day.
 - **Quick test**: up to 3 small models already downloaded, 2 repetitions, llama-bench only and not saved. A couple of
   minutes to compare drivers or llama.cpp versions with the "vs. previous" column.
 - **Share on GitHub**: when a saved run ends, it opens the [Add my machine](https://github.com/aabenitez/local-llm-bench/issues/new?template=new-machine.yml)
