@@ -344,6 +344,9 @@ pick two cards or two machines and it shows how many times faster one is than th
 reading, efficiency, power and VRAM. Only models measured on both with the same quantization count; the summary is the geometric mean,
 and a difference below 3 % is a tie. The address keeps the comparison, so it can be shared.
 
+**Latest runs** (only on the server): the home page lists the 5 newest runs, and up to 20 with "Show more", with links to each run and
+its PC.
+
 **Statistics by card** (only on the server): each card's page shows how all the uploaded runs are distributed, and each run's or PC's page
 shows where yours stands ("performs at 97 % of a typical RTX 3090"). Each speed is divided by the median of that card with the same
 model, so runs with different models can be compared. Every upload counts, even several from the same PC; the low, typical and high
