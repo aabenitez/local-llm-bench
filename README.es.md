@@ -344,6 +344,12 @@ elegís dos placas o dos equipos y muestra cuántas veces más rápido es uno qu
 prompt, eficiencia, consumo y VRAM. Solo cuentan los modelos medidos en los dos con la misma cuantización; el resumen es la media
 geométrica, y una diferencia menor al 3 % se toma como empate. La dirección guarda la comparación, así que se puede compartir.
 
+**Estadística por placa** (solo en el servidor): la página de cada placa muestra cómo se reparten todas las corridas subidas, y la de cada
+corrida o PC, dónde queda la tuya («rinde el 97 % de una RTX 3090 típica»). Cada velocidad se divide por la mediana de esa placa con el
+mismo modelo, así que se comparan corridas con modelos distintos. Cuentan todas las subidas, también varias de la misma PC; los valores
+bajo, típico y alto (percentiles 5, 50 y 95) aparecen a partir de 5 corridas. El [ranking](https://localllmbench.io/machines) muestra
+primero la mediana de cada placa.
+
 **CSV.** Cada tabla de la página tiene un enlace **Descargar CSV**, listo para Excel: los números van sin unidades ni separador de miles, y
 con el separador decimal del idioma elegido.
 
