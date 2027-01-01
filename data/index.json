@@ -85,6 +85,37 @@
     "ram_modules": 2,
     "ram_channels": 2
    }
+  },
+  {
+   "id": "i7-1355U-32GB-CPU",
+   "uid": "53d07f68-2a9b-44a0-8af7-92e886a8409c",
+   "name": "13th Gen Intel Core i7-1355U (solo CPU)",
+   "short_name": "i7-1355U CPU",
+   "chips": [
+    "13th Gen Intel Core i7-1355U",
+    "solo CPU",
+    "32 GB RAM @ 5200 MT/s",
+    "Windows 11 Pro",
+    "llama.cpp 7bbd21307 (13805) - llama-bench"
+   ],
+   "command": "llama-bench -hf <repo:cuant> -dev none -ngl 99 -fa on -p 512 -n 128 -d 0 -r 3 / -d 4096,16384 -r 1",
+   "notes": [],
+   "repo": "https://github.com/aabenitez/local-llm-bench",
+   "hardware": {
+    "cpu": "13th Gen Intel Core i7-1355U",
+    "gpus": [],
+    "ram_gb": 32,
+    "ram_mts": 5200,
+    "os": "Windows 11 Pro",
+    "backend": "CPU",
+    "llama_cpp": "7bbd21307 (13805)",
+    "gpu_mode": "cpu",
+    "cpu_cores": 10,
+    "cpu_threads": 12,
+    "cpu_l3_mb": 12,
+    "ram_type": "DDR5",
+    "ram_modules": 2
+   }
   }
  ],
  "measurements": [
@@ -472,7 +503,19 @@
   {"id":"7800X3D-32GB-RTX3090:gemma4-e4b-q4-on-16384-8","machine":"7800X3D-32GB-RTX3090","model":"Gemma-4-E4B","quant":"Q4_K_M","size_gib":4.62,"params_b":7.52,"flash_attn":"on","depth":16384,"run":8,"pp_tps":3838.26,"pp_sd":46.28,"tg_tps":127.57,"tg_sd":0.39,"date":"2026-12-31","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","nvlink":"n/a","vram_gib":3.98,"pp_power_w":246.4,"tg_power_w":332.9,"temp_max_c":61,"thermal_throttle_pct":0,"power_cap_pct":100},
   {"id":"7800X3D-32GB-RTX3090:nemotron3.5-lightning-q4-on-0-8","machine":"7800X3D-32GB-RTX3090","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":0,"run":8,"pp_tps":4826.65,"pp_sd":697.78,"tg_tps":187.31,"tg_sd":0.71,"date":"2026-12-31","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","nvlink":"n/a","vram_gib":22.89,"pp_power_w":147.0,"tg_power_w":327.9,"temp_max_c":56,"thermal_throttle_pct":0,"power_cap_pct":86},
   {"id":"7800X3D-32GB-RTX3090:nemotron3.5-lightning-q4-on-4096-8","machine":"7800X3D-32GB-RTX3090","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":4096,"run":8,"pp_tps":4982.75,"pp_sd":53.83,"tg_tps":187.03,"tg_sd":0.2,"date":"2026-12-31","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","nvlink":"n/a","vram_gib":22.92,"pp_power_w":336.6,"tg_power_w":338.4,"temp_max_c":57,"thermal_throttle_pct":0,"power_cap_pct":100},
-  {"id":"7800X3D-32GB-RTX3090:nemotron3.5-lightning-q4-on-16384-8","machine":"7800X3D-32GB-RTX3090","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":16384,"run":8,"pp_tps":4428.7,"pp_sd":69.11,"tg_tps":182.52,"tg_sd":0.4,"date":"2026-12-31","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","nvlink":"n/a","vram_gib":23.0,"pp_power_w":287.1,"tg_power_w":284.4,"temp_max_c":59,"thermal_throttle_pct":0,"power_cap_pct":79}
+  {"id":"7800X3D-32GB-RTX3090:nemotron3.5-lightning-q4-on-16384-8","machine":"7800X3D-32GB-RTX3090","model":"Nemotron-3.5-Lightning-30B-A3B","quant":"UD-Q4_K_M","size_gib":23.52,"params_b":32.91,"flash_attn":"on","depth":16384,"run":8,"pp_tps":4428.7,"pp_sd":69.11,"tg_tps":182.52,"tg_sd":0.4,"date":"2026-12-31","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","nvlink":"n/a","vram_gib":23.0,"pp_power_w":287.1,"tg_power_w":284.4,"temp_max_c":59,"thermal_throttle_pct":0,"power_cap_pct":79},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-0-1","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":0,"run":1,"pp_tps":277.16,"pp_sd":3.99,"tg_tps":48.0,"tg_sd":0.54,"reps":3,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-4096-1","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":4096,"run":1,"pp_tps":132.37,"pp_sd":0.0,"tg_tps":27.69,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-0-2","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":0,"run":2,"pp_tps":274.61,"pp_sd":2.08,"tg_tps":47.62,"tg_sd":0.05,"reps":3,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-4096-2","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":4096,"run":2,"pp_tps":131.45,"pp_sd":0.0,"tg_tps":27.44,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-16384-1","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":16384,"run":1,"pp_tps":41.1,"pp_sd":0.0,"tg_tps":7.77,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:lfm2.5-8b-q4-on-0-1","machine":"i7-1355U-32GB-CPU","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":0,"run":1,"pp_tps":140.76,"pp_sd":3.6,"tg_tps":43.98,"tg_sd":0.55,"reps":3,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:lfm2.5-8b-q4-on-4096-1","machine":"i7-1355U-32GB-CPU","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":4096,"run":1,"pp_tps":111.73,"pp_sd":0.0,"tg_tps":36.06,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:lfm2.5-8b-q4-on-16384-1","machine":"i7-1355U-32GB-CPU","model":"LFM2.5-8B-A1B","quant":"Q4_K_M","size_gib":4.79,"params_b":8.47,"flash_attn":"on","depth":16384,"run":1,"pp_tps":62.97,"pp_sd":0.0,"tg_tps":13.93,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen3-8b-q4-on-0-1","machine":"i7-1355U-32GB-CPU","model":"Qwen3-8B","quant":"Q4_K_M","size_gib":4.68,"params_b":8.19,"flash_attn":"on","depth":0,"run":1,"pp_tps":43.26,"pp_sd":2.01,"tg_tps":9.65,"tg_sd":0.34,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen3-8b-q4-on-4096-1","machine":"i7-1355U-32GB-CPU","model":"Qwen3-8B","quant":"Q4_K_M","size_gib":4.68,"params_b":8.19,"flash_attn":"on","depth":4096,"run":1,"pp_tps":22.26,"pp_sd":0.16,"tg_tps":4.59,"tg_sd":0.01,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen3-8b-q4-on-16384-1","machine":"i7-1355U-32GB-CPU","model":"Qwen3-8B","quant":"Q4_K_M","size_gib":4.68,"params_b":8.19,"flash_attn":"on","depth":16384,"run":1,"pp_tps":10.78,"pp_sd":0.06,"tg_tps":1.54,"tg_sd":0.01,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"},
+  {"id":"i7-1355U-32GB-CPU:qwen2.5-1.5b-q4-on-32768-1","machine":"i7-1355U-32GB-CPU","model":"Qwen2.5-1.5B","quant":"Q4_K_M","size_gib":1.04,"params_b":1.78,"flash_attn":"on","depth":32768,"run":1,"pp_tps":23.71,"pp_sd":0.0,"tg_tps":3.67,"tg_sd":0.0,"reps":1,"date":"2026-12-31","build":"7bbd21307 (13805)","args":"","gpu_mode":"cpu","nvlink":"n/a"}
  ],
  "server_measurements": [
   {"id":"7800X3D-32GB-RTX3090:gpt-oss-20b-load-1","machine":"7800X3D-32GB-RTX3090","model":"gpt-oss-20b","quant":"MXFP4","test":"load","run":1,"date":"2026-12-14","build":"756aea708 (13132)","args":"","gpu_mode":"1gpu","load_s":7.7},
