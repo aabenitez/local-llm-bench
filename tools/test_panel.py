@@ -65,6 +65,14 @@ class Sugerir(unittest.TestCase):
         self.assertEqual(panel.sugerir(modelo("gpt-oss-20b"), 11.27, hw)["suggested"], False)
         self.assertEqual(panel.sugerir(modelo("qwen3-32b-q8", ram_min=16), 32.4, hw)["fit"], "no")
 
+    def test_liviano_segun_la_memoria(self):
+        """LFM2.5-8B se elige solo sin placa y con 16 GB de RAM (en una notebook se ven unos 15,7)."""
+        ms = {m["nombre"]: m for m in panel.med.leer_modelos(panel.RAIZ / "models.txt")}
+        for ram, esperado in ((31.2, True), (15.7, True), (7.8, False)):
+            hw = {"vram_gib": None, "gpus": 0, "ram_gib": ram}
+            self.assertEqual(panel.sugerir(ms["lfm2.5-8b-q4"], 4.79, hw)["suggested"], esperado, ram)
+            self.assertTrue(panel.sugerir(ms["qwen2.5-1.5b-q4"], 1.04, hw)["suggested"], ram)
+
     def test_sin_tamano(self):
         self.assertEqual(panel.sugerir(modelo(), None, HW_3090)["fit"], "unknown")
 

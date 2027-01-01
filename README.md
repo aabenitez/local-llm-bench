@@ -143,7 +143,7 @@ and `data/index.json` is rebuilt automatically.
 | `--no-telemetry` | | Does not sample peak VRAM, power and temperature: with `nvidia-smi` (NVIDIA) or, on Linux, from the `amdgpu` driver's sensors in sysfs (AMD, iGPUs like the Radeon 780M included, with Vulkan or ROCm) |
 | `--no-live` | | Does not show the live status line (time, temperature, power, GPU use on AMD, VRAM and phase, updated every second). It reuses the telemetry samples; in tests its effect was within run-to-run noise |
 | `--tune-moe` | | For hybrid MoE models (`--n-cpu-moe` in `models.txt`), first finds the lowest `--n-cpu-moe` that fits in VRAM on this machine, with short probes at the longest context, and measures with it. With `--suite long`, one value per context |
-| `--light` | | Light profile, for PCs with no graphics card: a 1.5B model (Qwen2.5-1.5B, 1 GB, published by Qwen) unless `--only` asks for others, and no 16k context |
+| `--light` | | Light profile, for PCs with no graphics card: Qwen2.5-1.5B (1 GB) and, with 16 GB of RAM or more, LFM2.5-8B (4.8 GB), unless `--only` asks for others, and no 16k context |
 | `--wait` | | If another measurement is running (console or panel), waits until it ends. Without it, it stops with a message saying which one is running |
 | `--events` | | Also prints machine-readable progress lines (`@@{json}`): what `tools/panel.py` reads |
 | `--no-checks` | | Skips the machine checks before measuring (`tools/checks.py`: RAM speed, power plan, busy CPU, other LLM programs, GPU temperature, VRAM in use, power limit, PCIe link). They only warn, and are saved in `checks.json` in the run folder |
