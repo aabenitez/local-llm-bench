@@ -231,7 +231,7 @@ const T = {
     f_vram: "VRAM", f_tight: "VRAM (justo)", f_mix: "VRAM + RAM", f_ram: "CPU y RAM", f_no: "No entra", f_unknown: "¿?",
     suggested: "sugerido", reference: "referencia", downloaded: "descargado", to_download: "bajar {0}",
     explain: "Sugeridos: los modelos de referencia (los que se midieron en la HP y en todos los equipos, así se pueden comparar) que entran enteros en la VRAM de tu GPU ({0}). Podés sumar o sacar los que quieras.",
-    explain_cpu: "Sin placa de video: se sugiere un modelo chico, que corre bien en el procesador. Podés sumar otros, pero cuanto más grandes, más tardan.",
+    explain_cpu: "Sin placa de video: se sugieren los modelos que mejor corren en el procesador. Podés sumar otros, pero cuanto más grandes, más tardan.",
     summary: "{0} modelos · ≈ {1}", summary_dl: " · {0} para bajar de Hugging Face", none_sel: "Elegí al menos un modelo.",
     confirm_dl: "Se van a descargar {0} modelos de Hugging Face ({1} en total):\n\n{2}\n\nLa descarga puede tardar bastante. ¿Seguir?",
     confirm_stop: "¿Detener la medición? Lo que ya terminó queda guardado.",
@@ -283,7 +283,7 @@ const T = {
     f_vram: "VRAM", f_tight: "VRAM (tight)", f_mix: "VRAM + RAM", f_ram: "CPU and RAM", f_no: "Does not fit", f_unknown: "?",
     suggested: "suggested", reference: "reference", downloaded: "downloaded", to_download: "get {0}",
     explain: "Suggested: the reference models (the ones measured on the HP and on every machine, so they can be compared) that fit entirely in your GPU's VRAM ({0}). Add or remove whatever you want.",
-    explain_cpu: "No graphics card: a small model is suggested, which runs well on the processor. You can add others, but the bigger they are, the longer they take.",
+    explain_cpu: "No graphics card: the models that run best on the processor are suggested. You can add others, but the bigger they are, the longer they take.",
     summary: "{0} models · ≈ {1}", summary_dl: " · {0} to download from Hugging Face", none_sel: "Pick at least one model.",
     confirm_dl: "{0} models will be downloaded from Hugging Face ({1} in total):\n\n{2}\n\nThe download can take a while. Continue?",
     confirm_stop: "Stop the measurement? What already finished stays saved.",
@@ -491,7 +491,8 @@ function estimar(m, reps, suite, tune, light) {
   const auto = !reps;
   if (auto) reps = suite === "kv" ? 3 : suite === "long" ? 1 : 1.6;      // 3 sin contexto y 1 con 4k y 16k: en tiempo, como 1,6 de cada una
   if (m.fit === "ram") {      // solo procesador: manda la lectura del prompt, unos 130 tok/s por cada GiB menos de modelo (aproximado)
-    const gib = m.size_gib || 10, ctx = light ? 4096 : 20480, n = auto ? 1 : reps;
+    // Un MoE ("8B-A1B") usa una parte por token: LFM2.5-8B rinde en un i7-1355U como uno denso de la cuarta parte
+    const gib = (m.size_gib || 10) / (/-A\d+B/.test(m.visible) ? 4 : 1), ctx = light ? 4096 : 20480, n = auto ? 1 : reps;
     return 20 + (3 * 512 + 2 * n * ctx) * gib / 130 + 128 * (3 + (light ? 1 : 2) * n) * gib / 25;
   }
   const moe = /n-cpu-moe/.test(m.args || "");
@@ -781,9 +782,10 @@ async function cargar() {
   const primeraVez = !info;
   info = r;
   if (primeraVez) {
-    // Recien llegado (start.py): los sugeridos que ya tiene o, si no, los 3 mas chicos, para no arrancar bajando cien GB
+    // Recien llegado (start.py): los sugeridos que ya tiene o, si no, los 3 mas chicos, para no arrancar bajando cien GB.
+    // Sin placa son uno o dos, y van los dos
     const sug = info.models.filter((m) => m.suggested), ya = sug.filter((m) => m.downloaded);
-    elegidos = new Set((!info.starter ? sug : ya.length ? ya : sug.slice().sort((a, b) => (a.size_gib || 99) - (b.size_gib || 99)).slice(0, 3)).map((m) => m.name));
+    elegidos = new Set((!info.starter || !info.hardware.gpus.length ? sug : ya.length ? ya : sug.slice().sort((a, b) => (a.size_gib || 99) - (b.size_gib || 99)).slice(0, 3)).map((m) => m.name));
     $("liviano").checked = !info.hardware.gpus.length;
   }
   pintarHw(); pintarModos(); pintarModelos(); resumen();

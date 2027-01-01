@@ -61,8 +61,9 @@ GRUPO_HP = ["gpt-oss-20b", "qwen3-coder-30b-q4", "qwen3.6-35b-iq4", "gemma4-26b-
             "lfm2.5-8b-q4", "nemotron-nano-9b-q4", "qwen2.5-coder-7b-q4", "nemotron-9b-opencode-q4",
             "nemotron3.5-lightning-q4", "gemma4-e4b-q4"]
 
-# --light: para equipos sin placa de video. Un modelo chico, publicado por su propio fabricante
-GRUPO_LIVIANO = ["qwen2.5-1.5b-q4"]
+# --light: para equipos sin placa de video. Uno chico y un MoE que en un procesador rinde mucho mas que otros de su tamano (usa
+# solo una parte del modelo por token); este pide 16 GB de RAM en models.txt, y con menos no se usa. Los publican sus fabricantes
+GRUPO_LIVIANO = ["qwen2.5-1.5b-q4", "lfm2.5-8b-q4"]
 PROF, PROF_LIVIANO = [0, 4096, 16384], [0, 4096]
 # Repeticiones si no se piden otras (--reps). Comparado en 5 pasadas de 11 modelos: con contexto, la primera repeticion ya queda
 # a menos de 4 % del promedio de 5 en 9 de cada 10 casos, y cada una vuelve a llenar todo el contexto. Sin contexto la lectura del
@@ -1125,7 +1126,8 @@ def main():
     ap.add_argument("--events", action="store_true",
                     help="also prints machine-readable progress lines (@@{json}); used by tools/panel.py")
     ap.add_argument("--light", action="store_true",
-                    help="light profile, for PCs with no graphics card: a 1.5B model (1 GB) unless --only says otherwise, "
+                    help="light profile, for PCs with no graphics card: Qwen2.5-1.5B (1 GB) and, with 16 GB of RAM, LFM2.5-8B (4.8 GB), "
+                         "unless --only says otherwise, "
                          "and no 16k context, which can take very long on a processor")
     ap.add_argument("--depth", default=None, help="context depths (default 0,4096,16384; keep it to stay comparable)")
     ap.add_argument("--pp", type=int, default=512, help="prompt tokens")
@@ -1243,6 +1245,8 @@ def main():
         if p not in [m["nombre"] for m in lista]:
             aviso(f"'{p}' is not in {a.models}; ignored.")
     lista = [m for m in lista if m["nombre"] in pedidos]
+    if a.light and not a.only and not a.all and ram_util:       # del perfil, los que entran en la memoria
+        lista = [m for m in lista if ram_util >= m["ram_min"] * 0.9]
 
     log(f"Machine:     {base}")
     log(f"System:      {cpu} - {so} - {ram_inst} GB RAM" + (f" @ {ram_mts} MT/s" if ram_mts else ""))
