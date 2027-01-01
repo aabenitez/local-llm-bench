@@ -18,6 +18,7 @@ import hub as central  # noqa: E402
 from test_machine_from_issue import equipo_ejemplo  # noqa: E402
 
 DATOS = AQUI.parent / "data"
+EQUIPOS = sorted(p.stem for p in (DATOS / "machines").glob("*.json"))   # los del repo: cambian al sumar una PC
 
 
 class ConCentral(unittest.TestCase):
@@ -68,9 +69,9 @@ class Pagina(ConCentral):
 
     def test_api(self):
         estado = json.loads(self.get("/api/status")[1])
-        self.assertEqual((estado["machines"], estado["requires_token"]), (2, False))
+        self.assertEqual((estado["machines"], estado["requires_token"]), (len(EQUIPOS), False))
         ids = [e["id"] for e in json.loads(self.get("/api/machines")[1])["machines"]]
-        self.assertEqual(sorted(ids), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
+        self.assertEqual(sorted(ids), EQUIPOS)
 
 
 class Subir(ConCentral):
@@ -116,7 +117,7 @@ class Subir(ConCentral):
             h.join()
         self.assertEqual(resultados, [200] * 6)
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertEqual(len(indice["machines"]), 8)
+        self.assertEqual(len(indice["machines"]), len(EQUIPOS) + 6)
 
     def test_hub_caida(self):
         codigo, res = central.subir_doc(equipo_ejemplo(), "http://127.0.0.1:1", timeout=3)
@@ -155,7 +156,7 @@ class SinIndice(ConCentral):
 
     def test_regenera_el_indice_al_arrancar(self):
         indice = json.loads(self.get("/data/index.json")[1])
-        self.assertEqual(sorted(e["id"] for e in indice["machines"]), ["7800X3D-32GB-RTX3090", "HP-805G9-780M"])
+        self.assertEqual(sorted(e["id"] for e in indice["machines"]), EQUIPOS)
 
 
 class Url(unittest.TestCase):
